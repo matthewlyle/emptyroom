@@ -1,0 +1,6 @@
+{
+  "name": "Vignette-bright",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {"PostCropVignetteAmount": 60, "PostCropVignetteRoundness": -50, "PostCropVignetteStyle": 3}
+}

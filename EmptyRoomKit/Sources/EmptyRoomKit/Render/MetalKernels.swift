@@ -37,6 +37,9 @@ enum MetalKernels {
     /// `erChromaSmooth(image, blurred)`: the first's luminance with the second's chroma.
     static let chromaSmooth = colorKernel("erChromaSmooth")
 
+    static let vignette = colorKernel("erVignette")
+    static let grain = colorKernel("erGrain")
+
     /// Smoke kernel for the build and golden path: returns its input unchanged.
     static let identity = colorKernel("erIdentity")
 }

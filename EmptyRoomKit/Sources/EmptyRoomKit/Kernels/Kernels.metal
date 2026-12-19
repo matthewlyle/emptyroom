@@ -147,5 +147,72 @@ namespace coreimage {
         float3 a = image.rgb, b = blurred.rgb;
         return float4(b + (dot(a, w) - dot(b, w)), image.a);
     }
+
+    static float erLuma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
+
+    /// Post-crop vignette. `geo` = image x, y, width, height in pixels. `p1` = amount (−1…1),
+    /// midpoint, feather, roundness (−1…1). `p2` = style (1 highlight priority, 2 color priority,
+    /// 3 paint overlay), highlight contrast (0…1).
+    float4 erVignette(sample_t s, float4 geo, float4 p1, float4 p2, destination dest) {
+        float2 half2 = geo.zw * 0.5;
+        float2 p = (dest.coord() - geo.xy - half2) / half2;
+        float round = p1.w;
+        float2 q = p;
+        if (round > 0.0) q = mix(p, p * half2 / max(half2.x, half2.y), round);
+        float n = round < 0.0 ? 2.0 + (-round) * 6.0 : 2.0;
+        float2 a = pow(abs(q), n);
+        float d = pow(a.x + a.y, 1.0 / n) / pow(2.0, 1.0 / n);
+        float start = p1.y * 0.9;
+        float width = max(p1.z, 0.01) * (1.2 - start);
+        float m = smoothstep(start, start + width, d);
+        float4 u = unpremultiply(s);
+        float amount = p1.x;
+        float3 c = u.rgb;
+        if (p2.x < 1.5) {
+            // Highlights keep more of their brightness the higher the highlight contrast.
+            float l = clamp(erLuma(c), 0.0, 1.0);
+            float k = m * (amount < 0.0 ? 1.0 - p2.y * l : 1.0 - p2.y * (1.0 - l));
+            c = amount < 0.0 ? c * (1.0 + amount * k) : c + (1.0 - c) * amount * k;
+        } else {
+            float3 e = float3(erToSRGB(c.r), erToSRGB(c.g), erToSRGB(c.b));
+            float k = m * abs(amount);
+            if (p2.x < 2.5) {
+                e = amount < 0.0 ? e * (1.0 - k) : e + (1.0 - e) * k;
+            } else {
+                e = mix(e, float3(amount < 0.0 ? 0.0 : 1.0), k);
+            }
+            c = float3(erFromSRGB(e.r), erFromSRGB(e.g), erFromSRGB(e.b));
+        }
+        return premultiply(float4(c, u.a));
+    }
+
+    static float erHash(float2 cell, float seed) {
+        float3 p3 = fract(float3(cell.xyx) * 0.1031 + seed);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z) * 2.0 - 1.0;
+    }
+    static float erValueNoise(float2 p, float seed) {
+        float2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(erHash(i, seed), erHash(i + float2(1, 0), seed), f.x),
+                   mix(erHash(i + float2(0, 1), seed), erHash(i + float2(1, 1), seed), f.x), f.y);
+    }
+
+    /// Film grain. `geo` = image x, y, width, height in pixels. `p` = strength (0…1, in encoded
+    /// value), cell size in pixels, roughness (0…1), seed. Positions are taken relative to the
+    /// image, so the pattern is the same at any render scale.
+    float4 erGrain(sample_t s, float4 geo, float4 p, destination dest) {
+        float2 pos = (dest.coord() - geo.xy) / p.y;
+        float smooth = erValueNoise(pos, p.w);
+        float fine = erValueNoise(pos * 2.3 + 17.0, p.w + 5.0);
+        float rough = erHash(floor(pos * 1.7), p.w + 11.0);
+        float noise = mix(smooth * 1.6, mix(fine * 1.6, rough, 0.5), p.z);
+        float4 u = unpremultiply(s);
+        float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
+        float l = clamp(erLuma(e), 0.0, 1.0);
+        float weight = 0.35 + 0.65 * 4.0 * l * (1.0 - l);
+        e += noise * p.x * weight;
+        return premultiply(float4(erFromSRGB(e.r), erFromSRGB(e.g), erFromSRGB(e.b), u.a));
+    }
 }
 }

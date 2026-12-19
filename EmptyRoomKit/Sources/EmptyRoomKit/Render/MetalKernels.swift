@@ -1,0 +1,27 @@
+import CoreImage
+import Foundation
+
+/// Loads the Core Image kernels in `Kernels/*.metal`, which the MetalCIKernels plugin builds into
+/// `CIKernels.metallib`. Add a kernel by adding a `coreimage` function there
+/// and a static accessor here.
+enum MetalKernels {
+    private static let library: Data = {
+        guard let url = Bundle.module.url(forResource: "CIKernels", withExtension: "metallib"),
+              let data = try? Data(contentsOf: url)
+        else { fatalError("EmptyRoomKit is missing its CIKernels.metallib") }
+        return data
+    }()
+
+    static func colorKernel(_ name: String) -> CIColorKernel {
+        do { return try CIColorKernel(functionName: name, fromMetalLibraryData: library) }
+        catch { fatalError("Metal kernel \(name) did not load: \(error)") }
+    }
+
+    static func kernel(_ name: String) -> CIKernel {
+        do { return try CIKernel(functionName: name, fromMetalLibraryData: library) }
+        catch { fatalError("Metal kernel \(name) did not load: \(error)") }
+    }
+
+    /// Smoke kernel for the build and golden path: returns its input unchanged.
+    static let identity = colorKernel("erIdentity")
+}

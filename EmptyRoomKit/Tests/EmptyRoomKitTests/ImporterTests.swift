@@ -17,7 +17,7 @@ import Testing
         let root = try temp()
         let shots = root.appending(path: "DCIM/100MSDCF")
         try FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true)
-        for name in ["ILCE-7M3__DSC0009.ARW", "ILCE-7M3__DSC0010.ARW"] {
+        for name in ["ILCE-7M2__DSC1066.ARW", "DSC-RX100M3_DSC00734.ARW"] {
             try FileManager.default.copyItem(at: fixtures.appending(path: name), to: shots.appending(path: name))
         }
         try Data([0]).write(to: shots.appending(path: "DSC0011.JPG"))
@@ -27,7 +27,7 @@ import Testing
     @Test func listsRawsUnderDCIM() throws {
         let card = try makeCard()
         #expect(card.hasDCIM)
-        #expect(card.photos().map(\.url.lastPathComponent) == ["ILCE-7M3__DSC0009.ARW", "ILCE-7M3__DSC0010.ARW"])
+        #expect(card.photos().map(\.url.lastPathComponent) == ["ILCE-7M2__DSC1066.ARW", "DSC-RX100M3_DSC00734.ARW"])
         #expect(!Card(root: try temp()).hasDCIM)
     }
 

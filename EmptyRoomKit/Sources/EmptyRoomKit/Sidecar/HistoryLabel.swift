@@ -6,7 +6,10 @@ public enum HistoryLabel {
         let keys = changedKeys(from: old, to: new)
         let groups = AdjustmentGroups.all
         let params = groups.flatMap { g in g.parameters.filter { keys.contains($0.key) }.map { (g, $0) } }
-        guard !params.isEmpty else { return "Edit" }
+        guard !params.isEmpty else {
+            let owners = groups.filter { g in g.curveKeys.contains { keys.contains($0) } }
+            return owners.count == 1 ? owners[0].title : "Edit"
+        }
         if params.count == 1 {
             let p = params[0].1
             let v = new.number(p.key).map(p.clamped) ?? p.defaultValue

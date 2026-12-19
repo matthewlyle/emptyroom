@@ -9,6 +9,8 @@ struct SliderRow: View {
     let isSet: Bool
     let onChange: (Double) -> Void
     let onReset: () -> Void
+    /// Called while the thumb is dragged: `active`, and whether ⌥ is held.
+    var onDrag: (_ active: Bool, _ option: Bool) -> Void = { _, _ in }
 
     @FocusState private var focused: Bool
     @Environment(\.colorSchemeContrast) private var contrast
@@ -66,9 +68,11 @@ struct SliderRow: View {
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { g in
                 focused = true
+                // The event that produced this drag step, not the hardware's current state.
+                onDrag(true, NSApp.currentEvent?.modifierFlags.contains(.option) ?? false)
                 let t = min(max((g.location.x - thumb / 2) / usable, 0), 1)
                 onChange(snap(lo + Double(t) * (hi - lo)))
-            })
+            }.onEnded { _ in onDrag(false, false) })
             .simultaneousGesture(TapGesture(count: 2).onEnded(onReset))
         }
         .frame(height: 16)

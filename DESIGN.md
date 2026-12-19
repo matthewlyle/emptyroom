@@ -25,10 +25,21 @@ Read for this spec (linked, not copied):
 | [Lightroom Classic Develop module](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/develop-module-tools.html) | Panel order, history/snapshots, reset behaviour |
 | [Lightroom Classic shortcuts](https://helpx.adobe.com/lightroom-classic/desktop/introduction-to-lightroom-classic/keyboard-shortcuts.html) | Shortcut vocabulary |
 | [Capture One features](https://www.captureone.com/en/features) | Tool-tab density, slider value fields |
+| [WWDC26 269 What's new in SwiftUI](https://developer.apple.com/videos/play/wwdc2026/269) | macOS 27's refreshed glass, interactive glass tuned for the pointer, inactive-window dimming (`appearsActive`) |
+| [WWDC26 250 Principles of great design](https://developer.apple.com/videos/play/wwdc2026/250) | Hierarchy and restraint |
+| [WWDC23 10158 Animate with springs](https://developer.apple.com/videos/play/wwdc2023/10158) | Springs by duration and bounce; interruptible motion |
+| [WWDC24 10145 Enhance your UI animations and transitions](https://developer.apple.com/videos/play/wwdc2024/10145) | Zoom transitions, interruptible SwiftUI animation |
+| [WWDC18 803 Designing fluid interfaces](https://developer.apple.com/videos/play/wwdc2018/803) | Motion follows the hand; redirectable at any moment |
+| [Animations on the Web](https://animations.dev) (Emil Kowalski) | When not to animate, frequency rule, exits faster than entries, no bounce by default |
+| [Invisible details of interaction design](https://rauno.me/craft/interaction-design) (Rauno Freiberg) | Instant response for frequent actions, motion that explains space |
 
-The macOS 27 specifics beyond the macOS 26 (Liquid Glass) pages above are not yet in public
-docs this spec could read. Where macOS 27 adds an API, the PR using it quotes the documentation
-and, if it contradicts a rule here, proposes the change to this file.
+macOS 27 keeps the Liquid Glass APIs of macOS 26 and refreshes their look (WWDC26 269). Where
+macOS 27 adds an API, the PR using it quotes the documentation and, if it contradicts a rule
+here, proposes the change to this file.
+
+`Design/Mockups/index.html` is a browser mockup of this spec (open it with
+`python3 -m http.server` in that folder; its photos are local only). It approximates glass with
+a blur; the app's real glass is the reference, the mockup only shows layout, density and motion.
 
 [INFERENCE] Values below (sizes, durations, opacities) are the spec's own choices, tuned against
 the references in `Design/References/README.md`; they are not quoted from Apple.
@@ -40,6 +51,34 @@ the references in `Design/References/README.md`; they are not quoted from Apple.
 2. **Glass is for controls only.** The photo and thumbnails are content and never get glass.
 3. **One accent, used for state.** Everything else is gray. Color on screen belongs to the photo.
 4. **Every control is reachable by keyboard and has an accessibility identifier.**
+5. **Quiet until needed.** Secondary controls (section switches and resets, slider resets)
+   appear on hover or when they hold a non-default value, so a panel at rest shows only labels,
+   values and tracks.
+6. **Fast things are instant.** What a person does hundreds of times a session (arrow keys,
+   `\`, hovering presets, dragging) never animates; motion is kept for moments that explain
+   where something went.
+
+## 1.1 Building blocks
+
+The spec is implemented as tokens plus a small set of components, so the look can change in
+one place later. Keep it to what's below; no theming system.
+
+- **Tokens:** `EmptyRoom/Design/Tokens.swift` holds `Palette`, `TextStyle`, `Spacing`, `Radius`,
+  `Glass` (the four levels of §2.5 as view modifiers) and `Motion` (§7). Nothing else defines a
+  color, size, font, radius, glass or animation.
+- **Components:** one file each in `EmptyRoom/Design/Components/`, one per §4 entry:
+  `SliderRow`, `SectionHeader` (with `AdjustmentSection`), `FloatingPanel`, `ToolbarCapsule` +
+  `ToolbarButton`, `FilmstripCell`, `SheetScaffold`, `PresetRow`, `HistoryRow`, `Pill`. Each
+  takes data and actions, never reads app state, and has a `#Preview` showing every §5 state.
+- **Features compose components.** A feature view (Adjustments, Presets, Export, …) arranges
+  components and binds them to the model; it adds no padding, color, font or animation of its
+  own. A need the components don't cover changes a component (or adds one) and this file, in
+  the same PR.
+- **Gallery:** a Debug-only window (`-panel gallery`) lists every component in every state, on
+  a bright and a dark photo. The snapshot tests render the gallery, so a token change shows up as
+  one reviewed snapshot diff.
+- **BLD-1** No literal number, color, font or `Animation` in a feature view. (code)
+- **BLD-2** A new component lands with its `#Preview`, its gallery entry and its snapshot. (code)
 
 ## 2. Tokens
 
@@ -70,6 +109,10 @@ Use semantic system colors so Increase Contrast adapts; fixed hexes only where l
   opacity, luminance in white) and the preset thumbnails. (S)
 - **TOK-C2** No tint on glass panels in the default state. Tint (`.tint(accent.opacity(0.3))`) only
   on an *active* toggle button. (S)
+- **TOK-C4** Accent-colored *text* never sits directly on glass over the photo, where a blue sky
+  makes it unreadable: selected tabs use `textPrimary` on a raised fill, and accent marks state
+  with a fill, dot, check or ring. History's current step and an applied preset are the
+  exceptions (accent text plus a dot or check), each checked by TOK-C3. (S)
 - **TOK-C3** Text on a panel meets 4.5:1 against the panel's rendered background, measured on a
   screenshot over a white photo and over a black photo. (S)
 
@@ -212,7 +255,9 @@ Exposure                         +0.35   ⟲
 
 - **CMP-SH-1** Header row 32 pt tall: disclosure chevron (`chevron.right`, rotates 90° when open),
   title (`sectionHeader`), spacer, section reset (`arrow.counterclockwise`), on/off switch
-  (small `Toggle` with `.toggleStyle(.switch)`, `.controlSize(.mini)`). (S)
+  (small `Toggle` with `.toggleStyle(.switch)`, `.controlSize(.mini)`). The reset and switch
+  appear on header hover and stay visible while the section is off (switch) or changed (reset),
+  so a resting panel has no column of blue switches. (S)
 - **CMP-SH-2** Clicking anywhere on the header except the reset and switch toggles collapse. Option-click
   collapses all others and opens this one (solo mode). Open/closed state persists across
   launches. (T)
@@ -221,8 +266,9 @@ Exposure                         +0.35   ⟲
   state is the only indicator. (S/T)
 - **CMP-SH-4** Section reset sets every setting in the section to its default as one history
   step `<Section> reset`; it is disabled when nothing differs. (T)
-- **CMP-SH-5** Section order: Light, Presence, Tone Curve, Color Mixer, Color Grading, Detail,
-  Effects, LUT, in that order; Calibration has no section. Default open: Light only. (S)
+- **CMP-SH-5** Section order: White Balance, Light, Presence, Tone Curve, Color Mixer, Color
+  Grading, Detail, Effects, LUT, in that order; Calibration has no section. Default open: White
+  Balance and Light. (S)
 - **CMP-SH-6** `separator` hairline between sections, inset `m`. (S)
 
 ### 4.3 Panel
@@ -232,8 +278,9 @@ Exposure                         +0.35   ⟲
 - **CMP-PN-2** The panel header (tab control or title) is part of the glass, not a separate
   bar; a `separator` hairline below it appears only when content is scrolled. (S)
 - **CMP-PN-3** Left panel tabs (Presets / History / Snapshots) are a capsule segmented control,
-  28 pt tall, full panel width minus padding; the selected segment is `hoverFill` raised with
-  `accent` text; the unselected are `textSecondary`. (S)
+  28 pt tall, full panel width minus padding; the selected segment is a raised `pressedFill`
+  knob with `textPrimary` text that slides between segments (§7); the unselected are
+  `textSecondary`. (S)
 - **CMP-PN-4** Panels do not move or resize by dragging in v1. Hide with Tab only. (T)
 - **CMP-PN-5** Panel and floating-control shadows are the system's own; no custom shadow. (code)
 
@@ -287,8 +334,9 @@ Exposure                         +0.35   ⟲
 - **CMP-PR-1** Presets are grouped by pack under sticky headers (`sectionHeader`), searchable via
   a search field (`.searchable` style, 28 pt tall, ⌘F focuses it). Rows 32 pt tall, `control`
   radius on hover/selection. (S/T)
-- **CMP-PR-2** Hover on a row for 200 ms previews it on the photo; leaving the row, or scrolling,
-  reverts within 100 ms. The preview applies only to the render, never to history. (T)
+- **CMP-PR-2** Hovering a row previews it on the photo at once, with no dwell and no fade (the
+  render budget is 100 ms); leaving the list, or scrolling, reverts. The preview applies only to
+  the render, never to history. (T)
 - **CMP-PR-3** Click applies, as one history step `Preset: <name>`; the row shows an `accent`
   check. Applying a preset is undoable. (T)
 - **CMP-PR-4** The Amount slider (0–150%, default 100) appears at the top of the panel only
@@ -349,11 +397,12 @@ Exposure                         +0.35   ⟲
 
 | State | Rule |
 |---|---|
-| Hover | `hoverFill` background on rows and cells; glass controls use `.interactive()`. Toolbar and slider thumbs show a pointer cursor. Hover never changes layout. |
+| Hover | `hoverFill` background on rows and cells, on at once and fading out over `Motion.hoverOut`; glass controls use `.interactive()`. The cursor stays the arrow, as in every Mac app (no pointing hand); resize cursors only on crop handles and the split line. Hover never changes layout. |
 | Pressed | `pressedFill`; glass controls use the system press shimmer. |
 | Selected | `accent` ring or `accent` text as specified per component; never a filled accent row. |
 | Focused | System focus ring (`accent`) for keyboard focus only, 2 pt. |
 | Disabled | `textTertiary`, no hover, no tooltip action; the control stays in place. |
+| Inactive window | Panels and toolbar dim with the system's inactive-window look (`appearsActive`); the photo never dims. |
 | Loading | A non-blocking 16 pt `ProgressView` (`.controlSize(.small)`) inside the control; never a full-window spinner. The photo shows the embedded preview first. |
 | Error | A single inline `caption` line in `.red` under the control that failed; sheets keep their content and stay open. |
 | Empty | `textSecondary` centred text with one action button, e.g. `No raw photos here` + `Choose Folder…`. |
@@ -364,9 +413,9 @@ Exposure                         +0.35   ⟲
 
 ## 6. Behavior not in PLAN.md
 
-- **BEH-1** Hover preset preview: 200 ms dwell, ≤100 ms to render, revert ≤100 ms on exit
-  (speed budget). Moving between adjacent rows swaps the preview without reverting to the
-  original in between. (T)
+- **BEH-1** Hover preset preview: no dwell, ≤100 ms to render, revert ≤100 ms on leaving the
+  list (speed budget). Moving between rows swaps the preview without reverting to the original
+  in between; a newer hover cancels an unfinished render. (T)
 - **BEH-2** Double-click resets: slider track, thumb or label (CMP-SL-6); section header does
   nothing on double-click beyond two toggles of collapse; double-click a curve point deletes
   it; double-click the crop frame commits; double-click the photo toggles fit ↔ 100%. (T)
@@ -414,22 +463,32 @@ Lightroom's where one exists. A shortcut here is a contract; changing one is a H
 
 ## 7. Motion
 
-| Motion | Duration | Curve |
-|---|---|---|
-| Panel show/hide (Tab) | 0.3 s | `.smooth` spring (bounce 0) |
-| Section collapse | 0.25 s | `.smooth` |
-| Hover fill in/out | 0.12 s | `.easeOut` |
-| Glass morph (`glassEffectID`) | system | system `.bouncy` as provided |
-| History/step switch (photo render) | 0 s (render swaps) | — |
-| Photo change | 0.15 s crossfade | `.easeInOut` |
-| Pills (`Before`/`After`) | in 0.1 s, out 0.25 s after 1 s | `.easeOut` |
+Motion is decided by how often it happens. Frequent actions are instant; motion is for moments
+that show where something came from or went. Every animation is a `Motion` token; springs have
+no bounce, exits are shorter than entries, and all of it is interruptible (a second Tab
+mid-animation reverses from where it is).
 
-- **MOT-1** Nothing animates longer than 0.4 s. (T, screen recording)
-- **MOT-2** Slider drags, histogram and render updates are never animated: they track the
-  pointer 1:1. (T)
-- **MOT-3** Motion uses a system spring or ease, no custom bezier. (code)
-- **MOT-4** Reduce Motion on: panels, sections and pills use a 0.15 s opacity crossfade with
-  no position, scale or morph; the photo crossfade stays. (T)
+| Token | What | Animation |
+|---|---|---|
+| — | Photo change (← →, filmstrip click), `\` before/after, preset hover preview, history step click, slider drag, histogram | **None.** Swap on the next frame. |
+| `hoverOut` | Row and cell hover fill | On at once; off over 0.1 s `.easeOut` |
+| `panelIn` / `panelOut` | Tab shows / hides panels, toolbar and filmstrip | Opacity plus a 12 pt slide toward their own edge (8 pt for toolbar and filmstrip). In: `.spring(duration: 0.22, bounce: 0)`. Out: 0.16 s `.easeOut` |
+| `section` | Section expand / collapse; chevron rotation | `.spring(duration: 0.2, bounce: 0)`, height and opacity together |
+| `tabKnob` | Segmented control knob | `.spring(duration: 0.22, bounce: 0)` |
+| `morph` | Glass morphs (`glassEffectID`): toolbar → crop aspect capsule, pill appear | `.spring(duration: 0.3, bounce: 0)` |
+| `zoom` | Fit ↔ 100% by double-click, anchored at the pointer | `.spring(duration: 0.25, bounce: 0)`; ⌘0 / ⌘1 are instant |
+| `crop` | Entering / leaving crop: dim and frame fade, photo stays | In 0.2 s, out 0.15 s, `.easeOut` |
+| `pill` | `Before` / `After` pill | In 0.12 s at scale 0.96 → 1; out 0.2 s after 1 s |
+| (system) | Sheets, menus, popovers, tooltips, glass press | System defaults; never overridden |
+
+- **MOT-1** Nothing animates longer than 0.3 s. (T, screen recording)
+- **MOT-2** Everything in the "None" row is instant: no fade, crossfade or spring, by any
+  input (keyboard or pointer). (T)
+- **MOT-3** Every animation comes from a `Motion` token; no `withAnimation` or `.animation`
+  with an inline curve, and no bounce. (code)
+- **MOT-4** Nothing scales up from zero or from below 0.95. (S/T)
+- **MOT-5** Reduce Motion on: every token with movement becomes a 0.15 s opacity fade; `morph`
+  and `zoom` become instant; the instant row stays instant. (T)
 
 ## 8. Accessibility
 
@@ -439,7 +498,7 @@ Lightroom's where one exists. A shortcut here is a contract; changing one is a H
 - **A11Y-2** Increase Contrast on: `track` rises to white 35%, `separator` to white 30%, the
   slider thumb gets a 1 pt black outline, `textSecondary` becomes `.primary`, focus ring 3 pt.
   Read via `\.colorSchemeContrast`. (T)
-- **A11Y-3** Reduce Motion on: see MOT-4; auto-play and looping animation: none exist. (T)
+- **A11Y-3** Reduce Motion on: see MOT-5; auto-play and looping animation: none exist. (T)
 - **A11Y-4** Every control has an accessibility label; icon-only buttons name their action,
   not the symbol. Xcode's accessibility audit passes on every screen. (T, UI test)
 - **A11Y-5** The app is fully operable by keyboard: Tab order is toolbar → left panel → photo →
@@ -459,9 +518,10 @@ A UI PR passes when, from its screenshots and the Try it steps:
 3. Each touched component matches its §4 rules by id.
 4. Hover, pressed, selected, focus and disabled screenshots exist where the PR adds or changes
    a control (§5).
-5. Motion matches §7, and Reduce Motion is shown if motion changed.
+5. Motion matches §7 (a token, the right row), and Reduce Motion is shown if motion changed.
 6. Reduce Transparency and Increase Contrast screenshots are shown if a glass surface or
    a color changed (§8).
 7. Shortcuts match §6.1.
+8. The change is built from §1.1 components and tokens (BLD-1, BLD-2).
 
 A review quotes the first failed id, e.g. `CMP-SL-2: the track is 6 pt, not 4 pt.`

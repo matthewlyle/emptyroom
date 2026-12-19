@@ -4,6 +4,7 @@ import SwiftUI
 extension FocusedValues {
     @Entry var editSession: EditSession?
     @Entry var panelsHidden: Binding<Bool>?
+    @Entry var compareModel: CompareModel?
     @Entry var showExport: Binding<Bool>?
 }
 
@@ -12,6 +13,7 @@ struct EditCommands: Commands {
     @FocusedValue(\.editSession) private var session
     @FocusedValue(\.panelsHidden) private var panelsHidden
     @FocusedValue(\.cropModel) private var crop
+    @FocusedValue(\.compareModel) private var compare
 
     var body: some Commands {
         CommandGroup(replacing: .undoRedo) {
@@ -37,6 +39,13 @@ struct EditCommands: Commands {
                 .disabled(crop == nil || session == nil || session?.isReadOnly == true)
         }
         CommandGroup(before: .sidebar) {
+            Button("Before/After Split, Vertical") { compare?.showSplit(.vertical) }
+                .disabled(compare == nil)
+            Button("Before/After Split, Horizontal") { compare?.showSplit(.horizontal) }
+                .disabled(compare == nil)
+            Button("Hide Before/After Split") { compare?.split = nil }
+                .disabled(compare?.split == nil)
+            Divider()
             Button(panelsHidden?.wrappedValue == true ? "Show Panels" : "Hide Panels") {
                 panelsHidden?.wrappedValue.toggle()
             }

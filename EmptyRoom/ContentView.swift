@@ -9,6 +9,7 @@ struct ContentView: View {
     @Bindable var importer: ImportModel
     @State private var session: EditSession?
     @State private var crop = CropModel()
+    @State private var compare = CompareModel()
 
     @State private var panelsHidden = false
     @State private var exportModel = ExportModel.shared
@@ -53,13 +54,26 @@ struct ContentView: View {
             Color.black
                 .accessibilityIdentifier("empty-canvas")
                 .ignoresSafeArea()
-            EditorView(url: browser.selectedPhoto, settings: renderSettings, onTargetedChange: { key, value in
+            EditorView(url: browser.selectedPhoto, settings: renderSettings, compare: compare.mode, onTargetedChange: { key, value in
                 guard let session else { return }
                 var next = session.settings
                 next.values[key] = value == 0 ? nil : .number(value)
                 session.edit(next)
             })
                 .ignoresSafeArea()
+            if case let .split(axis, _) = compare.mode {
+                CompareOverlay(axis: axis, fraction: $compare.fraction)
+                    .ignoresSafeArea()
+            }
+            if let pill = compare.pill {
+                VStack {
+                    Pill(text: pill)
+                        .padding(.top, Spacing.l + 44 + Spacing.m)
+                        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                    Spacer()
+                }
+                .allowsHitTesting(false)
+            }
             if crop.isActive, let session {
                 CropOverlay(model: crop, session: session)
                     .ignoresSafeArea()
@@ -91,6 +105,11 @@ struct ContentView: View {
                 }
                 VStack {
                     ToolbarCapsule {
+                        ToolbarButton(
+                            symbol: "rectangle.split.2x1", label: "Before/After", shortcut: "\\", active: compare.split != nil
+                        ) { compare.toggleSplit() }
+                            .accessibilityIdentifier("toolbar-before-after")
+                        Divider().frame(height: 20)
                         ExportToolbar(model: exportModel, canExport: !exportPhotos.isEmpty) { showingExport = true }
                     }
                     .padding(.top, Spacing.l)
@@ -129,6 +148,7 @@ struct ContentView: View {
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
         .focusedSceneValue(\.showExport, exportPhotos.isEmpty ? nil : $showingExport)
         .focusedSceneValue(\.cropModel, crop)
+        .focusedSceneValue(\.compareModel, compare)
         .sheet(isPresented: $showingExport) {
             ExportSheet(photos: exportPhotos, model: exportModel) { showingExport = false }
         }
@@ -175,10 +195,17 @@ struct ContentView: View {
     /// SwiftUI's own shortcut never sees Tab while the photo view has focus, so a monitor takes it.
     private func installTabMonitor() {
         guard tabMonitor == nil else { return }
-        tabMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        tabMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
             let plain = event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty
+            if event.type == .keyUp {
+                guard event.keyCode == 42 else { return event }
+                compare.backslashUp()
+                return nil
+            }
             guard plain, !(event.window?.firstResponder is NSText) else { return event }
             switch event.keyCode {
+            case 42:  // \
+                if !event.isARepeat { compare.backslashDown() }
             case 48:
                 hiddenBinding.wrappedValue.toggle()
             case 15:  // R

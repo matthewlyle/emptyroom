@@ -26,13 +26,17 @@ struct ToolbarButton: View {
     let symbol: String
     let label: String
     var shortcut: String?
+    /// A toggle that is on: accent icon on an accent-tinted fill (CMP-TB-2).
+    var active = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(active ? Color.accentColor : Color.primary)
                 .frame(width: 36, height: 32)
+                .background(active ? Color.accentColor.opacity(0.3) : .clear, in: .rect(cornerRadius: 8))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

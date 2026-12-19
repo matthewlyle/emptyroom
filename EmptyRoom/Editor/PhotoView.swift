@@ -9,12 +9,14 @@ struct PhotoView: NSViewRepresentable {
     let url: URL?
     let settings: DevelopSettings
     let targeted: TargetedAdjustment
+    let compare: CompareMode
     let onTargetedChange: (String, Double) -> Void
 
     func makeNSView(context: Context) -> PhotoMetalView { PhotoMetalView() }
 
     func updateNSView(_ view: PhotoMetalView, context: Context) {
         view.setTargeting(targeted, onChange: onTargetedChange)
+        view.setCompare(compare)
         view.show(url: url, settings: settings)
     }
 }
@@ -44,6 +46,17 @@ final class PhotoMetalView: MTKView {
     private var onTargetedChange: (String, Double) -> Void = { _, _ in }
     /// The targeted-adjustment drag in progress: the setting it changes and its running value.
     private var targetDrag: (key: String, value: Double)?
+    private var compare = CompareMode.off
+    /// The photo with no adjustments but the current crop, for Before; nil until rendered.
+    private var beforeImage: CIImage?
+    private var beforeToPhoto = 1.0
+    private var beforeKey: BeforeKey?
+
+    private struct BeforeKey: Equatable {
+        let url: URL
+        let settings: DevelopSettings
+        let scale: Double
+    }
 
     init() {
         let device = MTLCreateSystemDefaultDevice()!
@@ -90,6 +103,7 @@ final class PhotoMetalView: MTKView {
         }
         setAccessibilityLabel(url.lastPathComponent)
         image = nil; viewport = nil; rawSize = nil; renderedScale = 0
+        beforeImage = nil; beforeKey = nil
         let renderer = renderer
         task = Task { [weak self] in
             // Embedded preview first, so there is never a blank frame.
@@ -129,7 +143,38 @@ final class PhotoMetalView: MTKView {
             renderedScale = result.isDraft ? 0 : scale
             set(CIImage(cgImage: result.image), photoWidth: Double(self.viewport?.imageSize.width ?? viewport.imageSize.width))
             if result.isDraft { scheduleRefine() }
+            await renderBefore()
         } while rerender
+    }
+
+    func setCompare(_ new: CompareMode) {
+        guard new != compare else { return }
+        compare = new
+        needsDisplay = true
+        if new != .off { Task { [weak self] in await self?.renderBefore() } }
+    }
+
+    /// The settings Before shows: the crop and orientation only (no adjustments).
+    private var beforeSettings: DevelopSettings {
+        var values: [String: JSONValue] = [:]
+        for key in CropFrame.keys + [CropOrientation.key] { values[key] = settings.values[key] }
+        return DevelopSettings(values)
+    }
+
+    /// Renders the Before image at the scale on screen, once per photo, crop and scale.
+    private func renderBefore() async {
+        guard compare != .off, let url, let viewport else { return }
+        let scale = PhotoRenderer.scale(forZoom: viewport.zoom)
+        let key = BeforeKey(url: url, settings: beforeSettings, scale: scale)
+        guard key != beforeKey else { return }
+        let renderer = renderer
+        let cg = await Task.detached { renderer.render(at: key.url, settings: key.settings, scale: key.scale) }.value
+        guard let cg, !Task.isCancelled, self.url == url, key.settings == beforeSettings else { return }
+        beforeKey = key
+        let ci = CIImage(cgImage: cg)
+        beforeToPhoto = Double(self.viewport?.imageSize.width ?? viewport.imageSize.width) / ci.extent.width
+        beforeImage = ci
+        needsDisplay = true
     }
 
     /// A crop, rotation or flip changes the size of the photo on screen: fit the new size.
@@ -165,13 +210,32 @@ final class PhotoMetalView: MTKView {
         guard let drawable = currentDrawable, let buffer = queue.makeCommandBuffer() else { return }
         let size = CGSize(width: drawable.texture.width, height: drawable.texture.height)
         if viewport?.viewSize != size { viewport?.resize(to: size) }
-        var out = CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: size))
-        if let image, let viewport {
-            let z = viewport.zoom * imageToPhoto
-            let t = CGAffineTransform(translationX: -viewport.center.x / imageToPhoto, y: -viewport.center.y / imageToPhoto)
-                .concatenating(CGAffineTransform(scaleX: z, y: z))
-                .concatenating(CGAffineTransform(translationX: size.width / 2, y: size.height / 2))
-            out = image.transformed(by: t).composited(over: out).cropped(to: CGRect(origin: .zero, size: size))
+        let background = CIImage(color: .black).cropped(to: CGRect(origin: .zero, size: size))
+        var out = background
+        if let viewport {
+            func placed(_ ci: CIImage, _ toPhoto: Double) -> CIImage {
+                let z = viewport.zoom * toPhoto
+                let t = CGAffineTransform(translationX: -viewport.center.x / toPhoto, y: -viewport.center.y / toPhoto)
+                    .concatenating(CGAffineTransform(scaleX: z, y: z))
+                    .concatenating(CGAffineTransform(translationX: size.width / 2, y: size.height / 2))
+                return ci.transformed(by: t)
+            }
+            let after = image.map { placed($0, imageToPhoto) }
+            let before = beforeImage.map { placed($0, beforeToPhoto) }
+            var shown = after
+            switch compare {
+            case .off: break
+            case .before: shown = before ?? after
+            case let .split(axis, fraction):
+                if let after, let before {
+                    // Core Image's y axis points up: Before sits above a horizontal line.
+                    let half = axis == .vertical
+                        ? CGRect(x: 0, y: 0, width: size.width * fraction, height: size.height)
+                        : CGRect(x: 0, y: size.height * (1 - fraction), width: size.width, height: size.height * fraction)
+                    shown = before.cropped(to: half).composited(over: after)
+                }
+            }
+            if let shown { out = shown.composited(over: background).cropped(to: CGRect(origin: .zero, size: size)) }
         }
         let dest = CIRenderDestination(mtlTexture: drawable.texture, commandBuffer: buffer)
         dest.colorSpace = PhotoRenderer.displayColorSpace

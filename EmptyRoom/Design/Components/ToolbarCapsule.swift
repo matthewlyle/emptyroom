@@ -26,22 +26,22 @@ struct ToolbarButton: View {
     let symbol: String
     let label: String
     var shortcut: String?
-    /// A toggle that is on: accent icon on a tinted fill (CMP-TB-2).
-    var isOn = false
+    /// A toggle that is on: accent icon on an accent-tinted fill (CMP-TB-2).
+    var active = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(active ? Color.accentColor : Color.primary)
                 .frame(width: 36, height: 32)
-                .foregroundStyle(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.primary))
-                .background(Color.accentColor.opacity(isOn ? 0.3 : 0), in: .capsule)
+                .background(active ? Color.accentColor.opacity(0.3) : .clear, in: .rect(cornerRadius: 8))
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .help(shortcut.map { "\(label) (\($0))" } ?? label)
         .accessibilityLabel(label)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

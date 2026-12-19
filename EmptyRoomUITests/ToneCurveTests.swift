@@ -15,6 +15,8 @@ final class ToneCurveTests: XCTestCase {
             let expanded = window.buttons["\(section), expanded"]  // collapsed state persists between runs
             if expanded.exists { expanded.click() }
         }
+        let collapsedCurve = window.buttons["Tone Curve, collapsed"]
+        if collapsedCurve.exists { collapsedCurve.click() }
         let plot = window.descendants(matching: .any)["tone-curve-plot"]
         XCTAssertTrue(plot.waitForExistence(timeout: 5))
         XCTAssertTrue(plot.label.hasSuffix(", 2 points"), plot.label)

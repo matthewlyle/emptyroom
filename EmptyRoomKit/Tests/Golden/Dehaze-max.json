@@ -1,0 +1,8 @@
+{
+  "name": "Dehaze-max",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {
+    "Dehaze": 100
+  }
+}

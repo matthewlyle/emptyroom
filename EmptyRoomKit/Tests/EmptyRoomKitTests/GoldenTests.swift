@@ -10,6 +10,8 @@ import UniformTypeIdentifiers
 struct GoldenTests {
     struct Case: Decodable, CustomTestStringConvertible {
         var name: String
+        /// Fixture file stem this case runs on; every fixture when absent.
+        var fixture: String?
         var scale: Double
         var settings: DevelopSettings
         var testDescription: String { name }
@@ -23,6 +25,11 @@ struct GoldenTests {
             .compactMap { try? JSONDecoder().decode(Case.self, from: Data(contentsOf: $0)) }
     }()
 
+    static let pairs: [(URL, Case)] = RawDecoderTests.fixtures.flatMap { fixture in
+        cases.filter { $0.fixture == nil || $0.fixture == fixture.deletingPathExtension().lastPathComponent }
+            .map { (fixture, $0) }
+    }
+
     static func pixels(_ image: CGImage) -> [UInt8] {
         var data = [UInt8](repeating: 0, count: image.width * image.height * 4)
         data.withUnsafeMutableBytes { buf in
@@ -35,7 +42,7 @@ struct GoldenTests {
         return data
     }
 
-    @Test(arguments: RawDecoderTests.fixtures, cases)
+    @Test(arguments: pairs)
     func matchesGolden(fixture: URL, golden: Case) throws {
         let name = fixture.deletingPathExtension().lastPathComponent
         let png = Self.goldenDir.appending(path: "\(name)-\(golden.name).png")

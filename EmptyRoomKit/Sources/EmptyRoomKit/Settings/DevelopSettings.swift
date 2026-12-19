@@ -23,5 +23,21 @@ public struct DevelopSettings: Codable, Equatable, Sendable {
         return nil
     }
 
+    public func string(_ key: String) -> String? {
+        if case .string(let v) = values[key] { return v }
+        return nil
+    }
+
+    /// Applies `other` on top of these settings: keys it sets overwrite, every other key is kept.
+    public mutating func merge(_ other: DevelopSettings) {
+        values.merge(other.values) { _, new in new }
+    }
+
+    public func merging(_ other: DevelopSettings) -> DevelopSettings {
+        var copy = self
+        copy.merge(other)
+        return copy
+    }
+
     public static let `default` = DevelopSettings()
 }

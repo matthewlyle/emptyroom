@@ -2,6 +2,7 @@ import AppKit
 import CoreImage
 import EmptyRoomKit
 import MetalKit
+import OSLog
 import SwiftUI
 
 struct PhotoView: NSViewRepresentable {
@@ -30,6 +31,10 @@ final class PhotoMetalView: MTKView {
     private var renderedScale = 0.0
     private var task: Task<Void, Never>?
     private var debounce: Task<Void, Never>?
+    /// Settings change while a render is running: the running loop picks up the latest, never a queue.
+    private var rendering = false
+    private var rerender = false
+    private let signposter = OSSignposter(subsystem: "gg.mld.emptyroom", category: "editor")
 
     init() {
         let device = MTLCreateSystemDefaultDevice()!
@@ -60,8 +65,13 @@ final class PhotoMetalView: MTKView {
         let sameURL = newURL == url
         url = newURL
         settings = newSettings
-        task?.cancel()
         debounce?.cancel()
+        if sameURL {
+            // A slider moved: keep drawing the last render and re-render with the new settings.
+            Task { [weak self] in await self?.renderForCurrentZoom(draft: true) }
+            return
+        }
+        task?.cancel()
         guard let url = newURL else {
             image = nil
             viewport = nil
@@ -69,31 +79,51 @@ final class PhotoMetalView: MTKView {
             return
         }
         setAccessibilityLabel(url.lastPathComponent)
-        if !sameURL { image = nil; viewport = nil; renderedScale = 0 }
+        image = nil; viewport = nil; renderedScale = 0
         let renderer = renderer
         task = Task { [weak self] in
             // Embedded preview first, so there is never a blank frame.
-            if !sameURL {
-                async let size = Task.detached { renderer.fullSize(at: url) }.value
-                async let preview = Task.detached { renderer.embeddedPreview(at: url) }.value
-                guard let full = await size, !Task.isCancelled else { return }
-                self?.viewport = PhotoViewport(imageSize: full, viewSize: self?.pixelSize ?? .zero)
-                if let preview = await preview, !Task.isCancelled {
-                    self?.set(CIImage(cgImage: preview), photoWidth: full.width)
-                }
+            async let size = Task.detached { renderer.fullSize(at: url) }.value
+            async let preview = Task.detached { renderer.embeddedPreview(at: url) }.value
+            guard let full = await size, !Task.isCancelled else { return }
+            self?.viewport = PhotoViewport(imageSize: full, viewSize: self?.pixelSize ?? .zero)
+            if let preview = await preview, !Task.isCancelled {
+                self?.set(CIImage(cgImage: preview), photoWidth: full.width)
             }
             await self?.renderForCurrentZoom()
         }
     }
 
-    private func renderForCurrentZoom() async {
-        guard let url, let viewport else { return }
-        let scale = PhotoRenderer.scale(forZoom: viewport.zoom)
-        let renderer = renderer, settings = settings
-        let cg = await Task.detached { renderer.render(at: url, settings: settings, scale: scale) }.value
-        guard !Task.isCancelled, let cg, self.url == url else { return }
-        renderedScale = scale
-        set(CIImage(cgImage: cg), photoWidth: viewport.imageSize.width)
+    /// `draft`: a white balance drag may render at a lower scale; the full render follows once settings stop changing.
+    private func renderForCurrentZoom(draft: Bool = false) async {
+        if rendering { rerender = true; return }
+        rendering = true
+        defer { rendering = false }
+        repeat {
+            rerender = false
+            guard let url, let viewport else { return }
+            let scale = PhotoRenderer.scale(forZoom: viewport.zoom)
+            let renderer = renderer, settings = settings
+            let interval = signposter.beginInterval("render")
+            let result = await Task.detached {
+                renderer.render(at: url, settings: settings, scale: scale, draft: draft)
+            }.value
+            signposter.endInterval("render", interval)
+            // Newer settings arrived while rendering: skip showing this one.
+            guard !rerender, !Task.isCancelled, let result, self.url == url else { continue }
+            renderedScale = result.isDraft ? 0 : scale
+            set(CIImage(cgImage: result.image), photoWidth: viewport.imageSize.width)
+            if result.isDraft { scheduleRefine() }
+        } while rerender
+    }
+
+    private func scheduleRefine() {
+        debounce?.cancel()
+        debounce = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled else { return }
+            await self?.renderForCurrentZoom()
+        }
     }
 
     private func set(_ ci: CIImage, photoWidth: Double) {

@@ -7,6 +7,7 @@ struct EmptyRoomApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     private let launch = LaunchState(arguments: CommandLine.arguments)
     private let fixtureURL: URL?
+    @State private var browser = BrowserModel()
 
     init() {
         let dir = ProcessInfo.processInfo.environment["EMPTYROOM_FIXTURES_DIR"]
@@ -16,8 +17,15 @@ struct EmptyRoomApp: App {
 
     var body: some Scene {
         Window("EmptyRoom", id: "main") {
-            ContentView(launch: launch, fixtureURL: fixtureURL)
+            ContentView(launch: launch, fixtureURL: fixtureURL, browser: browser)
                 .preferredColorScheme(.dark)
+        }
+        .commands {
+            EditCommands()
+            CommandGroup(replacing: .newItem) {
+                Button("Open Folder…") { browser.chooseFolder() }
+                    .keyboardShortcut("o")
+            }
         }
     }
 }

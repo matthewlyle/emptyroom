@@ -1,0 +1,140 @@
+import CoreGraphics
+import CoreImage
+import Foundation
+import ImageIO
+
+/// Renders a raw to a Display P3 bitmap. The view only displays what this returns.
+public final class PhotoRenderer: @unchecked Sendable {
+    public static let shared = PhotoRenderer()
+    static let workingColorSpace = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!
+    public static let displayColorSpace = CGColorSpace(name: CGColorSpace.displayP3)!
+
+    /// Render scales the editor asks for, as fractions of full resolution. 1 is only used at 1:1.
+    public static let scaleSteps: [Double] = [0.125, 0.25, 0.5, 1]
+
+    private let context: CIContext
+    /// The raw decoder for the last photo rendered: sliders re-render the same photo many times a second.
+    private let lock = NSLock()
+    /// The developed raw as a float bitmap for one (photo, scale, white balance): moving a
+    /// later-stage slider reuses it instead of decoding the raw again.
+    private var developed: (key: String, image: CIImage)?
+    /// Fitted once per photo in the background, by `asShotWhiteBalance`.
+    private var whiteBalanceModels: [URL: WhiteBalanceModel] = [:]
+    private var cached: (url: URL, filter: CIRAWFilter, asShot: (temperature: Float, tint: Float))?
+
+    public init() {
+        context = CIContext(options: [
+            .workingColorSpace: CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!,
+            .cacheIntermediates: false,
+        ])
+    }
+
+    /// The smallest step that still has at least one rendered pixel per displayed pixel.
+    public static func scale(forZoom zoom: Double) -> Double {
+        scaleSteps.first { $0 >= zoom } ?? 1
+    }
+
+    /// Full-resolution size with orientation applied. Cheap: nothing is rendered.
+    public func fullSize(at url: URL) -> CGSize? {
+        guard let image = CIRAWFilter(imageURL: url)?.outputImage else { return nil }
+        return image.extent.size
+    }
+
+    /// The JPEG embedded in the raw, oriented, as a Display P3 bitmap. Fast; used until the render lands.
+    public func embeddedPreview(at url: URL) -> CGImage? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageIfAbsent: false,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: 4096,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    }
+
+    /// The camera's white balance, which "As Shot" renders with and the sliders reset to.
+    public func asShotWhiteBalance(at url: URL) -> (temperature: Double, tint: Double)? {
+        lock.lock()
+        let decoded = decoder(for: url)
+        let hasModel = whiteBalanceModels[url] != nil
+        lock.unlock()
+        guard let (_, asShot) = decoded else { return nil }
+        if !hasModel,
+           let model = WhiteBalanceModel.build(
+            url: url, context: context, space: Self.workingColorSpace, asShot: asShot) {
+            lock.lock()
+            whiteBalanceModels[url] = model
+            lock.unlock()
+        }
+        return (Double(asShot.temperature), Double(asShot.tint))
+    }
+
+    /// Caller holds `lock`.
+    private func decoder(for url: URL) -> (CIRAWFilter, (temperature: Float, tint: Float))? {
+        if cached?.url != url {
+            cached = CIRAWFilter(imageURL: url).map { (url, $0, ($0.neutralTemperature, $0.neutralTint)) }
+        }
+        return cached.map { ($0.filter, $0.asShot) }
+    }
+
+    /// Renders the raw at `scale` (1 = full resolution) with `settings`.
+    public func render(at url: URL, settings: DevelopSettings, scale: Double) -> CGImage? {
+        render(at: url, settings: settings, scale: scale, draft: false)?.image
+    }
+
+    /// Like `render`, but when white balance changed and the raw would have to be decoded again,
+    /// approximates the new white balance from the as-shot decode instead, so a drag fits one
+    /// frame. `isDraft` says the result is that approximation: the caller refines it once the
+    /// drag settles. Falls back to the real decode while the approximation is still being built.
+    public func render(
+        at url: URL, settings: DevelopSettings, scale: Double, draft: Bool
+    ) -> (image: CGImage, isDraft: Bool)? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let (filter, asShot) = decoder(for: url) else { return nil }
+        filter.scaleFactor = Float(scale)
+        // Every stage owns the keys it reads; reset the raw stage's before applying.
+        filter.neutralTemperature = asShot.temperature
+        filter.neutralTint = asShot.tint
+        for group in AdjustmentGroups.all { group.configure(filter, settings: settings) }
+        let (temperature, tint) = (filter.neutralTemperature, filter.neutralTint)
+        let key = "\(url.path)|\(scale)|\(temperature)|\(tint)"
+        var image: CIImage
+        var isDraft = false
+        if let developed, developed.key == key {
+            image = developed.image
+        } else if draft, let model = whiteBalanceModels[url] {
+            // Decode as shot (once per scale), then shift it by the fitted matrix.
+            filter.neutralTemperature = asShot.temperature
+            filter.neutralTint = asShot.tint
+            let asShotKey = "\(url.path)|\(scale)|\(asShot.temperature)|\(asShot.tint)"
+            guard let base = develop(filter, key: asShotKey) else { return nil }
+            let m = model.matrix(temperature: temperature, tint: tint)
+            image = base.applyingFilter("CIColorMatrix", parameters: [
+                "inputRVector": CIVector(x: m[0][0], y: m[1][0], z: m[2][0], w: 0),
+                "inputGVector": CIVector(x: m[0][1], y: m[1][1], z: m[2][1], w: 0),
+                "inputBVector": CIVector(x: m[0][2], y: m[1][2], z: m[2][2], w: 0),
+            ])
+            isDraft = true
+        } else {
+            guard let developed = develop(filter, key: key) else { return nil }
+            image = developed
+        }
+        let stage = RenderContext(scale: scale)
+        for group in AdjustmentGroups.all { image = group.apply(to: image, settings: settings, context: stage) }
+        return context.createCGImage(
+            image, from: image.extent, format: .RGBA8, colorSpace: Self.displayColorSpace)
+            .map { ($0, isDraft) }
+    }
+
+    /// The developed raw for `key`, from the cache or decoded now. Caller holds `lock`.
+    private func develop(_ filter: CIRAWFilter, key: String) -> CIImage? {
+        if let developed, developed.key == key { return developed.image }
+        guard let raw = filter.outputImage,
+              let bitmap = context.createCGImage(
+                raw, from: raw.extent, format: .RGBAh, colorSpace: Self.workingColorSpace)
+        else { return nil }
+        let image = CIImage(cgImage: bitmap, options: [.colorSpace: Self.workingColorSpace])
+        developed = (key, image)
+        return image
+    }
+}

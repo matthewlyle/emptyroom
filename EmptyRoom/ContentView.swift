@@ -5,11 +5,13 @@ import SwiftUI
 struct ContentView: View {
     let launch: LaunchState
     let fixtureURL: URL?
+    let browser: BrowserModel
     @State private var session: EditSession?
 
-    init(launch: LaunchState, fixtureURL: URL?) {
+    init(launch: LaunchState, fixtureURL: URL?, browser: BrowserModel) {
         self.launch = launch
         self.fixtureURL = fixtureURL
+        self.browser = browser
         let session = fixtureURL.map { EditSession(photo: $0) }
         if let session, let seed = launch.settings, !seed.isEmpty, !session.sidecar.canUndo {
             session.edit(DevelopSettings(seed), label: "Launch settings")
@@ -22,6 +24,7 @@ struct ContentView: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
         ZStack {
             Color.black
                 .accessibilityIdentifier("empty-canvas")
@@ -62,6 +65,8 @@ struct ContentView: View {
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             #endif
+        }
+        if !browser.photos.isEmpty { FilmstripView(browser: browser) }
         }
         .ignoresSafeArea()
         .frame(minWidth: 900, minHeight: 600)

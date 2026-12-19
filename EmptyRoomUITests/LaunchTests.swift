@@ -17,6 +17,20 @@ final class LaunchTests: XCTestCase {
     }
 
     @MainActor
+    func testFilmstripListsARWsAndArrowsMove() throws {
+        let dir = ProcessInfo.processInfo.environment["EMPTYROOM_FIXTURES_DIR"] ?? NSHomeDirectory() + "/.cache/emptyroom-fixtures"
+        let app = launchApp(arguments: ["-folder", dir])
+        XCTAssertTrue(app.windows["EmptyRoom"].waitForExistence(timeout: 10))
+        let shown = app.staticTexts["open-photo"]
+        XCTAssertTrue(app.descendants(matching: .any)["filmstrip"].waitForExistence(timeout: 10))
+        let first = shown.value as? String
+        XCTAssertNotNil(first)
+        app.typeKey(.rightArrow, modifierFlags: [])
+        XCTAssertNotEqual(shown.value as? String, first)
+        attachScreenshot(of: app.windows["EmptyRoom"], named: "filmstrip")
+    }
+
+    @MainActor
     func launchApp(arguments: [String]) -> XCUIApplication {
         let app = XCUIApplication()
         let env = ProcessInfo.processInfo.environment

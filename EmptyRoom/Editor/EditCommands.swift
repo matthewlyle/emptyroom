@@ -4,6 +4,7 @@ import SwiftUI
 extension FocusedValues {
     @Entry var editSession: EditSession?
     @Entry var panelsHidden: Binding<Bool>?
+    @Entry var showExport: Binding<Bool>?
 }
 
 /// Edit > Undo / Redo (⌘Z, ⇧⌘Z) for the open photo's history.

@@ -9,6 +9,8 @@ struct ContentView: View {
     @State private var session: EditSession?
 
     @State private var panelsHidden = false
+    @State private var exportModel = ExportModel()
+    @State private var showingExport = false
     @State private var tabMonitor: Any?
     @State private var offSections: Set<String> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -31,6 +33,12 @@ struct ContentView: View {
 
     private var settings: Binding<DevelopSettings> {
         Binding(get: { session?.settings ?? .default }, set: { session?.edit($0) })
+    }
+
+    /// The selection in folder order; the open photo when nothing else is selected.
+    private var exportPhotos: [URL] {
+        let selected = browser.photos.map(\.url).filter { browser.selection.contains($0) }
+        return selected.isEmpty ? browser.selectedPhoto.map { [$0] } ?? [] : selected
     }
 
     var body: some View {
@@ -61,9 +69,15 @@ struct ContentView: View {
                             .accessibilityIdentifier("sidecar-notice")
                         Spacer()
                     }
-                    .padding(.top, 8)
+                    .padding(.top, 56)
                     .panelTransition(from: .top, distance: 8)
                 }
+                VStack {
+                    ExportToolbar(model: exportModel, canExport: !exportPhotos.isEmpty) { showingExport = true }
+                        .padding(.top, 8)
+                    Spacer()
+                }
+                .panelTransition(from: .top, distance: 8)
                 if !browser.photos.isEmpty {
                     VStack {
                         Spacer()
@@ -93,6 +107,10 @@ struct ContentView: View {
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
+        .focusedSceneValue(\.showExport, exportPhotos.isEmpty ? nil : $showingExport)
+        .sheet(isPresented: $showingExport) {
+            ExportSheet(photos: exportPhotos, model: exportModel) { showingExport = false }
+        }
         .onAppear(perform: installTabMonitor)
         .onDisappear { if let tabMonitor { NSEvent.removeMonitor(tabMonitor) }; tabMonitor = nil }
         .onChange(of: browser.selectedPhoto) { _, url in openSession(for: url, seed: false) }
@@ -104,6 +122,7 @@ struct ContentView: View {
         }
         .task {
             #if DEBUG
+            if let albums = launch.albums { exportModel.preferences.albumsPath = albums }
             if let i = CommandLine.arguments.firstIndex(of: "-folder"), i + 1 < CommandLine.arguments.count {
                 browser.open(URL(filePath: CommandLine.arguments[i + 1]))
                 return

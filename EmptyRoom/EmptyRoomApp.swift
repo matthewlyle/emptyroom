@@ -23,6 +23,7 @@ struct EmptyRoomApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             EditCommands()
+            ExportCommands()
             CommandGroup(replacing: .newItem) {
                 Button("Open Folder…") { browser.chooseFolder() }
                     .keyboardShortcut("o")

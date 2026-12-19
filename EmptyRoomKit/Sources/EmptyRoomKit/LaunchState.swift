@@ -9,6 +9,8 @@ public struct LaunchState: Equatable, Sendable {
     public var settings: [String: JSONValue]?
     /// Name of the panel to show open, e.g. `adjustments`.
     public var panel: String?
+    /// The Albums folder exports default to, from `-albums <path>`.
+    public var albums: String?
     /// Set when `-settings` was present but not a JSON object.
     public var settingsError: String?
 
@@ -27,6 +29,7 @@ public struct LaunchState: Equatable, Sendable {
         }
         fixture = value(after: "-fixture")
         panel = value(after: "-panel")
+        albums = value(after: "-albums")
         if let json = value(after: "-settings") {
             do {
                 settings = try JSONDecoder().decode([String: JSONValue].self, from: Data(json.utf8))

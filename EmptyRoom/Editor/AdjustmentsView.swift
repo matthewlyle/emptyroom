@@ -24,7 +24,7 @@ struct AdjustmentsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(AdjustmentGroups.all.filter { $0.id != "calibration" }, id: \.id) { group in
+                ForEach(AdjustmentGroups.all.filter(\.showsInPanel), id: \.id) { group in
                     section(group)
                 }
             }

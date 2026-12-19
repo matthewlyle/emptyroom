@@ -10,6 +10,7 @@ public struct CalibrationGroup: AdjustmentGroup {
 
     public let id = "calibration"
     public let title = "Calibration"
+    public var showsInPanel: Bool { false }
     public let parameters: [AdjustmentParameter] =
         primaries.flatMap { [AdjustmentParameter("\($0)Hue", "\($0) Hue", range: -100...100),
                              AdjustmentParameter("\($0)Saturation", "\($0) Saturation", range: -100...100)] }

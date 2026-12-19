@@ -28,6 +28,8 @@ final class PhotoMetalView: MTKView {
     private var url: URL?
     private var settings = DevelopSettings.default
     private var viewport: PhotoViewport?
+    /// The raw's full size with its own orientation; the viewport's image is this after crop and rotation.
+    private var rawSize: CGSize?
     /// What is on screen: a bitmap and the factor from its pixels to full-resolution photo pixels.
     private var image: CIImage?
     private var imageToPhoto = 1.0
@@ -75,6 +77,7 @@ final class PhotoMetalView: MTKView {
         debounce?.cancel()
         if sameURL {
             // A slider moved: keep drawing the last render and re-render with the new settings.
+            fitCropSize()
             Task { [weak self] in await self?.renderForCurrentZoom(draft: true) }
             return
         }
@@ -86,18 +89,23 @@ final class PhotoMetalView: MTKView {
             return
         }
         setAccessibilityLabel(url.lastPathComponent)
-        image = nil; viewport = nil; renderedScale = 0
+        image = nil; viewport = nil; rawSize = nil; renderedScale = 0
         let renderer = renderer
         task = Task { [weak self] in
             // Embedded preview first, so there is never a blank frame.
             async let size = Task.detached { renderer.fullSize(at: url) }.value
             async let preview = Task.detached { renderer.embeddedPreview(at: url) }.value
             guard let full = await size, !Task.isCancelled else { return }
-            self?.viewport = PhotoViewport(imageSize: full, viewSize: self?.pixelSize ?? .zero)
-            if let preview = await preview, !Task.isCancelled {
-                self?.set(CIImage(cgImage: preview), photoWidth: full.width)
+            guard let self else { return }
+            rawSize = full
+            viewport = PhotoViewport(
+                imageSize: CropGroup.outputSize(of: full, settings: self.settings), viewSize: pixelSize)
+            if let preview = await preview, !Task.isCancelled, let viewport {
+                let cropped = CropGroup().apply(
+                    to: CIImage(cgImage: preview), settings: self.settings, context: RenderContext(scale: 1))
+                set(cropped, photoWidth: viewport.imageSize.width)
             }
-            await self?.renderForCurrentZoom()
+            await self.renderForCurrentZoom()
         }
     }
 
@@ -119,9 +127,19 @@ final class PhotoMetalView: MTKView {
             // Newer settings arrived while rendering: skip showing this one.
             guard !rerender, !Task.isCancelled, let result, self.url == url else { continue }
             renderedScale = result.isDraft ? 0 : scale
-            set(CIImage(cgImage: result.image), photoWidth: viewport.imageSize.width)
+            set(CIImage(cgImage: result.image), photoWidth: Double(self.viewport?.imageSize.width ?? viewport.imageSize.width))
             if result.isDraft { scheduleRefine() }
         } while rerender
+    }
+
+    /// A crop, rotation or flip changes the size of the photo on screen: fit the new size.
+    private func fitCropSize() {
+        guard let rawSize else { return }
+        let size = CropGroup.outputSize(of: rawSize, settings: settings)
+        guard viewport?.imageSize != size else { return }
+        viewport = PhotoViewport(imageSize: size, viewSize: pixelSize)
+        renderedScale = 0
+        needsDisplay = true
     }
 
     private func scheduleRefine() {

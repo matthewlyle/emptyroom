@@ -32,6 +32,8 @@ public struct AdjustmentParameter: Sendable, Identifiable {
 public struct RenderContext: Sendable {
     /// Fraction of full resolution being rendered. Pixel radii scale with it.
     public var scale: Double
+
+    public init(scale: Double) { self.scale = scale }
 }
 
 /// A family of adjustments (white balance, light, presence, later curves, color mixer, …): its
@@ -43,6 +45,8 @@ public protocol AdjustmentGroup: Sendable {
     var parameters: [AdjustmentParameter] { get }
     /// Settings keys that hold curve points rather than slider values.
     var curveKeys: [String] { get }
+    /// False for a group a tool owns (Crop): it renders but has no section in the adjustments panel.
+    var showsInPanel: Bool { get }
     /// Raw stage: set what the raw engine handles itself (white balance, exposure).
     func configure(_ raw: CIRAWFilter, settings: DevelopSettings)
     /// Image stage, run on the developed raw in the working color space, in list order.
@@ -51,6 +55,7 @@ public protocol AdjustmentGroup: Sendable {
 
 public extension AdjustmentGroup {
     var curveKeys: [String] { [] }
+    var showsInPanel: Bool { true }
     func configure(_ raw: CIRAWFilter, settings: DevelopSettings) {}
     func apply(to image: CIImage, settings: DevelopSettings, context: RenderContext) -> CIImage { image }
 
@@ -63,5 +68,5 @@ public extension AdjustmentGroup {
 
 /// Every adjustment group, in panel and render order.
 public enum AdjustmentGroups {
-    public static let all: [any AdjustmentGroup] = [WhiteBalanceGroup(), LightGroup(), PresenceGroup(), CalibrationGroup(), ToneCurveGroup(), ColorMixerGroup(), ColorGradingGroup(), DetailGroup(), EffectsGroup()]
+    public static let all: [any AdjustmentGroup] = [CropGroup(), WhiteBalanceGroup(), LightGroup(), PresenceGroup(), CalibrationGroup(), ToneCurveGroup(), ColorMixerGroup(), ColorGradingGroup(), DetailGroup(), EffectsGroup()]
 }

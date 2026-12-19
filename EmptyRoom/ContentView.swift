@@ -9,6 +9,7 @@ struct ContentView: View {
         ZStack {
             Color.black
                 .accessibilityIdentifier("empty-canvas")
+            EditorView(url: fixtureURL)
             #if DEBUG
             VStack(alignment: .leading, spacing: 4) {
                 Text("fixture: \(fixtureURL?.lastPathComponent ?? "none")").accessibilityIdentifier("launch-fixture")

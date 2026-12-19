@@ -5,7 +5,7 @@ final class PanelsTests: XCTestCase {
 
     @MainActor
     func testTabHidesAndShowsPanelsAndSectionsCollapse() throws {
-        let (app, _) = try launchApp(fixture: "ILCE-7M3")
+        let (app, _) = try launchApp(fixture: "ILCE-7M2")
         let window = app.windows["EmptyRoom"]
         let panel = window.descendants(matching: .any)["adjustments-panel"]
         XCTAssertTrue(panel.waitForExistence(timeout: 10))
@@ -38,7 +38,7 @@ final class PanelsTests: XCTestCase {
     @MainActor
     func testReduceTransparencyAndIncreaseContrastShots() throws {
         for (flag, name) in [("-reduceTransparency", "reduce-transparency"), ("-increaseContrast", "increase-contrast")] {
-            let (app, _) = try launchApp(fixture: "ILCE-7M3", arguments: [flag])
+            let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: [flag])
             let window = app.windows["EmptyRoom"]
             XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
             sleep(2)

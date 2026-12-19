@@ -8,6 +8,7 @@ struct EmptyRoomApp: App {
     private let launch = LaunchState(arguments: CommandLine.arguments)
     private let fixtureURL: URL?
     @State private var browser = BrowserModel()
+    @State private var importer = ImportModel()
 
     init() {
         let dir = ProcessInfo.processInfo.environment["EMPTYROOM_FIXTURES_DIR"]
@@ -17,7 +18,7 @@ struct EmptyRoomApp: App {
 
     var body: some Scene {
         Window("EmptyRoom", id: "main") {
-            ContentView(launch: launch, fixtureURL: fixtureURL, browser: browser)
+            ContentView(launch: launch, fixtureURL: fixtureURL, browser: browser, importer: importer)
                 .preferredColorScheme(.dark)
         }
         .windowStyle(.hiddenTitleBar)
@@ -26,6 +27,12 @@ struct EmptyRoomApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Open Folder…") { browser.chooseFolder() }
                     .keyboardShortcut("o")
+                Button("Import…") { importer.present() }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { importer.settingsPresented = true }
+                    .keyboardShortcut(",")
             }
         }
     }

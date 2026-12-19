@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EmptyRoom mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+/* Mockup of DESIGN.md in a browser. Glass is approximated with backdrop-filter; the real app uses
+   SwiftUI glassEffect, which also refracts and reflects. Token names match DESIGN.md §2. */
+:root {
+  --accent: #0a84ff;
+  --text: rgba(255,255,255,.92);
+  --text2: rgba(235,235,245,.6);
+  --text3: rgba(235,235,245,.3);
+  --track: rgba(255,255,255,.18);
+  --hover: rgba(255,255,255,.08);
+  --pressed: rgba(255,255,255,.14);
+  --sep: rgba(255,255,255,.10);
+  --s: 8px; --m: 12px; --l: 16px;
+  --r-panel: 20px; --r-control: 10px; --r-thumb: 6px;
+  /* Motion tokens (DESIGN.md §7 as revised): springs without bounce, written as their CSS equivalents. */
+  --ease-out: cubic-bezier(.22,1,.36,1);        /* ≈ spring(duration, bounce: 0) */
+  --ease-in-out: cubic-bezier(.65,0,.35,1);
+  --t-panel-in: 220ms; --t-panel-out: 160ms; --t-section: 200ms; --t-sheet: 240ms;
+  font: 12px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #1b1b1d; }
+body { display: grid; place-items: start center; padding: 18px; gap: 12px; }
+
+/* Controls for the reviewer, outside the mock window */
+#demo { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; width: 1440px; color: #aaa; font-size: 12px; }
+#demo button, #demo label { background: #2c2c2e; color: #ddd; border: 0; border-radius: 6px; padding: 5px 9px; font: inherit; cursor: pointer; }
+#demo button.on { background: var(--accent); color: white; }
+#demo .hint { margin-left: auto; color: #888; }
+
+/* The window */
+#win { position: relative; width: 1440px; height: 900px; border-radius: 16px; overflow: hidden; background: #000;
+  box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08); user-select: none; }
+.lights { position: absolute; top: 18px; left: 20px; display: flex; gap: 8px; z-index: 50; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+.lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+
+/* Photo fills the window; panels float over it (LAY-5) */
+#stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+#photo { max-width: 100%; max-height: 100%; display: block; transform-origin: center; }
+#before { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+#before[hidden] { display: none; }
+#before img { max-width: 100%; max-height: 100%; }
+#warm { position: absolute; inset: 0; mix-blend-mode: soft-light; pointer-events: none; }
+
+/* Glass */
+.glass { background: rgba(30,30,32,.38); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: inset 0 0.5px 0 rgba(255,255,255,.22), inset 0 0 0 0.5px rgba(255,255,255,.10), 0 8px 32px rgba(0,0,0,.35); }
+body.rt .glass { background: rgb(36,36,36); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--sep); }
+body.ic { --track: rgba(255,255,255,.35); --sep: rgba(255,255,255,.3); --text2: rgba(255,255,255,.92); }
+
+/* Panels and their show/hide motion (LAY-6, MOT) */
+.chrome { transition: transform var(--t-panel-in) var(--ease-out), opacity var(--t-panel-in) var(--ease-out); }
+body.hidden .chrome { opacity: 0; pointer-events: none; transition-duration: var(--t-panel-out); }
+body.hidden #left { transform: translateX(-12px); }
+body.hidden #right { transform: translateX(12px); }
+body.hidden #toolbar { transform: translate(-50%, -8px); }
+body.hidden #strip { transform: translateY(8px); }
+body.rm .chrome { transform: none !important; }
+
+#toolbar { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); height: 44px; border-radius: 22px; display: flex; align-items: center; padding: 0 6px; gap: 2px; z-index: 20; }
+.tb { width: 36px; height: 32px; border-radius: 16px; display: grid; place-items: center; color: var(--text); cursor: default; position: relative; transition: background 100ms ease, transform 120ms var(--ease-out); }
+.tb:hover { background: var(--hover); }
+.tb:active { background: var(--pressed); transform: scale(.96); }
+.tb.on { color: var(--accent); background: rgba(10,132,255,.22); }
+.tb.disabled { color: var(--text3); }
+.tb svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tbsep { width: 1px; height: 20px; background: var(--sep); margin: 0 4px; }
+.tip { position: absolute; top: 40px; left: 50%; transform: translateX(-50%) translateY(-2px); white-space: nowrap; background: rgba(40,40,42,.95); padding: 4px 8px; border-radius: 6px; font-size: 11px; opacity: 0; pointer-events: none; transition: opacity 120ms ease, transform 120ms var(--ease-out); }
+.tb:hover .tip { opacity: 1; transform: translateX(-50%); transition-delay: 1s; }
+
+.panel { position: absolute; top: 76px; bottom: 128px; border-radius: var(--r-panel); padding: var(--m); display: flex; flex-direction: column; z-index: 10; }
+#left { left: 16px; width: 280px; }
+#right { right: 16px; width: 300px; }
+.scroll { overflow-y: auto; margin: 0 calc(-1 * var(--m)); padding: 0 var(--m); flex: 1; scrollbar-width: none;
+  mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent); }
+.scroll::-webkit-scrollbar { display: none; }
+
+/* Segmented tabs (CMP-PN-3) */
+.seg { display: flex; height: 28px; border-radius: 14px; background: rgba(255,255,255,.06); padding: 2px; margin-bottom: var(--m); position: relative; }
+.seg button { flex: 1; border: 0; background: none; color: var(--text2); font: 500 12px/1 inherit; font-family: inherit; border-radius: 12px; position: relative; z-index: 1; }
+.seg button.on { color: var(--text); }
+.seg .knob { position: absolute; top: 2px; bottom: 2px; border-radius: 12px; background: rgba(255,255,255,.12); transition: left 220ms var(--ease-out), width 220ms var(--ease-out); }
+
+.search { height: 28px; border-radius: 14px; background: rgba(255,255,255,.06); display: flex; align-items: center; gap: 6px; padding: 0 10px; color: var(--text2); margin-bottom: var(--s); }
+.search svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+
+.pack { font-weight: 600; font-size: 11px; color: var(--text2); padding: 10px 6px 4px; display: flex; justify-content: space-between; }
+.row { height: 30px; border-radius: var(--r-control); display: flex; align-items: center; padding: 0 8px; gap: 8px; cursor: default; }
+.row:hover { background: var(--hover); }
+.row .check { margin-left: auto; color: var(--accent); visibility: hidden; }
+.row.applied { color: var(--accent); }
+.row.applied .check { visibility: visible; }
+.sw { width: 22px; height: 16px; border-radius: 4px; background-size: cover; background-position: center; flex: none; }
+
+.hist { height: 80px; margin-bottom: var(--m); position: relative; }
+.hist canvas { width: 100%; height: 100%; display: block; }
+.clip { position: absolute; top: 2px; width: 0; height: 0; border: 5px solid transparent; }
+.clip.l { left: 2px; border-top-color: var(--text3); border-left-color: var(--text3); }
+.clip.r { right: 2px; border-top-color: var(--text3); border-right-color: var(--text3); }
+.clip.lit.l { border-top-color: #0a84ff; border-left-color: #0a84ff; }
+.clip.lit.r { border-top-color: #ff3b30; border-right-color: #ff3b30; }
+
+/* Sections (CMP-SH) */
+.sec { border-top: 1px solid var(--sep); }
+.sec:first-child { border-top: 0; }
+.sh { height: 32px; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 11px; letter-spacing: .01em; cursor: default; }
+.sh .chev { width: 12px; transition: transform var(--t-section) var(--ease-out); color: var(--text2); }
+.sec.open .chev { transform: rotate(90deg); }
+.sh .grow { flex: 1; }
+.sh .rs { color: var(--text3); font-size: 13px; }
+.toggle { width: 26px; height: 15px; border-radius: 8px; background: var(--accent); position: relative; flex: none; }
+.toggle::after { content: ""; position: absolute; width: 13px; height: 13px; top: 1px; right: 1px; border-radius: 50%; background: white; }
+.toggle.off { background: rgba(255,255,255,.2); } .toggle.off::after { right: auto; left: 1px; }
+/* Section switch and reset show on header hover, and stay visible while the section is off or changed */
+.sh .toggle, .sh .rs { opacity: 0; transition: opacity 120ms ease; }
+.sh:hover .toggle, .sh:hover .rs, .sh .toggle.off { opacity: 1; }
+.body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-section) var(--ease-out), opacity var(--t-section) ease; opacity: 0; }
+.sec.open .body { grid-template-rows: 1fr; opacity: 1; }
+.body > div { overflow: hidden; }
+body.rm .body, body.rm .chev { transition-duration: 0ms, 150ms; }
+
+/* Slider row (CMP-SL) */
+.sl { height: 44px; padding-top: 4px; }
+.sl .top { display: flex; align-items: center; height: 18px; gap: 6px; }
+.sl .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); visibility: hidden; margin-left: -10px; margin-right: 0; }
+.sl.changed .dot { visibility: visible; }
+.sl .lab { flex: 1; }
+.sl .val { font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; color: var(--text2); }
+.sl.changed .val { color: var(--text); }
+.sl .reset { width: 16px; text-align: center; color: var(--text2); visibility: hidden; font-size: 13px; }
+.sl.changed .reset, .sl:hover .reset { visibility: visible; }
+.trk { position: relative; height: 18px; margin-top: 2px; cursor: default; }
+.trk .line { position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: var(--track); }
+.trk .fill { position: absolute; top: 7px; height: 4px; border-radius: 2px; background: var(--accent); }
+.trk .thumb { position: absolute; top: 1px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: white;
+  box-shadow: 0 1px 3px rgba(0,0,0,.5), 0 0 0 .5px rgba(0,0,0,.2); }
+body.ic .trk .thumb { box-shadow: 0 0 0 1px black; }
+.temp .line { background: linear-gradient(90deg, rgba(64,140,255,.6), rgba(255,214,64,.6)); }
+.tint .line { background: linear-gradient(90deg, rgba(60,200,90,.6), rgba(230,70,200,.6)); }
+.temp .fill, .tint .fill { display: none; }
+
+/* History (CMP-HI) */
+.hrow { height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: var(--r-control); }
+.hrow:hover { background: var(--hover); }
+.hrow .t { margin-left: auto; color: var(--text2); font-size: 10px; }
+.hrow .hd { width: 6px; height: 6px; border-radius: 50%; border: 1px solid var(--text3); }
+.hrow.cur { color: var(--accent); } .hrow.cur .hd { background: var(--accent); border-color: var(--accent); }
+.hrow.future { color: var(--text3); }
+
+/* Filmstrip (CMP-FS) */
+#strip { position: absolute; left: 16px; right: 16px; bottom: 16px; height: 96px; border-radius: var(--r-panel); padding: 8px 12px; display: flex; gap: 8px; overflow: hidden; z-index: 10; }
+.cell { width: 80px; flex: none; text-align: center; }
+.cell .im { width: 80px; height: 64px; border-radius: var(--r-thumb); background: #000 center/contain no-repeat; position: relative; }
+.cell.cur .im { box-shadow: 0 0 0 2px #000, 0 0 0 4px var(--accent); }
+.cell .nm { font-size: 10px; color: var(--text2); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell .badge { position: absolute; right: 4px; bottom: 4px; font-size: 9px; background: rgba(0,0,0,.4); border-radius: 6px; padding: 0 4px; color: var(--text2); }
+
+/* Pills */
+.pill { position: absolute; top: 76px; left: 50%; transform: translateX(-50%) scale(.96); padding: 4px 10px; border-radius: 12px; font-size: 11px; opacity: 0; transition: opacity 200ms ease, transform 200ms var(--ease-out); z-index: 30; }
+.pill.show { opacity: 1; transform: translateX(-50%) scale(1); transition-duration: 120ms; }
+
+/* Crop (CMP-CR) */
+#crop { position: absolute; inset: 0; display: none; z-index: 5; }
+body.cropping #crop { display: block; }
+#crop .frame { position: absolute; outline: 1px solid white; box-shadow: 0 0 0 9999px rgba(0,0,0,.6); }
+#crop .grid { position: absolute; inset: 0; background:
+  linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255,255,255,.4) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.4) 0 calc(66.66% + .5px), transparent 0),
+  linear-gradient(transparent calc(33.33% - .5px), rgba(255,255,255,.4) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.4) 0 calc(66.66% + .5px), transparent 0); }
+#crop .c { position: absolute; width: 16px; height: 16px; border: 3px solid white; }
+#crop .c.tl { left: -3px; top: -3px; border-right: 0; border-bottom: 0; } #crop .c.tr { right: -3px; top: -3px; border-left: 0; border-bottom: 0; }
+#crop .c.bl { left: -3px; bottom: -3px; border-right: 0; border-top: 0; } #crop .c.br { right: -3px; bottom: -3px; border-left: 0; border-top: 0; }
+#aspect { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); height: 32px; border-radius: 16px; display: none; align-items: center; gap: 2px; padding: 0 4px; z-index: 20; }
+body.cropping #aspect { display: flex; }
+#aspect span { padding: 4px 9px; border-radius: 12px; color: var(--text2); }
+#aspect span.on { color: var(--text); background: rgba(255,255,255,.14); }
+
+/* Export sheet (CMP-SHT) */
+#scrim { position: absolute; inset: 0; background: rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity var(--t-sheet) ease; z-index: 40; }
+#sheet { position: absolute; top: 60px; left: 50%; width: 420px; transform: translate(-50%, -12px) scale(.98); opacity: 0; border-radius: var(--r-panel); padding: 20px; z-index: 41; pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms var(--ease-out); }
+body.sheet #scrim { opacity: 1; pointer-events: auto; }
+body.sheet #sheet { opacity: 1; transform: translate(-50%, 0) scale(1); pointer-events: auto; transition-duration: var(--t-sheet); }
+body.rm #sheet { transform: translate(-50%, 0) !important; }
+#sheet h2 { font-size: 13px; margin: 0 0 14px; }
+.form { background: rgba(255,255,255,.05); border-radius: 10px; }
+.fr { display: flex; justify-content: space-between; align-items: center; height: 36px; padding: 0 12px; border-top: 1px solid var(--sep); }
+.fr:first-child { border-top: 0; }
+.fr .v { color: var(--text2); }
+.popup { background: rgba(255,255,255,.1); border-radius: 6px; padding: 3px 8px; color: var(--text); }
+.btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; align-items: center; }
+.btns .why { margin-right: auto; color: var(--text2); font-size: 10px; }
+.btn { height: 28px; padding: 0 14px; border-radius: 14px; display: grid; place-items: center; background: rgba(255,255,255,.1); }
+.btn.pri { background: var(--accent); font-weight: 500; }
+</style>
+</head>
+<body>
+<div id="demo">
+  <button data-s="edit" class="on">Editor</button>
+  <button data-s="presets">Preset hover</button>
+  <button data-s="history">History</button>
+  <button data-s="crop">Crop</button>
+  <button data-s="export">Export sheet</button>
+  <button data-s="hidden">Panels hidden</button>
+  <span style="width:12px"></span>
+  <button id="rm">Reduce Motion</button>
+  <button id="rt">Reduce Transparency</button>
+  <button id="ic">Increase Contrast</button>
+  <span class="hint">Try: Tab · hover presets · drag sliders · double-click a slider · hold \ · R · ⌘E · ← →</span>
+</div>
+
+<div id="win">
+  <div class="lights"><i></i><i></i><i></i></div>
+  <div id="stage"><img id="photo" alt=""><div id="warm"></div><div id="before" hidden><img alt=""></div></div>
+  <div id="crop"><div class="frame"><div class="grid"></div><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i></div></div>
+
+  <div id="toolbar" class="glass chrome">
+    <div class="tb"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg><span class="tip">Back to folder ⌘[</span></div>
+    <div class="tbsep"></div>
+    <div class="tb" id="tbBA"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/></svg><span class="tip">Before / After \</span></div>
+    <div class="tb" id="tbCrop"><svg viewBox="0 0 24 24"><path d="M6 2v16h16M2 6h16v16"/></svg><span class="tip">Crop R</span></div>
+    <div class="tb on" id="tbHist"><svg viewBox="0 0 24 24"><path d="M4 20V10M9 20V4M14 20v-8M19 20v-5"/></svg><span class="tip">Histogram</span></div>
+    <div class="tbsep"></div>
+    <div class="tb" id="tbExport"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg><span class="tip">Export ⌘E</span></div>
+  </div>
+  <div id="aspect" class="glass"><span>Free</span><span class="on">Original</span><span>1:1</span><span>4:5</span><span>3:2</span><span>16:9</span></div>
+
+  <div id="left" class="panel glass chrome">
+    <div class="seg"><div class="knob"></div><button class="on" data-tab="presets">Presets</button><button data-tab="history">History</button><button data-tab="snaps">Snapshots</button></div>
+    <div id="tab-presets" class="tab" style="display:flex;flex-direction:column;flex:1;min-height:0">
+      <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search presets</div>
+      <div class="scroll" id="presetList"></div>
+    </div>
+    <div id="tab-history" class="tab scroll" style="display:none"></div>
+    <div id="tab-snaps" class="tab scroll" style="display:none">
+      <div class="hrow"><span class="hd"></span>Moody blue<span class="t">Dec 19</span></div>
+      <div class="hrow"><span class="hd"></span>Warm print<span class="t">Dec 18</span></div>
+    </div>
+  </div>
+
+  <div id="right" class="panel glass chrome">
+    <div class="hist" id="histWrap"><canvas id="hist" width="552" height="160"></canvas><i class="clip l" id="clipL"></i><i class="clip r" id="clipR"></i></div>
+    <div class="scroll" id="adjust"></div>
+  </div>
+
+  <div id="strip" class="glass chrome"></div>
+  <div class="pill glass" id="pill">Before</div>
+
+  <div id="scrim"></div>
+  <div id="sheet" class="glass">
+    <h2>Export 3 Photos</h2>
+    <div class="form">
+      <div class="fr"><span>Folder</span><span class="popup">Albums ▾</span></div>
+      <div class="fr"><span>Album</span><span class="popup">Niagara 2016 ▾</span></div>
+      <div class="fr"><span>Long edge</span><span class="popup">4096 px ▾</span></div>
+      <div class="fr"><span>Quality</span><span class="v">90</span></div>
+      <div class="fr"><span>Color space</span><span class="v">sRGB</span></div>
+      <div class="fr"><span>Keep date, camera and location</span><span class="toggle"></span></div>
+    </div>
+    <div class="btns"><span class="why">Saves to /Volumes/Media/photos/Albums/Niagara 2016</span><span class="btn" id="cancel">Cancel</span><span class="btn pri">Export</span></div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const photos = ["wing","DSC01860","DSC01880","DSC01920","DSC01923","DSC01834","DSC04195","DSC04221","DSC04170","DSC04163"];
+let cur = 0;
+
+// Settings → a CSS approximation of the render. The real app renders raws; this only shows layout and motion.
+const defs = { Temperature: 5200, Tint: 0, Exposure: 0, Contrast: 0, Highlights: 0, Shadows: 0, Whites: 0, Blacks: 0, Clarity: 0, Texture: 0, Dehaze: 0, Vibrance: 0, Saturation: 0 };
+let s = { ...defs }, preview = null;
+const sections = [
+  ["White Balance", true, [["Temperature", 2000, 12000, 50, "temp"], ["Tint", -150, 150, 1, "tint"]]],
+  ["Light", true, [["Exposure", -5, 5, .05], ["Contrast", -100, 100, 1], ["Highlights", -100, 100, 1], ["Shadows", -100, 100, 1], ["Whites", -100, 100, 1], ["Blacks", -100, 100, 1]]],
+  ["Presence", false, [["Clarity", -100, 100, 1], ["Texture", -100, 100, 1], ["Dehaze", -100, 100, 1], ["Vibrance", -100, 100, 1], ["Saturation", -100, 100, 1]]],
+  ["Tone Curve", false, []], ["Color Mixer", false, []], ["Color Grading", false, []], ["Detail", false, []], ["Effects", false, []], ["LUT", false, []],
+];
+const presets = {
+  "VSCO Film 01": [["Kodak Portra 160", { Temperature: 5600, Exposure: .15, Contrast: -12, Highlights: -30, Shadows: 20, Saturation: -12, Vibrance: 8 }],
+                   ["Kodak Portra 400 +1", { Temperature: 5900, Exposure: .35, Contrast: -18, Shadows: 25, Saturation: -8 }],
+                   ["Fuji 400H", { Temperature: 5000, Tint: -8, Exposure: .2, Contrast: -20, Saturation: -15, Vibrance: 10 }],
+                   ["Kodak Gold 100", { Temperature: 6300, Contrast: 10, Saturation: 10, Highlights: -20 }]],
+  "VSCO Film 02": [["Ilford HP5", { Saturation: -100, Contrast: 25, Clarity: 15 }],
+                   ["Kodak Tri-X 400", { Saturation: -100, Contrast: 40, Blacks: -20 }]],
+  "SMAL Vol. 2":  [["Moody Blue", { Temperature: 4300, Tint: 5, Exposure: -.25, Contrast: 20, Saturation: -25, Shadows: -10 }],
+                   ["Faded Matte", { Contrast: -35, Blacks: 40, Saturation: -20 }],
+                   ["Golden Hour", { Temperature: 7200, Tint: 8, Exposure: .1, Vibrance: 20 }]],
+  "User Presets": [["Niagara grey", { Temperature: 4800, Contrast: 15, Dehaze: 20, Saturation: -30 }]],
+};
+let applied = null;
+const history = [["Original", "10:02"]];
+let hcur = 0;
+
+function css(v) {
+  const e = Math.pow(2, v.Exposure) * (1 + (v.Whites + v.Highlights * .4) / 400) * (1 + v.Shadows / 600);
+  const c = 1 + v.Contrast / 160 + v.Clarity / 400 + v.Dehaze / 300 - v.Blacks / 400;
+  const sat = Math.max(0, 1 + (v.Saturation + v.Vibrance * .6) / 100);
+  return `brightness(${e.toFixed(3)}) contrast(${c.toFixed(3)}) saturate(${sat.toFixed(3)})`;
+}
+function warmth(v) {
+  const t = (v.Temperature - 5200) / 4000, g = v.Tint / 150;
+  const a = Math.min(.55, Math.abs(t) * .7 + Math.abs(g) * .3);
+  const col = t >= 0 ? `rgba(255,170,60,${a})` : `rgba(60,130,255,${a})`;
+  return g ? `linear-gradient(${col},${col}), ${g > 0 ? `rgba(230,60,200,${Math.abs(g) * .35})` : `rgba(60,200,90,${Math.abs(g) * .35})`}` : col;
+}
+function render() {
+  const v = preview || s;
+  $("#photo").style.filter = css(v);
+  $("#warm").style.background = warmth(v);
+  drawHist();
+}
+
+// Histogram drawn from the displayed pixels with the same filter (CMP-HG-1)
+const hc = $("#hist").getContext("2d"), off = document.createElement("canvas"); off.width = 160; off.height = 120;
+const oc = off.getContext("2d", { willReadFrequently: true });
+let histQueued = false;
+function drawHist() {
+  if (histQueued) return; histQueued = true;
+  requestAnimationFrame(() => {
+    histQueued = false;
+    const img = $("#photo"); if (!img.complete) return;
+    oc.filter = css(preview || s); oc.drawImage(img, 0, 0, 160, 120);
+    const d = oc.getImageData(0, 0, 160, 120).data, R = new Float32Array(64), G = new Float32Array(64), B = new Float32Array(64);
+    for (let i = 0; i < d.length; i += 4) { R[d[i] >> 2]++; G[d[i + 1] >> 2]++; B[d[i + 2] >> 2]++; }
+    const max = Math.max(...R, ...G, ...B) * .9, W = 552, H = 160;
+    hc.clearRect(0, 0, W, H); hc.globalCompositeOperation = "screen";
+    [[R, "rgba(255,69,58,.6)"], [G, "rgba(48,209,88,.6)"], [B, "rgba(10,132,255,.6)"]].forEach(([a, c]) => {
+      hc.beginPath(); hc.moveTo(0, H);
+      for (let i = 0; i < 64; i++) hc.lineTo(i / 63 * W, H - Math.min(1, a[i] / max) * H);
+      hc.lineTo(W, H); hc.fillStyle = c; hc.fill();
+    });
+    hc.globalCompositeOperation = "source-over";
+    $("#clipL").classList.toggle("lit", R[0] + G[0] + B[0] > 300);
+    $("#clipR").classList.toggle("lit", R[63] + G[63] + B[63] > 300);
+  });
+}
+
+function fmt(k, v) {
+  if (k === "Temperature") return Math.round(v) + "";
+  if (k === "Exposure") return (v > 0 ? "+" : "") + v.toFixed(2);
+  return v === 0 ? "0" : (v > 0 ? "+" : "") + Math.round(v);
+}
+function buildAdjust() {
+  $("#adjust").innerHTML = sections.map(([name, open, rows], i) => `
+    <div class="sec ${open ? "open" : ""}" data-i="${i}">
+      <div class="sh"><span class="chev">›</span>${name}<span class="grow"></span><span class="rs">⟲</span><span class="toggle"></span></div>
+      <div class="body"><div>${rows.map(([k, mn, mx, st, cls]) => `
+        <div class="sl" data-k="${k}" data-min="${mn}" data-max="${mx}" data-step="${st}">
+          <div class="top"><span class="dot"></span><span class="lab">${k}</span><span class="val"></span><span class="reset">⟲</span></div>
+          <div class="trk ${cls || ""}"><div class="line"></div><div class="fill"></div><div class="thumb"></div></div>
+        </div>`).join("") || `<div style="color:var(--text3);padding:4px 0 10px">Built in milestone 2</div>`}</div></div>
+    </div>`).join("");
+  $$(".sh").forEach(h => h.onclick = e => { if (e.target.classList.contains("toggle")) return e.target.classList.toggle("off"); h.parentElement.classList.toggle("open"); });
+  $$(".sl").forEach(row => {
+    const trk = row.querySelector(".trk"), k = row.dataset.k, mn = +row.dataset.min, mx = +row.dataset.max, st = +row.dataset.step;
+    let start = null;
+    const set = x => { const r = trk.getBoundingClientRect(); let v = mn + Math.min(1, Math.max(0, (x - r.left) / r.width)) * (mx - mn); s[k] = Math.round(v / st) * st; applied = null; sync(); };
+    trk.onpointerdown = e => { start = s[k]; trk.setPointerCapture(e.pointerId); set(e.clientX); };
+    trk.onpointermove = e => { if (start !== null) set(e.clientX); };
+    trk.onpointerup = () => { if (start !== null && s[k] !== start) step(`${k} ${fmt(k, s[k])}`); start = null; };
+    row.ondblclick = () => { if (s[k] !== defs[k]) { s[k] = defs[k]; sync(); step(`${k} reset`); } };
+    row.querySelector(".reset").onclick = row.ondblclick;
+  });
+}
+function sync() {
+  const v = preview || s;
+  $$(".sl").forEach(row => {
+    const k = row.dataset.k, mn = +row.dataset.min, mx = +row.dataset.max, p = (v[k] - mn) / (mx - mn), z = (defs[k] - mn) / (mx - mn);
+    row.querySelector(".thumb").style.left = p * 100 + "%";
+    const f = row.querySelector(".fill"); f.style.left = Math.min(p, z) * 100 + "%"; f.style.width = Math.abs(p - z) * 100 + "%";
+    row.querySelector(".val").textContent = fmt(k, v[k]);
+    row.classList.toggle("changed", v[k] !== defs[k]);
+  });
+  $$(".row[data-p]").forEach(r => r.classList.toggle("applied", r.dataset.p === applied));
+  render();
+}
+function step(label) {
+  history.splice(hcur + 1); history.push([label, new Date().toTimeString().slice(0, 5), { ...s }]); hcur = history.length - 1; buildHistory();
+}
+function buildHistory() {
+  $("#tab-history").innerHTML = history.map(([l, t], i) => `<div class="hrow ${i === hcur ? "cur" : i > hcur ? "future" : ""}" data-i="${i}"><span class="hd"></span>${l}<span class="t">${t}</span></div>`).reverse().join("");
+  $$(".hrow[data-i]").forEach(r => r.onclick = () => { hcur = +r.dataset.i; s = { ...(history[hcur][2] || defs) }; sync(); buildHistory(); });
+}
+
+// Presets: hover previews at once, click applies as one step (CMP-PR-2/3, revised BEH-1)
+function buildPresets() {
+  const pal = ["DSC01860", "DSC04195", "DSC01923", "wing", "DSC04221"];
+  $("#presetList").innerHTML = Object.entries(presets).map(([pack, list], pi) => `
+    <div class="pack"><span>${pack}</span><span>${list.length}</span></div>
+    ${list.map(([n, v], i) => `<div class="row" data-p="${n}"><span class="sw" style="background-image:url(photos/t_${pal[(pi + i) % 5]}.jpg);filter:${css({ ...defs, ...v })}"></span>${n}<span class="check">✓</span></div>`).join("")}`).join("");
+  let leave;
+  $$(".row[data-p]").forEach(r => {
+    const v = Object.values(presets).flat().find(([n]) => n === r.dataset.p)[1];
+    r.onpointerenter = () => { clearTimeout(leave); preview = { ...defs, ...v }; sync(); };
+    r.onpointerleave = () => { leave = setTimeout(() => { preview = null; sync(); }, 60); };
+    r.onclick = () => { s = { ...defs, ...v }; preview = null; applied = r.dataset.p; sync(); step(`Preset: ${r.dataset.p}`); };
+  });
+}
+
+function buildStrip() {
+  $("#strip").innerHTML = photos.map((p, i) => `<div class="cell ${i === cur ? "cur" : ""}" data-i="${i}"><div class="im" style="background-image:url(photos/t_${p}.jpg)">${i < 3 ? '<span class="badge">≡</span>' : ""}</div><div class="nm">${p === "wing" ? "DSC00412" : p}.ARW</div></div>`).join("");
+  $$(".cell").forEach(c => c.onclick = () => show(+c.dataset.i));
+}
+// Photo change is instant: it's driven by ← → hundreds of times a session (revised MOT)
+function show(i) {
+  cur = (i + photos.length) % photos.length;
+  $("#photo").src = `photos/${photos[cur]}.jpg`; $("#before img").src = $("#photo").src;
+  $$(".cell").forEach((c, j) => c.classList.toggle("cur", j === cur));
+}
+$("#photo").onload = render;
+
+// Tabs with a sliding knob
+function tab(name) {
+  $$(".seg button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  const b = $(`.seg button[data-tab=${name}]`), k = $(".seg .knob");
+  k.style.left = b.offsetLeft + "px"; k.style.width = b.offsetWidth + "px";
+  $$(".tab").forEach(t => t.style.display = "none");
+  const el = $("#tab-" + name); el.style.display = name === "presets" ? "flex" : "block";
+}
+$$(".seg button").forEach(b => b.onclick = () => tab(b.dataset.tab));
+
+// Before/after: hold \ (instant), tap shows a pill
+let bsDown = 0;
+function pill(text) { const p = $("#pill"); p.textContent = text; p.classList.add("show"); clearTimeout(p.t); p.t = setTimeout(() => p.classList.remove("show"), 1000); }
+function before(on) { $("#before").hidden = !on; $("#photo").style.visibility = on ? "hidden" : ""; $("#warm").style.visibility = on ? "hidden" : ""; }
+
+function crop(on) {
+  document.body.classList.toggle("cropping", on); $("#tbCrop").classList.toggle("on", on);
+  if (on) { const r = $("#photo").getBoundingClientRect(), w = $("#win").getBoundingClientRect(), f = $("#crop .frame");
+    Object.assign(f.style, { left: r.left - w.left + 120 + "px", top: r.top - w.top + 70 + "px", width: r.width - 240 + "px", height: r.height - 140 + "px" }); }
+}
+function sheet(on) { document.body.classList.toggle("sheet", on); }
+$("#tbCrop").onclick = () => crop(!document.body.classList.contains("cropping"));
+$("#tbExport").onclick = () => sheet(true);
+$("#cancel").onclick = $("#scrim").onclick = () => sheet(false);
+$("#tbHist").onclick = () => { const on = $("#tbHist").classList.toggle("on"); $("#histWrap").style.display = on ? "" : "none"; };
+$("#tbBA").onmousedown = () => before(true); $("#tbBA").onmouseup = $("#tbBA").onmouseleave = () => before(false);
+
+addEventListener("keydown", e => {
+  if (e.key === "Tab") { e.preventDefault(); document.body.classList.toggle("hidden"); }
+  else if (e.key === "\\" && !e.repeat) { bsDown = performance.now(); before(true); }
+  else if (e.key === "ArrowRight") show(cur + 1);
+  else if (e.key === "ArrowLeft") show(cur - 1);
+  else if (e.key === "r" || e.key === "R") crop(!document.body.classList.contains("cropping"));
+  else if (e.key === "Escape" || e.key === "Enter") { crop(false); sheet(false); }
+  else if (e.key === "e" && e.metaKey) { e.preventDefault(); sheet(true); }
+  else if (e.key === "z" && e.metaKey) { e.preventDefault(); const n = e.shiftKey ? hcur + 1 : hcur - 1; if (n >= 0 && n < history.length) { hcur = n; s = { ...(history[n][2] || defs) }; sync(); buildHistory(); } }
+});
+addEventListener("keyup", e => { if (e.key === "\\") { before(false); if (performance.now() - bsDown < 250) pill("Before"); } });
+
+// Reviewer controls
+const states = {
+  edit: () => {},
+  presets: () => { const r = $$(".row[data-p]")[5]; r.dispatchEvent(new Event("pointerenter")); r.style.background = "var(--hover)"; },
+  history: () => { ["Kodak Portra 160", ""].forEach(() => {}); s = { ...defs, ...presets["VSCO Film 01"][0][1] }; applied = "Kodak Portra 160"; step("Preset: Kodak Portra 160");
+    s.Exposure = .5; step("Exposure +0.50"); s.Highlights = -45; step("Highlights −45"); s.Temperature = 6100; step("Temperature 6100"); hcur = 3; s = { ...history[3][2] }; buildHistory(); sync(); tab("history"); },
+  crop: () => crop(true),
+  export: () => sheet(true),
+  hidden: () => document.body.classList.add("hidden"),
+};
+$$("#demo [data-s]").forEach(b => b.onclick = () => {
+  $$("#demo [data-s]").forEach(x => x.classList.toggle("on", x === b));
+  document.body.classList.remove("hidden"); crop(false); sheet(false); preview = null; tab("presets"); $$(".row").forEach(r => r.style.background = "");
+  s = { ...defs, Exposure: .3, Contrast: 12, Highlights: -38, Shadows: 22, Temperature: 5600 }; history.splice(1); hcur = 0; applied = null; buildHistory();
+  states[b.dataset.s](); sync();
+});
+["rm", "rt", "ic"].forEach(id => $("#" + id).onclick = () => { $("#" + id).classList.toggle("on"); document.body.classList.toggle(id); });
+
+buildAdjust(); buildPresets(); buildStrip(); buildHistory(); show(0); tab("presets");
+s = { ...defs, Exposure: .3, Contrast: 12, Highlights: -38, Shadows: 22, Temperature: 5600 }; sync();
+const q = new URLSearchParams(location.search);
+if (q.get("s")) setTimeout(() => $(`#demo [data-s=${q.get("s")}]`).click(), 50);
+["rm", "rt", "ic"].forEach(id => q.has(id) && $("#" + id).click());
+</script>
+</body>
+</html>

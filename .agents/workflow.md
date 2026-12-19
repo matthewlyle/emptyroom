@@ -22,7 +22,7 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
 
 - Worker task: `Issue <n>.` Reviewer task: `PR <pr>, issue <n>.`
 - Worktree setup: `Tools/fixtures.sh` (downloads the sample raws once into
-  `~/.cache/emptyroom-fixtures`: Sony ILCE-7M2, ILCE-7M3 and DSC-RX100M3 ARWs from raw.pixls.us, CC0).
+  `~/.cache/emptyroom-fixtures`: Sony ILCE-7M2 and DSC-RX100M3 ARWs from raw.pixls.us, CC0).
 - Each agent's app data is its own: Debug builds run with
   `EMPTYROOM_DATA_DIR=/tmp/emptyroom-<n>` (`<n>-review` for the reviewer), so caches, settings
   and imported presets never touch the owner's.

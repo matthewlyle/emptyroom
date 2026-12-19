@@ -5,7 +5,7 @@ final class AdjustmentsTests: XCTestCase {
 
     @MainActor
     func testSliderTypeNudgeAndReset() throws {
-        let (app, _) = try launchApp(fixture: "ILCE-7M3")
+        let (app, _) = try launchApp(fixture: "ILCE-7M2")
         let window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10), app.debugDescription)

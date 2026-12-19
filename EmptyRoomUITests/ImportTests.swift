@@ -33,9 +33,10 @@ final class ImportTests: XCTestCase {
         sleep(1)
         shot(app.sheets.firstMatch.exists ? app.sheets.firstMatch : window, "import-sheet")
 
-        // Deselect the second photo, import only the first.
-        app.descendants(matching: .any)["import-cell-ILCE-7M3__DSC0010.ARW"].click()
+        // Everything starts unchecked and Import is disabled; check only the first photo.
         let primary = app.buttons["sheet-primary"]
+        XCTAssertFalse(primary.isEnabled)
+        cell.click()
         XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label == 'Import 1'"), evaluatedWith: primary)], timeout: 5) == .completed,
                       "label is \(primary.label)")
         primary.click()

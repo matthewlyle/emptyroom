@@ -79,7 +79,6 @@ final class ImportModel {
             guard let self, self.card == card else { return }
             photos = found
             imported = Set(found.filter { ledger.contains($0) }.map(\.key))
-            selection = Set(selectable.map(\.url))
         }
     }
 

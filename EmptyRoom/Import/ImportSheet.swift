@@ -3,7 +3,7 @@ import SwiftUI
 
 struct ImportSheet: View {
     let model: ImportModel
-    private let columns = [GridItem(.adaptive(minimum: 80), spacing: Spacing.s)]
+    private let columns = [GridItem(.adaptive(minimum: 112), spacing: Spacing.s)]
 
     var body: some View {
         SheetScaffold(
@@ -59,7 +59,7 @@ private struct ImportCell: View {
                             .background(.black.opacity(0.6), in: Capsule()).padding(Spacing.xs)
                     }
                 }
-                .frame(width: 80, height: 80)
+                .frame(width: 112, height: 112)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
                 .opacity(done ? 0.4 : 1)
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor.opacity(selected ? 1 : 0), lineWidth: 2))

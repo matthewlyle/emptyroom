@@ -22,7 +22,7 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
 
 - Worker task: `Issue <n>.` Reviewer task: `PR <pr>, issue <n>.`
 - Worktree setup: `Tools/fixtures.sh` (downloads the sample raws once into
-  `~/.cache/emptyroom-fixtures`: Sony ILCE-7M3 and DSC-RX100M3 ARWs from raw.pixls.us, CC0).
+  `~/.cache/emptyroom-fixtures`: Sony ILCE-7M2, ILCE-7M3 and DSC-RX100M3 ARWs from raw.pixls.us, CC0).
 - Each agent's app data is its own: Debug builds run with
   `EMPTYROOM_DATA_DIR=/tmp/emptyroom-<n>` (`<n>-review` for the reviewer), so caches, settings
   and imported presets never touch the owner's.
@@ -55,7 +55,7 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
   - slider drag holds the display's refresh rate (no dropped frames over a 5 s drag),
   - switching photos shows the embedded preview within 50 ms and the render within 150 ms,
   - 500 thumbnails within 2 s, hover preset preview within 100 ms,
-  - full-resolution a7 III JPEG export within 1.5 s.
+  - full-resolution a7 II JPEG export within 1.5 s.
 - The owner looks only at `review: design` picks and one tour per milestone; neither blocks
   other issues.
 - Agents can't check: how close a render looks to Lightroom on the owner's own photos, how it
@@ -118,7 +118,7 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
 - Where: `` - Mac — Screen › element — `EmptyRoom/path/File.swift:123` ``.
 - Steps start from a fresh launch with the fixtures folder open, and name the input method
   (pointer, keyboard, VoiceOver) and, where it matters, Reduce Motion or Reduce Transparency.
-- Criteria like "⌘Z after a preset restores the previous settings", "the a7 III fixture with
+- Criteria like "⌘Z after a preset restores the previous settings", "the a7 II fixture with
   `Contrast2012 = 50` matches its golden within ΔE 2", "reopening the photo after quitting shows
   the same history".
 - Reproduced label: `verified: app`.

@@ -22,6 +22,9 @@ enum MetalKernels {
         catch { fatalError("Metal kernel \(name) did not load: \(error)") }
     }
 
+    /// `erToneCurve(image, lut, n)`: each channel through a 1D curve texture, in sRGB encoding.
+    static let toneCurve = kernel("erToneCurve")
+
     /// Smoke kernel for the build and golden path: returns its input unchanged.
     static let identity = colorKernel("erIdentity")
 }

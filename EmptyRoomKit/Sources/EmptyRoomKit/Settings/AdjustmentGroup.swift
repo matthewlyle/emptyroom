@@ -41,6 +41,8 @@ public protocol AdjustmentGroup: Sendable {
     var id: String { get }
     var title: String { get }
     var parameters: [AdjustmentParameter] { get }
+    /// Settings keys that hold curve points rather than slider values.
+    var curveKeys: [String] { get }
     /// Raw stage: set what the raw engine handles itself (white balance, exposure).
     func configure(_ raw: CIRAWFilter, settings: DevelopSettings)
     /// Image stage, run on the developed raw in the working color space, in list order.
@@ -48,6 +50,7 @@ public protocol AdjustmentGroup: Sendable {
 }
 
 public extension AdjustmentGroup {
+    var curveKeys: [String] { [] }
     func configure(_ raw: CIRAWFilter, settings: DevelopSettings) {}
     func apply(to image: CIImage, settings: DevelopSettings, context: RenderContext) -> CIImage { image }
 
@@ -60,5 +63,5 @@ public extension AdjustmentGroup {
 
 /// Every adjustment group, in panel and render order.
 public enum AdjustmentGroups {
-    public static let all: [any AdjustmentGroup] = [WhiteBalanceGroup(), LightGroup(), PresenceGroup()]
+    public static let all: [any AdjustmentGroup] = [WhiteBalanceGroup(), LightGroup(), PresenceGroup(), ToneCurveGroup()]
 }

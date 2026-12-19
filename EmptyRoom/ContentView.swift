@@ -25,6 +25,7 @@ struct ContentView: View {
         var values = (session?.settings ?? .default).values
         for group in AdjustmentGroups.all where offSections.contains(group.id) {
             for p in group.parameters { values[p.key] = nil }
+            for key in group.curveKeys { values[key] = nil }
         }
         return DevelopSettings(values)
     }

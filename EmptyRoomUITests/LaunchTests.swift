@@ -7,10 +7,10 @@ final class LaunchTests: XCTestCase {
 
     @MainActor
     func testOpensDarkWindowTitledEmptyRoom() {
-        let app = launchApp(arguments: ["-fixture", "ILCE-7M3", "-panel", "debug", "-settings", #"{"Exposure2012": 0.5}"#])
+        let app = launchApp(arguments: ["-fixture", "ILCE-7M2", "-panel", "debug", "-settings", #"{"Exposure2012": 0.5}"#])
         let window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        XCTAssertTrue((app.staticTexts["launch-fixture"].value as? String ?? "").contains("ILCE-7M3"))
+        XCTAssertTrue((app.staticTexts["launch-fixture"].value as? String ?? "").contains("ILCE-7M2"))
         XCTAssertEqual(app.staticTexts["launch-panel"].value as? String, "panel: debug")
         XCTAssertEqual(app.staticTexts["launch-settings"].value as? String, "settings: 1 keys")
         attachScreenshot(of: window, named: "launch")

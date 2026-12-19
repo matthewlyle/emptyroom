@@ -5,11 +5,9 @@ set -euo pipefail
 
 dir="${EMPTYROOM_FIXTURES_DIR:-$HOME/.cache/emptyroom-fixtures}"
 base="https://raw.pixls.us/data/Sony"
-# Only one DSC-RX100M3 sample exists on raw.pixls.us.
+# Only one ILCE-7M2 and one DSC-RX100M3 sample exist on raw.pixls.us.
 files=(
-  "ILCE-7M3/_DSC0009.ARW"
-  "ILCE-7M3/_DSC0010.ARW"
-  "ILCE-7M3/UNCOMPRESSED_14bit.ARW"
+  "ILCE-7M2/_DSC1066.ARW"
   "DSC-RX100M3/DSC00734.ARW"
 )
 

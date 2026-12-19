@@ -90,7 +90,7 @@ struct ExportTests {
                 kCGImagePropertyExifPixelXDimension: 4,
             ],
             kCGImagePropertyTIFFDictionary: [
-                kCGImagePropertyTIFFMake: "SONY", kCGImagePropertyTIFFModel: "ILCE-7M3",
+                kCGImagePropertyTIFFMake: "SONY", kCGImagePropertyTIFFModel: "ILCE-7M2",
                 kCGImagePropertyTIFFOrientation: 6,
             ],
             kCGImagePropertyGPSDictionary: [
@@ -109,7 +109,7 @@ struct ExportTests {
         #expect(exif[kCGImagePropertyExifDateTimeOriginal] as? String == "2026:05:01 10:20:30")
         #expect(exif[kCGImagePropertyExifLensModel] as? String == "FE 24-70mm F2.8 GM")
         #expect(exif[kCGImagePropertyExifPixelXDimension] == nil)
-        #expect(tiff[kCGImagePropertyTIFFModel] as? String == "ILCE-7M3")
+        #expect(tiff[kCGImagePropertyTIFFModel] as? String == "ILCE-7M2")
         #expect(tiff[kCGImagePropertyTIFFOrientation] == nil)
         #expect(gps[kCGImagePropertyGPSLatitude] as? Double == 38.7223)
         #expect(gps[kCGImagePropertyGPSLongitude] as? Double == 9.1393)
@@ -118,7 +118,7 @@ struct ExportTests {
 
     /// DESIGN budget: a full-resolution a7 III JPEG export within 1.5 s (first export, cold renderer).
     @Test func fullResolutionExportSpeed() throws {
-        let fixture = try #require(RawDecoderTests.fixtures.first { $0.lastPathComponent.contains("ILCE-7M3__DSC0009") })
+        let fixture = try #require(RawDecoderTests.fixtures.first { $0.lastPathComponent.contains("ILCE-7M2__DSC1066") })
         let out = Self.temp.appending(path: "speed-\(UUID().uuidString).jpg")
         defer { try? FileManager.default.removeItem(at: out) }
         let clock = ContinuousClock()

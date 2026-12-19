@@ -8,7 +8,7 @@ final class ExportTests: XCTestCase {
         let albums = URL(filePath: NSTemporaryDirectory()).appending(path: "emptyroom-albums-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: albums.appending(path: "Existing"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: albums) }
-        let (app, folder) = try launchApp(fixture: "ILCE-7M3", arguments: ["-albums", albums.path])
+        let (app, folder) = try launchApp(fixture: "ILCE-7M2", arguments: ["-albums", albums.path])
         let window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
         sleep(2)

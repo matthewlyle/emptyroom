@@ -20,6 +20,9 @@ final class PresetsTests: XCTestCase {
         XCTAssertTrue(found, "no bundled presets")
         let row = rows.firstMatch
         row.hover()
+        // Move across rows so the signposted render times of hover previews can be read from the log.
+        for i in 1..<6 { rows.element(boundBy: i).hover(); usleep(600_000) }
+        row.hover()
         XCTAssertFalse(window.staticTexts["applied-preset"].exists, "hover must not apply")
         sleep(1)
         attach(window, "preset-hover")

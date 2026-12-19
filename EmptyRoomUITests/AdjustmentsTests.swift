@@ -4,14 +4,8 @@ final class AdjustmentsTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     @MainActor
-    func testSliderTypeNudgeAndReset() {
-        let app = XCUIApplication()
-        let env = ProcessInfo.processInfo.environment
-        for key in ["EMPTYROOM_DATA_DIR", "EMPTYROOM_FIXTURES_DIR"] {
-            if let value = env[key] { app.launchEnvironment[key] = value }
-        }
-        app.launchArguments = ["-fixture", "ILCE-7M3"]
-        app.launch()
+    func testSliderTypeNudgeAndReset() throws {
+        let (app, _) = try launchApp(fixture: "ILCE-7M3")
         let window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10), app.debugDescription)

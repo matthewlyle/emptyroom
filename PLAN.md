@@ -107,20 +107,29 @@ file and its opacity, the preset amount) live in a separate namespace.
   "format": 1,
   "current": { "Exposure2012": 0.35, "Contrast2012": 15, "...": "..." },
   "history": [
+    { "id": "…", "label": "Original", "date": "2026-01-01T10:00:00Z", "settings": {} },
     { "id": "…", "label": "Preset: S - Kodak Portra 400 +", "date": "…", "settings": { "...": "full state" } },
     { "id": "…", "label": "Exposure +0.35", "date": "…", "settings": { "...": "..." } }
   ],
-  "cursor": 1,
-  "snapshots": [ { "name": "Warm version", "date": "…", "settings": { "...": "..." } } ]
+  "cursor": 2,
+  "snapshots": [ { "id": "…", "name": "Warm version", "date": "…", "settings": { "...": "..." } } ]
 }
 ```
 
+- `history[0]` is always "Original" (no settings), so the first edit can be undone. `cursor` is the
+  index of the step being shown, and `current` equals `history[cursor].settings`. Dates are
+  ISO 8601; ids are UUIDs.
 - Each history step stores the full state rather than a diff. That keeps it simple and
   impossible to corrupt, and the files stay a few KB to a few hundred KB.
-- One slider drag is one step. Editing after an undo drops the redo steps (Lightroom behaviour).
-- Writes are atomic (temp file + rename), coalesced while dragging, and flushed when you leave a
-  photo or quit.
-- A newer `format` is opened read-only rather than overwritten.
+- One slider drag is one step, labelled like `Exposure +0.35`: changes to the same sliders less
+  than a second apart update the step instead of adding one. Clicking a step shows its state;
+  editing after that (or after an undo) drops the steps after it (Lightroom behaviour).
+  Applying a snapshot is itself a step.
+- Writes are atomic (temp file + rename), at most one per half second while dragging, and
+  flushed when you leave a photo or quit. A photo with no edits gets no sidecar.
+- A newer `format` is opened read-only, with a notice, rather than overwritten. A file that
+  doesn't decode (or whose `cursor` is outside `history`) opens the photo unedited, with a
+  notice, and is left as it is: nothing is saved for that photo.
 
 ### Render pipeline
 

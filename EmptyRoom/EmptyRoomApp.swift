@@ -19,6 +19,7 @@ struct EmptyRoomApp: App {
             ContentView(launch: launch, fixtureURL: fixtureURL)
                 .preferredColorScheme(.dark)
         }
+        .commands { EditCommands() }
     }
 }
 

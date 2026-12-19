@@ -4,15 +4,9 @@ final class EditorTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     @MainActor
-    func testShowsEachFixtureAndZooms() {
+    func testShowsEachFixtureAndZooms() throws {
         for fixture in ["ILCE-7M3", "DSC-RX100M3"] {
-            let app = XCUIApplication()
-            let env = ProcessInfo.processInfo.environment
-            for key in ["EMPTYROOM_DATA_DIR", "EMPTYROOM_FIXTURES_DIR"] {
-                if let value = env[key] { app.launchEnvironment[key] = value }
-            }
-            app.launchArguments = ["-fixture", fixture]
-            app.launch()
+            let (app, _) = try launchApp(fixture: fixture)
             let window = app.windows["EmptyRoom"]
             XCTAssertTrue(window.waitForExistence(timeout: 10))
             XCTAssertTrue(window.images["editor-photo"].waitForExistence(timeout: 10))

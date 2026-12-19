@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Export button and, while a batch runs or has just finished, its progress and Cancel.
+/// The Export button, as the toolbar capsule's content, and, while a batch runs or has just finished, its progress and Cancel.
 struct ExportToolbar: View {
     let model: ExportModel
     let canExport: Bool
@@ -13,7 +13,7 @@ struct ExportToolbar: View {
                     Text(summary(p)).font(.caption)
                         .foregroundStyle(p.failures.isEmpty ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
                         .accessibilityIdentifier("export-result")
-                    Button("Dismiss") { model.dismissResult() }
+                    Button("Dismiss") { model.dismissResult() }.buttonStyle(.plain)
                 } else {
                     ProgressView(value: Double(p.done), total: Double(p.total))
                         .frame(width: 120)
@@ -21,18 +21,14 @@ struct ExportToolbar: View {
                         .accessibilityValue("\(p.done) of \(p.total)")
                     Text("\(p.done) of \(p.total)").font(.caption).monospacedDigit().secondaryText()
                         .accessibilityIdentifier("export-progress")
-                    Button("Cancel") { model.cancel() }.accessibilityIdentifier("export-cancel")
+                    Button("Cancel") { model.cancel() }.buttonStyle(.plain).accessibilityIdentifier("export-cancel")
                 }
             }
-            Button(action: onExport) { Label("Export", systemImage: "square.and.arrow.up") }
+            ToolbarButton(symbol: "square.and.arrow.up", label: "Export", shortcut: "⌘E", action: onExport)
                 .disabled(!canExport)
-                .help("Export (⌘E)")
                 .accessibilityIdentifier("toolbar-export")
         }
         .font(.callout.weight(.medium))
-        .buttonStyle(.plain)
-        .padding(.horizontal, 14).padding(.vertical, 8)
-        .floatingPanel()
     }
 
     private func summary(_ p: ExportModel.Progress) -> String {

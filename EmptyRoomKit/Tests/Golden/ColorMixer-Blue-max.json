@@ -1,0 +1,10 @@
+{
+  "name": "ColorMixer-Blue-max",
+  "fixture": "ILCE-7M2__DSC1066",
+  "scale": 0.125,
+  "settings": {
+    "HueAdjustmentBlue": 100,
+    "SaturationAdjustmentBlue": 100,
+    "LuminanceAdjustmentBlue": 100
+  }
+}

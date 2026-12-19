@@ -6,13 +6,17 @@ struct ContentView: View {
     let launch: LaunchState
     let fixtureURL: URL?
     let browser: BrowserModel
+    @Bindable var importer: ImportModel
     @State private var session: EditSession?
+    @State private var crop = CropModel()
 
     @State private var panelsHidden = false
-    @State private var exportModel = ExportModel()
+    @State private var exportModel = ExportModel.shared
     @State private var showingExport = false
     @State private var tabMonitor: Any?
     @State private var offSections: Set<String> = []
+    @State private var targeted = TargetedAdjustment()
+    @State private var maskPreview = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.
@@ -27,8 +31,11 @@ struct ContentView: View {
         var values = (session?.settings ?? .default).values
         for group in AdjustmentGroups.all where offSections.contains(group.id) {
             for p in group.parameters { values[p.key] = nil }
+            for key in group.curveKeys { values[key] = nil }
         }
-        return DevelopSettings(values)
+        if maskPreview { values[DetailGroup.maskPreview] = .number(1) }
+        let shown = DevelopSettings(values)
+        return crop.isActive ? crop.previewing(shown) : shown
     }
 
     private var settings: Binding<DevelopSettings> {
@@ -46,8 +53,18 @@ struct ContentView: View {
             Color.black
                 .accessibilityIdentifier("empty-canvas")
                 .ignoresSafeArea()
-            EditorView(url: browser.selectedPhoto, settings: renderSettings)
+            EditorView(url: browser.selectedPhoto, settings: renderSettings, onTargetedChange: { key, value in
+                guard let session else { return }
+                var next = session.settings
+                next.values[key] = value == 0 ? nil : .number(value)
+                session.edit(next)
+            })
                 .ignoresSafeArea()
+            if crop.isActive, let session {
+                CropOverlay(model: crop, session: session)
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            }
             if !panelsHidden {
                 HStack(alignment: .top) {
                     if let session {
@@ -55,7 +72,7 @@ struct ContentView: View {
                             .panelTransition(from: .leading)
                     }
                     Spacer()
-                    AdjustmentsView(settings: settings, photo: browser.selectedPhoto, off: $offSections)
+                    AdjustmentsView(settings: settings, photo: browser.selectedPhoto, off: $offSections, maskPreview: $maskPreview)
                         .disabled(session?.isReadOnly ?? false)
                         .panelTransition(from: .trailing)
                 }
@@ -69,12 +86,14 @@ struct ContentView: View {
                             .accessibilityIdentifier("sidecar-notice")
                         Spacer()
                     }
-                    .padding(.top, 56)
+                    .padding(.top, 8)
                     .panelTransition(from: .top, distance: 8)
                 }
                 VStack {
-                    ExportToolbar(model: exportModel, canExport: !exportPhotos.isEmpty) { showingExport = true }
-                        .padding(.top, 8)
+                    ToolbarCapsule {
+                        ExportToolbar(model: exportModel, canExport: !exportPhotos.isEmpty) { showingExport = true }
+                    }
+                    .padding(.top, Spacing.l)
                     Spacer()
                 }
                 .panelTransition(from: .top, distance: 8)
@@ -104,13 +123,17 @@ struct ContentView: View {
             #endif
         }
         .background(.black)
+        .environment(targeted)
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
         .focusedSceneValue(\.showExport, exportPhotos.isEmpty ? nil : $showingExport)
+        .focusedSceneValue(\.cropModel, crop)
         .sheet(isPresented: $showingExport) {
             ExportSheet(photos: exportPhotos, model: exportModel) { showingExport = false }
         }
+        .sheet(isPresented: $importer.isPresented) { ImportSheet(model: importer) }
+        .sheet(isPresented: $importer.settingsPresented) { SettingsSheet(model: importer) }
         .onAppear(perform: installTabMonitor)
         .onDisappear { if let tabMonitor { NSEvent.removeMonitor(tabMonitor) }; tabMonitor = nil }
         .onChange(of: browser.selectedPhoto) { _, url in openSession(for: url, seed: false) }
@@ -121,6 +144,16 @@ struct ContentView: View {
             session?.flush()
         }
         .task {
+            importer.onImported = { browser.open($0) }
+            #if DEBUG
+            if let i = CommandLine.arguments.firstIndex(of: "-card"), i + 1 < CommandLine.arguments.count {
+                importer.addTestCard(URL(filePath: CommandLine.arguments[i + 1]))
+            }
+            if let i = CommandLine.arguments.firstIndex(of: "-inbox"), i + 1 < CommandLine.arguments.count {
+                importer.useInbox(URL(filePath: CommandLine.arguments[i + 1]))
+            }
+            if launch.panel == "import" { importer.present() }
+            #endif
             #if DEBUG
             if let albums = launch.albums { exportModel.preferences.albumsPath = albums }
             if let i = CommandLine.arguments.firstIndex(of: "-folder"), i + 1 < CommandLine.arguments.count {
@@ -144,8 +177,23 @@ struct ContentView: View {
         guard tabMonitor == nil else { return }
         tabMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
             let plain = event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty
-            guard event.keyCode == 48, plain, !(event.window?.firstResponder is NSText) else { return event }
-            hiddenBinding.wrappedValue.toggle()
+            guard plain, !(event.window?.firstResponder is NSText) else { return event }
+            switch event.keyCode {
+            case 48:
+                hiddenBinding.wrappedValue.toggle()
+            case 15:  // R
+                guard let session else { return event }
+                crop.toggle(session)
+            case 7 where crop.isActive:  // X
+                crop.swapOrientation()
+            case 36 where crop.isActive:  // Return
+                guard let session else { return event }
+                crop.commit(session)
+            case 53 where crop.isActive:  // Esc
+                crop.cancel()
+            default:
+                return event
+            }
             return nil
         }
     }
@@ -154,6 +202,7 @@ struct ContentView: View {
     private func openSession(for url: URL?, seed: Bool) {
         if session?.photo == url { return }
         session?.flush()
+        crop.cancel()
         let next = url.map { EditSession(photo: $0) }
         if seed, let next, let values = launch.settings, !values.isEmpty, !next.sidecar.canUndo {
             next.edit(DevelopSettings(values), label: "Launch settings")

@@ -54,7 +54,7 @@ struct ExportSheet: View {
     var body: some View {
         SheetScaffold(
             title: photos.count == 1 ? "Export 1 photo" : "Export \(photos.count) photos",
-            primary: "Export", invalidReason: invalidReason, onCancel: dismiss, onPrimary: export
+            primary: "Export", reason: invalidReason, onPrimary: export, onCancel: dismiss
         ) {
             Form {
                 LabeledContent("Folder") {

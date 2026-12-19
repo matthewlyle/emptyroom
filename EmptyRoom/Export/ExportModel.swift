@@ -5,6 +5,9 @@ import Observation
 /// Runs exports in the background and publishes progress for the toolbar. One batch at a time.
 @MainActor @Observable
 final class ExportModel {
+    /// The one model the window and the quit prompt share.
+    static let shared = ExportModel()
+
     struct Progress: Equatable {
         var done: Int
         var total: Int

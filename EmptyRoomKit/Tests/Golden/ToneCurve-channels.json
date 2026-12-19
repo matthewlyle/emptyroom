@@ -1,0 +1,6 @@
+{
+  "name": "ToneCurve-channels",
+  "fixture": "ILCE-7M2__DSC1066",
+  "scale": 0.125,
+  "settings": {"ToneCurvePV2012Red": [[0,0],[128,160],[255,255]], "ToneCurvePV2012Blue": [[0,0],[128,100],[255,255]]}
+}

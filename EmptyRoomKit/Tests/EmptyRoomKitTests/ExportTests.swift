@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import Testing
+import UniformTypeIdentifiers
 @testable import EmptyRoomKit
 
 struct ExportTests {
@@ -50,6 +51,12 @@ struct ExportTests {
         #expect(exif[kCGImagePropertyExifDateTimeOriginal] != nil)
         let tiff = try #require(props[kCGImagePropertyTIFFDictionary] as? [CFString: Any])
         #expect(tiff[kCGImagePropertyTIFFModel] != nil)
+        let rawSource = try #require(CGImageSourceCreateWithURL(fixture as CFURL, nil))
+        let sourceProps = try #require(CGImageSourceCopyPropertiesAtIndex(rawSource, 0, nil) as? [CFString: Any])
+        let sourceExif = try #require(sourceProps[kCGImagePropertyExifDictionary] as? [CFString: Any])
+        if let lens = sourceExif[kCGImagePropertyExifLensModel] as? String {
+            #expect(exif[kCGImagePropertyExifLensModel] as? String == lens)
+        }
 
         let preview = try #require(PhotoRenderer.shared.render(at: fixture, settings: settings, scale: 0.5))
         let expected = try JPEGExporter.convert(preview, to: CGSize(width: exported.width, height: exported.height))
@@ -65,6 +72,62 @@ struct ExportTests {
             return Double(total) / Double(a.count / 4 * 3)
         }()
         #expect(mean < 5.0, "mean channel difference \(mean)")
+    }
+
+    /// Capture date, camera, lens and GPS survive `metadata(of:)`; orientation and the source's
+    /// pixel size do not (the exported pixels are already upright).
+    @Test func metadataCopiesDateCameraLensAndGPS() throws {
+        let url = Self.temp.appending(path: "meta-\(UUID().uuidString).jpg")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let context = try #require(CGContext(
+            data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+            space: JPEGExporter.colorSpace, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let pixels = try #require(context.makeImage())
+        let source: [CFString: Any] = [
+            kCGImagePropertyExifDictionary: [
+                kCGImagePropertyExifDateTimeOriginal: "2026:05:01 10:20:30",
+                kCGImagePropertyExifLensModel: "FE 24-70mm F2.8 GM",
+                kCGImagePropertyExifPixelXDimension: 4,
+            ],
+            kCGImagePropertyTIFFDictionary: [
+                kCGImagePropertyTIFFMake: "SONY", kCGImagePropertyTIFFModel: "ILCE-7M3",
+                kCGImagePropertyTIFFOrientation: 6,
+            ],
+            kCGImagePropertyGPSDictionary: [
+                kCGImagePropertyGPSLatitude: 38.7223, kCGImagePropertyGPSLatitudeRef: "N",
+                kCGImagePropertyGPSLongitude: 9.1393, kCGImagePropertyGPSLongitudeRef: "W",
+            ],
+        ]
+        let sink = try #require(CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(sink, pixels, source as CFDictionary)
+        #expect(CGImageDestinationFinalize(sink))
+
+        let copied = JPEGExporter.metadata(of: url)
+        let exif = try #require(copied[kCGImagePropertyExifDictionary] as? [CFString: Any])
+        let tiff = try #require(copied[kCGImagePropertyTIFFDictionary] as? [CFString: Any])
+        let gps = try #require(copied[kCGImagePropertyGPSDictionary] as? [CFString: Any])
+        #expect(exif[kCGImagePropertyExifDateTimeOriginal] as? String == "2026:05:01 10:20:30")
+        #expect(exif[kCGImagePropertyExifLensModel] as? String == "FE 24-70mm F2.8 GM")
+        #expect(exif[kCGImagePropertyExifPixelXDimension] == nil)
+        #expect(tiff[kCGImagePropertyTIFFModel] as? String == "ILCE-7M3")
+        #expect(tiff[kCGImagePropertyTIFFOrientation] == nil)
+        #expect(gps[kCGImagePropertyGPSLatitude] as? Double == 38.7223)
+        #expect(gps[kCGImagePropertyGPSLongitude] as? Double == 9.1393)
+        #expect(gps[kCGImagePropertyGPSLongitudeRef] as? String == "W")
+    }
+
+    /// DESIGN budget: a full-resolution a7 III JPEG export within 1.5 s (first export, cold renderer).
+    @Test func fullResolutionExportSpeed() throws {
+        let fixture = try #require(RawDecoderTests.fixtures.first { $0.lastPathComponent.contains("ILCE-7M3__DSC0009") })
+        let out = Self.temp.appending(path: "speed-\(UUID().uuidString).jpg")
+        defer { try? FileManager.default.removeItem(at: out) }
+        let clock = ContinuousClock()
+        let took = try clock.measure {
+            try JPEGExporter.export(photo: fixture, settings: DevelopSettings(["Exposure2012": .number(0.5)]),
+                                    options: .init(quality: 90, longEdge: .original), to: out)
+        }
+        print("EXPORT-SPEED full-resolution a7 III export: \(took)")
+        #expect(took < .milliseconds(1500))
     }
 
     static func shrunk(_ image: CGImage) throws -> CGImage {

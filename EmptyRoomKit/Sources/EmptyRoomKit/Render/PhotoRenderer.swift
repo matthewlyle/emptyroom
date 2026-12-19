@@ -21,6 +21,8 @@ public final class PhotoRenderer: @unchecked Sendable {
     /// Fitted once per photo in the background, by `asShotWhiteBalance`.
     private var whiteBalanceModels: [URL: WhiteBalanceModel] = [:]
     private var cached: (url: URL, filter: CIRAWFilter, asShot: (temperature: Float, tint: Float))?
+    /// The raw engine's own noise reduction for the cached photo; settings override it, absent keys restore it.
+    private var noiseDefaults: (luminance: Float, color: Float) = (0, 0)
 
     public init() {
         context = CIContext(options: [
@@ -72,6 +74,7 @@ public final class PhotoRenderer: @unchecked Sendable {
     private func decoder(for url: URL) -> (CIRAWFilter, (temperature: Float, tint: Float))? {
         if cached?.url != url {
             cached = CIRAWFilter(imageURL: url).map { (url, $0, ($0.neutralTemperature, $0.neutralTint)) }
+            noiseDefaults = cached.map { ($0.filter.luminanceNoiseReductionAmount, $0.filter.colorNoiseReductionAmount) } ?? (0, 0)
         }
         return cached.map { ($0.filter, $0.asShot) }
     }
@@ -95,9 +98,12 @@ public final class PhotoRenderer: @unchecked Sendable {
         // Every stage owns the keys it reads; reset the raw stage's before applying.
         filter.neutralTemperature = asShot.temperature
         filter.neutralTint = asShot.tint
+        filter.luminanceNoiseReductionAmount = noiseDefaults.luminance
+        filter.colorNoiseReductionAmount = noiseDefaults.color
         for group in AdjustmentGroups.all { group.configure(filter, settings: settings) }
         let (temperature, tint) = (filter.neutralTemperature, filter.neutralTint)
-        let key = "\(url.path)|\(scale)|\(temperature)|\(tint)"
+        let noise = "\(filter.luminanceNoiseReductionAmount)|\(filter.colorNoiseReductionAmount)"
+        let key = "\(url.path)|\(scale)|\(temperature)|\(tint)|\(noise)"
         var image: CIImage
         var isDraft = false
         if let developed, developed.key == key {
@@ -106,7 +112,7 @@ public final class PhotoRenderer: @unchecked Sendable {
             // Decode as shot (once per scale), then shift it by the fitted matrix.
             filter.neutralTemperature = asShot.temperature
             filter.neutralTint = asShot.tint
-            let asShotKey = "\(url.path)|\(scale)|\(asShot.temperature)|\(asShot.tint)"
+            let asShotKey = "\(url.path)|\(scale)|\(asShot.temperature)|\(asShot.tint)|\(noise)"
             guard let base = develop(filter, key: asShotKey) else { return nil }
             let m = model.matrix(temperature: temperature, tint: tint)
             image = base.applyingFilter("CIColorMatrix", parameters: [

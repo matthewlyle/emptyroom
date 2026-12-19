@@ -14,7 +14,7 @@ import Testing
 
     @Test func listsOnlyARWs() throws {
         let dir = try tempFolder()
-        let raw = fixtures.appending(path: "ILCE-7M3__DSC0009.ARW")
+        let raw = fixtures.appending(path: "ILCE-7M2__DSC1066.ARW")
         try FileManager.default.copyItem(at: raw, to: dir.appending(path: "a.ARW"))
         for name in ["b.jpg", "c.txt", "d.JPEG"] {
             try Data([0]).write(to: dir.appending(path: name))
@@ -24,7 +24,7 @@ import Testing
 
     @Test func sortsByCaptureTime() throws {
         let photos = PhotoFolder.scan(fixtures)
-        #expect(photos.count >= 4)
+        #expect(photos.count >= 2)
         #expect(photos.map(\.captureDate) == photos.map(\.captureDate).sorted())
     }
 
@@ -55,7 +55,7 @@ import Testing
 
     @Test func fiveHundredPhotosScanAndThumbnailUnderTwoSeconds() throws {
         let dir = try tempFolder()
-        let raw = fixtures.appending(path: "ILCE-7M3__DSC0009.ARW")
+        let raw = fixtures.appending(path: "ILCE-7M2__DSC1066.ARW")
         for i in 0..<500 {
             try FileManager.default.copyItem(at: raw, to: dir.appending(path: String(format: "P%04d.ARW", i)))
         }

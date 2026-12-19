@@ -10,7 +10,7 @@ import Testing
     func folder(copying names: [String]) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let raw = fixtures.appending(path: "ILCE-7M3__DSC0009.ARW")
+        let raw = fixtures.appending(path: "ILCE-7M2__DSC1066.ARW")
         for n in names { try FileManager.default.copyItem(at: raw, to: dir.appending(path: n)) }
         return dir
     }

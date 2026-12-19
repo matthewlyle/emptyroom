@@ -5,7 +5,7 @@ final class HistoryTests: XCTestCase {
 
     @MainActor
     func testEditsSurviveRelaunchAndHistoryStepsShowTheirState() throws {
-        var (app, folder) = try launchApp(fixture: "ILCE-7M3")
+        var (app, folder) = try launchApp(fixture: "ILCE-7M2")
         var window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
         sleep(2)
@@ -30,7 +30,7 @@ final class HistoryTests: XCTestCase {
         app.terminate()
 
         // A second launch on the same folder opens the edited photo with the same history.
-        app = try launchApp(fixture: "ILCE-7M3", in: folder).app
+        app = try launchApp(fixture: "ILCE-7M2", in: folder).app
         window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
         XCTAssertEqual(window.textFields["value-Exposure2012"].value as? String, "0.35")

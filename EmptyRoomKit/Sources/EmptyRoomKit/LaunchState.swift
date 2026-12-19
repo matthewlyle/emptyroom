@@ -3,7 +3,7 @@ import Foundation
 /// The state a debug build opens in, from `-fixture <name>`, `-settings <json>` and
 /// `-panel <name>`. Release builds never read these.
 public struct LaunchState: Equatable, Sendable {
-    /// Substring of a fixture file name, e.g. `ILCE-7M3` or `RX100M3`.
+    /// Substring of a fixture file name, e.g. `ILCE-7M2` or `RX100M3`.
     public var fixture: String?
     /// A JSON object of settings, kept as written until the settings model exists.
     public var settings: [String: JSONValue]?

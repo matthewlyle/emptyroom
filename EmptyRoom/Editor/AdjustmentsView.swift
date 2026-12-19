@@ -8,6 +8,8 @@ struct AdjustmentsView: View {
     let photo: URL?
     /// Sections switched off: their settings are kept but the render ignores them.
     @Binding var off: Set<String>
+    /// True while ⌥-dragging Masking: the render shows the sharpening mask.
+    @Binding var maskPreview: Bool
 
     @State private var asShot: (temperature: Double, tint: Double)?
     @AppStorage("collapsedSections") private var collapsedStore = ""
@@ -22,7 +24,7 @@ struct AdjustmentsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(AdjustmentGroups.all, id: \.id) { group in
+                ForEach(AdjustmentGroups.all.filter(\.showsInPanel), id: \.id) { group in
                     section(group)
                 }
             }
@@ -50,10 +52,28 @@ struct AdjustmentsView: View {
                 .accessibilityIdentifier("white-balance-mode")
             }
             if !collapsed.contains(group.id) {
-                ForEach(group.parameters) { p in
+                if group.id == "toneCurve" {
+                    ToneCurveEditor(settings: $settings, photo: photo)
+                        .opacity(off.contains(group.id) ? 0.4 : 1)
+                        .disabled(off.contains(group.id))
+                }
+                if group.id == "colorMixer" {
+                    ColorMixerEditor(settings: $settings)
+                        .opacity(off.contains(group.id) ? 0.4 : 1)
+                        .disabled(off.contains(group.id))
+                }
+                if group.id == "colorGrading" {
+                    ColorGradingEditor(settings: $settings)
+                        .opacity(off.contains(group.id) ? 0.4 : 1)
+                        .disabled(off.contains(group.id))
+                }
+                ForEach(["colorMixer", "colorGrading"].contains(group.id) ? [] : group.parameters) { p in
                     SliderRow(
                         parameter: p, value: value(p), defaultValue: defaultValue(p), isSet: settings.values[p.key] != nil,
-                        onChange: { set(p, $0) }, onReset: { reset(p) })
+                        onChange: { set(p, $0) }, onReset: { reset(p) },
+                        onDrag: { active, option in
+                            if p.key == DetailGroup.edgeMasking { maskPreview = active && option }
+                        })
                 }
                 .opacity(off.contains(group.id) ? 0.4 : 1)
                 .disabled(off.contains(group.id))
@@ -63,6 +83,7 @@ struct AdjustmentsView: View {
 
     private func header(_ group: any AdjustmentGroup) -> some View {
         let changed = group.parameters.contains { settings.values[$0.key] != nil }
+            || group.curveKeys.contains { settings.values[$0] != nil }
         let isOff = off.contains(group.id)
         let isCollapsed = collapsed.contains(group.id)
         return HStack(spacing: 6) {
@@ -83,7 +104,10 @@ struct AdjustmentsView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("\(group.title), \(isCollapsed ? "collapsed" : "expanded")")
             .accessibilityIdentifier("section-\(group.id)")
-            Button { for p in group.parameters { reset(p) } } label: { Image(systemName: "arrow.counterclockwise") }
+            Button {
+                for p in group.parameters { reset(p) }
+                for key in group.curveKeys { settings.values[key] = nil }
+            } label: { Image(systemName: "arrow.counterclockwise") }
                 .buttonStyle(.plain).secondaryText()
                 .opacity((hovered == group.id || changed) ? 1 : 0).disabled(!changed)
                 .accessibilityLabel("Reset \(group.title)")

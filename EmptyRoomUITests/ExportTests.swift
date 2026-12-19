@@ -25,6 +25,7 @@ final class ExportTests: XCTestCase {
         app.sheets.firstMatch.buttons["Export"].click()
         XCTAssertTrue(window.staticTexts["export-result"].waitForExistence(timeout: 60))
         XCTAssertEqual(window.staticTexts["export-result"].value as? String, "Exported 1 photo")
+        attach(window, "export-toolbar")
         let name = try XCTUnwrap(try FileManager.default.contentsOfDirectory(atPath: folder.path)
             .first { $0.hasSuffix(".ARW") })
         let jpeg = albums.appending(path: "Trip/\((name as NSString).deletingPathExtension).jpg")

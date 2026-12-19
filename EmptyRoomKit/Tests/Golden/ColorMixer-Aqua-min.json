@@ -1,0 +1,10 @@
+{
+  "name": "ColorMixer-Aqua-min",
+  "fixture": "ILCE-7M2__DSC1066",
+  "scale": 0.125,
+  "settings": {
+    "HueAdjustmentAqua": -100,
+    "SaturationAdjustmentAqua": -100,
+    "LuminanceAdjustmentAqua": -100
+  }
+}

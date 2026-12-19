@@ -8,7 +8,8 @@ let package = Package(
         .library(name: "EmptyRoomKit", targets: ["EmptyRoomKit"]),
     ],
     targets: [
-        .target(name: "EmptyRoomKit"),
+        .target(name: "EmptyRoomKit", exclude: ["Kernels"], plugins: ["MetalCIKernels"]),
+        .plugin(name: "MetalCIKernels", capability: .buildTool()),
         .testTarget(name: "EmptyRoomKitTests", dependencies: ["EmptyRoomKit"]),
     ]
 )

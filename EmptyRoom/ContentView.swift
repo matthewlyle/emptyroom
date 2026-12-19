@@ -18,6 +18,7 @@ struct ContentView: View {
     @State private var offSections: Set<String> = []
     @State private var targeted = TargetedAdjustment()
     @State private var maskPreview = false
+    @State private var presetPreview: DevelopSettings?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.
@@ -29,7 +30,7 @@ struct ContentView: View {
 
     /// The session's settings without the sections that are switched off.
     private var renderSettings: DevelopSettings {
-        var values = (session?.settings ?? .default).values
+        var values = (presetPreview ?? session?.settings ?? .default).values
         for group in AdjustmentGroups.all where offSections.contains(group.id) {
             for p in group.parameters { values[p.key] = nil }
             for key in group.curveKeys { values[key] = nil }
@@ -82,7 +83,7 @@ struct ContentView: View {
             if !panelsHidden {
                 HStack(alignment: .top) {
                     if let session {
-                        LeftPanel(session: session)
+                        LeftPanel(session: session, presetPreview: $presetPreview)
                             .panelTransition(from: .leading)
                     }
                     Spacer()
@@ -156,7 +157,10 @@ struct ContentView: View {
         .sheet(isPresented: $importer.settingsPresented) { SettingsSheet(model: importer) }
         .onAppear(perform: installTabMonitor)
         .onDisappear { if let tabMonitor { NSEvent.removeMonitor(tabMonitor) }; tabMonitor = nil }
-        .onChange(of: browser.selectedPhoto) { _, url in openSession(for: url, seed: false) }
+        .onChange(of: browser.selectedPhoto) { _, url in
+            presetPreview = nil
+            openSession(for: url, seed: false)
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
             session?.flush()
         }

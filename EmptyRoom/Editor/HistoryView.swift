@@ -15,6 +15,8 @@ struct HistoryView: View {
                         session.jump(to: index)
                     } label: {
                         HStack {
+                            Circle().fill(Color.accentColor).frame(width: 4, height: 4)
+                                .opacity(index == session.sidecar.cursor ? 1 : 0)
                             Text(step.label).lineLimit(1)
                             Spacer(minLength: 8)
                             Text(step.date, format: .dateTime.hour().minute())
@@ -24,8 +26,8 @@ struct HistoryView: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 6)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(index == session.sidecar.cursor ? AnyShapeStyle(.tint.opacity(0.35)) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
-                        .foregroundStyle(index > session.sidecar.cursor ? .secondary : .primary)
+                        .foregroundStyle(index == session.sidecar.cursor ? AnyShapeStyle(Color.accentColor)
+                            : index > session.sidecar.cursor ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

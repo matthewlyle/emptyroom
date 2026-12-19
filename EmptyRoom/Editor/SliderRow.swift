@@ -5,6 +5,7 @@ import SwiftUI
 struct SliderRow: View {
     let parameter: AdjustmentParameter
     let value: Double
+    let defaultValue: Double
     let isSet: Bool
     let onChange: (Double) -> Void
     let onReset: () -> Void
@@ -33,22 +34,49 @@ struct SliderRow: View {
 
     private var dense: some View {
         HStack(spacing: 6) {
+            Circle().fill(Color.accentColor).frame(width: 4, height: 4).opacity(isSet ? 1 : 0)
             Text(parameter.label).font(.caption)
-                .frame(width: 70, alignment: .leading)
+                .frame(width: 66, alignment: .leading)
                 .foregroundStyle(isSet ? AnyShapeStyle(.primary) : unsetStyle)
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2, perform: onReset)
-            track.controlSize(.mini)
+            track
             valueField.font(.caption.monospacedDigit()).frame(width: 40)
         }
     }
 
     private var track: some View {
-        Slider(value: Binding(get: { value }, set: { onChange(snap($0)) }), in: parameter.range)
-            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in focused = true })
+        GeometryReader { geo in
+            let lo = parameter.range.lowerBound, hi = parameter.range.upperBound
+            let thumb: CGFloat = 16
+            let usable = max(geo.size.width - thumb, 1)
+            let x: (Double) -> CGFloat = { thumb / 2 + usable * CGFloat(($0 - lo) / (hi - lo)) }
+            let fillStart = lo < defaultValue ? x(min(defaultValue, value)) : x(lo)
+            let fillEnd = lo < defaultValue ? x(max(defaultValue, value)) : x(value)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.18)).frame(height: 4)
+                Capsule().fill(Color.accentColor).frame(width: max(fillEnd - fillStart, 0), height: 4)
+                    .offset(x: fillStart).opacity(fillEnd - fillStart > 0.5 ? 1 : 0)
+                Circle().fill(.white).frame(width: thumb, height: thumb)
+                    .shadow(color: .black.opacity(0.3), radius: 1.5, y: 0.5)
+                    .overlay(Circle().strokeBorder(Color.accentColor, lineWidth: 2).opacity(focused ? 1 : 0))
+                    .offset(x: x(value) - thumb / 2)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { g in
+                focused = true
+                let t = min(max((g.location.x - thumb / 2) / usable, 0), 1)
+                onChange(snap(lo + Double(t) * (hi - lo)))
+            })
             .simultaneousGesture(TapGesture(count: 2).onEnded(onReset))
-            .accessibilityLabel(parameter.label)
-            .accessibilityIdentifier("slider-\(parameter.key)")
+        }
+        .frame(height: 16)
+        .accessibilityRepresentation {
+            Slider(value: Binding(get: { value }, set: { onChange(snap($0)) }), in: parameter.range, step: parameter.step)
+                .accessibilityLabel(parameter.label)
+        }
+        .accessibilityIdentifier("slider-\(parameter.key)")
     }
 
     private var valueField: some View {
@@ -56,7 +84,7 @@ struct SliderRow: View {
                   format: .number.precision(.fractionLength(parameter.decimals)))
             .textFieldStyle(.plain)
             .font(.callout.monospacedDigit())
-            .foregroundStyle(isSet ? AnyShapeStyle(.primary) : unsetStyle)
+            .foregroundStyle(isSet || A11y.increaseContrast(contrast) ? Color(nsColor: .labelColor) : Color(nsColor: .secondaryLabelColor))
             .multilineTextAlignment(.trailing)
             .accessibilityIdentifier("value-\(parameter.key)")
     }

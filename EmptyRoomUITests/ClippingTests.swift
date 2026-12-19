@@ -10,7 +10,10 @@ final class ClippingTests: XCTestCase {
         let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"Exposure2012": 3.0}"#])
         let window = app.windows["EmptyRoom"]
         let panel = window.descendants(matching: .any)["histogram-panel"]
-        XCTAssertTrue(panel.waitForExistence(timeout: 10))
+        // showHistogram persists in the app's defaults: a run that died while it was off leaves it off.
+        XCTAssertTrue(window.buttons["toolbar-histogram"].waitForExistence(timeout: 10))
+        if !panel.waitForExistence(timeout: 3) { window.buttons["toolbar-histogram"].click() }
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
         let highlights = window.buttons["clip-highlights"], shadows = window.buttons["clip-shadows"]
         XCTAssertEqual(highlights.value as? String, "Overlay off")
         sleep(3)
@@ -32,7 +35,10 @@ final class ClippingTests: XCTestCase {
         XCTAssertEqual(highlights.value as? String, "Overlay off")
 
         window.buttons["toolbar-histogram"].click()
-        XCTAssertFalse(panel.exists)
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        // The toggle persists in the app's defaults: leave it on for later runs.
+        window.buttons["toolbar-histogram"].click()
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
     }
 
     private func shot(_ window: XCUIElement, _ name: String) {

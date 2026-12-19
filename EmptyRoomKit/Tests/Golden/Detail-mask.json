@@ -1,0 +1,7 @@
+{
+  "name": "Detail-mask",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 1,
+  "crop": [2400, 1500, 600, 400],
+  "settings": {"Sharpness": 100, "SharpenEdgeMasking": 40, "SharpenMaskPreview": 1}
+}

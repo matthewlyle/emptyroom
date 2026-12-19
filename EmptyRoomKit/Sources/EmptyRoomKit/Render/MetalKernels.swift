@@ -34,6 +34,9 @@ enum MetalKernels {
     /// `erShadowTint(image, amount)`: calibration's green/magenta tint in the shadows.
     static let shadowTint = colorKernel("erShadowTint")
 
+    /// `erChromaSmooth(image, blurred)`: the first's luminance with the second's chroma.
+    static let chromaSmooth = colorKernel("erChromaSmooth")
+
     /// Smoke kernel for the build and golden path: returns its input unchanged.
     static let identity = colorKernel("erIdentity")
 }

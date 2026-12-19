@@ -1,0 +1,7 @@
+{
+  "name": "Detail-color",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 1,
+  "crop": [2400, 1500, 600, 400],
+  "settings": {"ColorNoiseReduction": 80, "ColorNoiseReductionSmoothness": 90}
+}

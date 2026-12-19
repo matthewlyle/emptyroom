@@ -140,5 +140,12 @@ namespace coreimage {
         float3 o = float3(e.r + d * 0.5, e.g - d, e.b + d * 0.5);
         return premultiply(float4(erFromSRGB(o.r), erFromSRGB(o.g), erFromSRGB(o.b), u.a));
     }
+
+    /// Luminance of `image`, chroma of `blurred`.
+    float4 erChromaSmooth(sample_t image, sample_t blurred) {
+        const float3 w = float3(0.2126, 0.7152, 0.0722);
+        float3 a = image.rgb, b = blurred.rgb;
+        return float4(b + (dot(a, w) - dot(b, w)), image.a);
+    }
 }
 }

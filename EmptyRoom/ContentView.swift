@@ -12,6 +12,7 @@ struct ContentView: View {
     @State private var tabMonitor: Any?
     @State private var offSections: Set<String> = []
     @State private var targeted = TargetedAdjustment()
+    @State private var maskPreview = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.
@@ -28,6 +29,7 @@ struct ContentView: View {
             for p in group.parameters { values[p.key] = nil }
             for key in group.curveKeys { values[key] = nil }
         }
+        if maskPreview { values[DetailGroup.maskPreview] = .number(1) }
         return DevelopSettings(values)
     }
 
@@ -54,7 +56,7 @@ struct ContentView: View {
                             .panelTransition(from: .leading)
                     }
                     Spacer()
-                    AdjustmentsView(settings: settings, photo: browser.selectedPhoto, off: $offSections)
+                    AdjustmentsView(settings: settings, photo: browser.selectedPhoto, off: $offSections, maskPreview: $maskPreview)
                         .disabled(session?.isReadOnly ?? false)
                         .panelTransition(from: .trailing)
                 }

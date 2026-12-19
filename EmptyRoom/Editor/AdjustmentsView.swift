@@ -8,6 +8,8 @@ struct AdjustmentsView: View {
     let photo: URL?
     /// Sections switched off: their settings are kept but the render ignores them.
     @Binding var off: Set<String>
+    /// True while ⌥-dragging Masking: the render shows the sharpening mask.
+    @Binding var maskPreview: Bool
 
     @State private var asShot: (temperature: Double, tint: Double)?
     @AppStorage("collapsedSections") private var collapsedStore = ""
@@ -68,7 +70,10 @@ struct AdjustmentsView: View {
                 ForEach(["colorMixer", "colorGrading"].contains(group.id) ? [] : group.parameters) { p in
                     SliderRow(
                         parameter: p, value: value(p), defaultValue: defaultValue(p), isSet: settings.values[p.key] != nil,
-                        onChange: { set(p, $0) }, onReset: { reset(p) })
+                        onChange: { set(p, $0) }, onReset: { reset(p) },
+                        onDrag: { active, option in
+                            if p.key == DetailGroup.edgeMasking { maskPreview = active && option }
+                        })
                 }
                 .opacity(off.contains(group.id) ? 0.4 : 1)
                 .disabled(off.contains(group.id))

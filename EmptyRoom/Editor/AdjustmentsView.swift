@@ -11,6 +11,7 @@ struct AdjustmentsView: View {
     /// True while ⌥-dragging Masking: the render shows the sharpening mask.
     @Binding var maskPreview: Bool
 
+    @Environment(ClippingModel.self) private var clipping
     @State private var asShot: (temperature: Double, tint: Double)?
     @AppStorage("collapsedSections") private var collapsedStore = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -73,6 +74,7 @@ struct AdjustmentsView: View {
                         onChange: { set(p, $0) }, onReset: { reset(p) },
                         onDrag: { active, option in
                             if p.key == DetailGroup.edgeMasking { maskPreview = active && option }
+                            clipping.threshold = active && option ? ClippingModel.Threshold(key: p.key) : nil
                         })
                 }
                 .opacity(off.contains(group.id) ? 0.4 : 1)

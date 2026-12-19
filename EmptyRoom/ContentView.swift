@@ -17,6 +17,8 @@ struct ContentView: View {
     @State private var offSections: Set<String> = []
     @State private var targeted = TargetedAdjustment()
     @State private var maskPreview = false
+    @State private var clipping = ClippingModel()
+    @AppStorage("showHistogram") private var showHistogram = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.
@@ -72,9 +74,14 @@ struct ContentView: View {
                             .panelTransition(from: .leading)
                     }
                     Spacer()
-                    AdjustmentsView(settings: settings, photo: browser.selectedPhoto, off: $offSections, maskPreview: $maskPreview)
-                        .disabled(session?.isReadOnly ?? false)
-                        .panelTransition(from: .trailing)
+                    VStack(spacing: Spacing.s) {
+                        if showHistogram && session != nil {
+                            HistogramPanel(model: clipping)
+                        }
+                        AdjustmentsView(settings: settings, photo: browser.selectedPhoto, off: $offSections, maskPreview: $maskPreview)
+                            .disabled(session?.isReadOnly ?? false)
+                    }
+                    .panelTransition(from: .trailing)
                 }
                 .padding(Spacing.window)
                 .padding(.bottom, browser.photos.isEmpty ? 0 : 96 + Spacing.window)
@@ -91,6 +98,9 @@ struct ContentView: View {
                 }
                 VStack {
                     ToolbarCapsule {
+                        ToolbarButton(symbol: "chart.bar", label: "Histogram", isOn: showHistogram) { showHistogram.toggle() }
+                            .accessibilityIdentifier("toolbar-histogram")
+                        Divider().frame(height: 20)
                         ExportToolbar(model: exportModel, canExport: !exportPhotos.isEmpty) { showingExport = true }
                     }
                     .padding(.top, Spacing.l)
@@ -124,6 +134,7 @@ struct ContentView: View {
         }
         .background(.black)
         .environment(targeted)
+        .environment(clipping)
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
@@ -181,6 +192,8 @@ struct ContentView: View {
             switch event.keyCode {
             case 48:
                 hiddenBinding.wrappedValue.toggle()
+            case 38:  // J
+                clipping.toggleBoth()
             case 15:  // R
                 guard let session else { return event }
                 crop.toggle(session)

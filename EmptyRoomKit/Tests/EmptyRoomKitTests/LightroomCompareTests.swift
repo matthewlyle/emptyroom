@@ -249,7 +249,7 @@ struct LightroomCompareTests {
     // MARK: Report
 
     static func photoLabel(_ stem: String) -> String {
-        if stem.hasPrefix("ILCE-7M3") { return "a7 III" }
+        if stem.hasPrefix("ILCE-7M2") { return "a7 II" }
         if stem.hasPrefix("DSC-RX100M3") { return "RX100 III" }
         return stem.replacingOccurrences(of: "owner-", with: "")
     }

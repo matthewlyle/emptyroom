@@ -22,7 +22,7 @@ const fixture = (set: string, file: string) => {
   if (!existsSync(path)) throw new Error(`missing ${path}: run Tools/fixtures.sh`);
   fixtures.push({ set, stem: file.replace(/\.ARW$/, ""), path });
 };
-fixture("a7iii", "ILCE-7M3__DSC0009.ARW");
+fixture("a7ii", "ILCE-7M2__DSC1066.ARW");
 fixture("rx100", "DSC-RX100M3_DSC00734.ARW");
 for (const [flag, label] of [["--owner-a7ii", "owner-a7ii"], ["--owner-rx100", "owner-rx100"]] as const) {
   args.forEach((arg, i) => {
@@ -126,14 +126,14 @@ const put = (stem: string, rawPath: string, settings: Settings) => {
 let files = 0;
 for (const fx of fixtures) {
   for (const c of spec.cases) {
-    const on = fx.set === "a7iii" ? fx.stem === "ILCE-7M3__DSC0009" : (c.also ?? []).includes(fx.set);
+    const on = fx.set === "a7ii" ? fx.stem === "ILCE-7M2__DSC1066" : (c.also ?? []).includes(fx.set);
     if (!on) continue;
     put(`${fx.stem}__${c.name}`, fx.path, c.settings);
     files++;
   }
 }
 
-// presets: 10 VSCO + 10 SMAL, evenly spread over the sorted list, on the a7 III fixture
+// presets: 10 VSCO + 10 SMAL, evenly spread over the sorted list, on the a7 II fixture
 const warn: string[] = [];
 const presetCases: any[] = [];
 if (existsSync(presetsDir)) {
@@ -149,7 +149,7 @@ if (existsSync(presetsDir)) {
       const settings = presetSettings(t, warn);
       const title = basename(t, ".lrtemplate");
       const name = `preset-${slug}-${String(j + 1).padStart(2, "0")}-${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)}`;
-      put(`ILCE-7M3__DSC0009__${name}`, fixtures[0].path, settings);
+      put(`ILCE-7M2__DSC1066__${name}`, fixtures[0].path, settings);
       presetCases.push({ name, tool: "Presets", pack, title, settings });
       files++;
     });

@@ -1,5 +1,5 @@
 {
- "note": "Cases for the Lightroom round trip. settings use Lightroom's crs: names; arrays are curve points ('x, y', 0-255). 'also' lists extra fixture sets (a7iii is always included): rx100 = the RX100 III fixture, owner = the owner's own raws.",
+ "note": "Cases for the Lightroom round trip. settings use Lightroom's crs: names; arrays are curve points ('x, y', 0-255). 'also' lists extra fixture sets (a7ii is always included): rx100 = the RX100 III fixture, owner = the owner's own raws.",
  "profile": "Adobe Standard",
  "processVersion": "11.0",
  "cases": [

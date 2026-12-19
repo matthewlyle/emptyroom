@@ -37,7 +37,9 @@ struct ContentView: View {
         ZStack {
             Color.black
                 .accessibilityIdentifier("empty-canvas")
+                .ignoresSafeArea()
             EditorView(url: browser.selectedPhoto, settings: renderSettings)
+                .ignoresSafeArea()
             if !panelsHidden {
                 HStack(alignment: .top) {
                     if let session {
@@ -73,6 +75,7 @@ struct ContentView: View {
                 }
             }
             #if DEBUG
+            if launch.panel == "debug" {
             VStack(alignment: .leading, spacing: 4) {
                 Text("fixture: \(fixtureURL?.lastPathComponent ?? "none")").accessibilityIdentifier("launch-fixture")
                 Text(browser.selectedPhoto?.lastPathComponent ?? "").accessibilityIdentifier("open-photo")
@@ -83,6 +86,7 @@ struct ContentView: View {
             .font(.caption.monospaced())
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+            }
             #endif
         }
         .background(.black)

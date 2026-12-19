@@ -52,7 +52,7 @@ struct AdjustmentsView: View {
             if !collapsed.contains(group.id) {
                 ForEach(group.parameters) { p in
                     SliderRow(
-                        parameter: p, value: value(p), isSet: settings.values[p.key] != nil,
+                        parameter: p, value: value(p), defaultValue: defaultValue(p), isSet: settings.values[p.key] != nil,
                         onChange: { set(p, $0) }, onReset: { reset(p) })
                 }
                 .opacity(off.contains(group.id) ? 0.4 : 1)

@@ -20,6 +20,7 @@ struct EmptyRoomApp: App {
             ContentView(launch: launch, fixtureURL: fixtureURL, browser: browser)
                 .preferredColorScheme(.dark)
         }
+        .windowStyle(.hiddenTitleBar)
         .commands {
             EditCommands()
             CommandGroup(replacing: .newItem) {

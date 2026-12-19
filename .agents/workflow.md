@@ -45,7 +45,7 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
 - Start the app in a known state with the debug launch arguments from #1 (`-fixture`,
   `-settings`, `-panel`); every screenshot, snapshot and **Try it** step starts that way.
 - View snapshots: each panel and sheet has a snapshot test drawn offscreen from a fixed fixture
-  and settings, compared to a stored image in `EmptyRoom/Tests/Snapshots/`. They run in parallel
+  and settings, compared to a stored image in `EmptyRoomTests/Snapshots/`. They run in parallel
   and need no screen; the Mac probe is only for real interaction and Liquid Glass's true look.
 - UI tests find controls by accessibility identifier and run Xcode's accessibility audit on
   every screen they open.

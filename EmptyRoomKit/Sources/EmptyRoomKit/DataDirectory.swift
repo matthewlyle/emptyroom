@@ -1,0 +1,31 @@
+import Foundation
+
+/// Where EmptyRoom keeps caches and settings. Debug builds honour `EMPTYROOM_DATA_DIR` so each
+/// agent's runs stay out of the owner's data; release builds ignore it.
+public struct DataDirectory: Sendable {
+    public let caches: URL
+    public let settings: URL
+
+    public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
+        #if DEBUG
+        if let override = environment["EMPTYROOM_DATA_DIR"], !override.isEmpty {
+            let root = URL(filePath: override, directoryHint: .isDirectory)
+            caches = root.appending(path: "Caches", directoryHint: .isDirectory)
+            settings = root.appending(path: "Settings", directoryHint: .isDirectory)
+            return
+        }
+        #endif
+        let fm = FileManager.default
+        caches = fm.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appending(path: "EmptyRoom", directoryHint: .isDirectory)
+        settings = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appending(path: "EmptyRoom", directoryHint: .isDirectory)
+    }
+
+    /// Creates both folders if needed.
+    public func create() throws {
+        for url in [caches, settings] {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        }
+    }
+}

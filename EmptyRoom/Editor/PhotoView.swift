@@ -8,10 +8,13 @@ import SwiftUI
 struct PhotoView: NSViewRepresentable {
     let url: URL?
     let settings: DevelopSettings
+    let targeted: TargetedAdjustment
+    let onTargetedChange: (String, Double) -> Void
 
     func makeNSView(context: Context) -> PhotoMetalView { PhotoMetalView() }
 
     func updateNSView(_ view: PhotoMetalView, context: Context) {
+        view.setTargeting(targeted, onChange: onTargetedChange)
         view.show(url: url, settings: settings)
     }
 }
@@ -35,6 +38,10 @@ final class PhotoMetalView: MTKView {
     private var rendering = false
     private var rerender = false
     private let signposter = OSSignposter(subsystem: "gg.mld.emptyroom", category: "editor")
+    private var targeted: TargetedAdjustment?
+    private var onTargetedChange: (String, Double) -> Void = { _, _ in }
+    /// The targeted-adjustment drag in progress: the setting it changes and its running value.
+    private var targetDrag: (key: String, value: Double)?
 
     init() {
         let device = MTLCreateSystemDefaultDevice()!
@@ -180,7 +187,41 @@ final class PhotoMetalView: MTKView {
         }
     }
 
+    func setTargeting(_ targeted: TargetedAdjustment, onChange: @escaping (String, Double) -> Void) {
+        let wasActive = self.targeted?.active ?? false
+        self.targeted = targeted
+        onTargetedChange = onChange
+        if wasActive != targeted.active { window?.invalidateCursorRects(for: self) }
+    }
+
+    override func resetCursorRects() {
+        if targeted?.active == true { addCursorRect(bounds, cursor: .crosshair) }
+    }
+
+    /// Display P3 color of the rendered photo under `p` (view pixels), 0…1.
+    private func color(at p: CGPoint) -> (Double, Double, Double)? {
+        guard let image, let viewport else { return nil }
+        let size = pixelSize
+        let z = viewport.zoom * imageToPhoto
+        let x = (p.x - size.width / 2) / z + viewport.center.x / imageToPhoto
+        let y = (p.y - size.height / 2) / z + viewport.center.y / imageToPhoto
+        guard image.extent.contains(CGPoint(x: x, y: y)) else { return nil }
+        var px = [UInt8](repeating: 0, count: 4)
+        ciContext.render(
+            image, toBitmap: &px, rowBytes: 4, bounds: CGRect(x: x.rounded(.down), y: y.rounded(.down), width: 1, height: 1),
+            format: .RGBA8, colorSpace: PhotoRenderer.displayColorSpace)
+        return (Double(px[0]) / 255, Double(px[1]) / 255, Double(px[2]) / 255)
+    }
+
     override func mouseDown(with event: NSEvent) {
+        if let targeted, targeted.active {
+            targetDrag = nil
+            if let c = color(at: pixelPoint(event)), let band = ColorMixerGroup.band(red: c.0, green: c.1, blue: c.2) {
+                let key = targeted.channel.key(band)
+                targetDrag = (key, settings.number(key) ?? 0)
+            }
+            return
+        }
         if event.clickCount == 2 {
             viewport?.toggleFitAndActualSize(at: pixelPoint(event))
             changed()
@@ -188,10 +229,21 @@ final class PhotoMetalView: MTKView {
     }
 
     override func mouseDragged(with event: NSEvent) {
+        if targeted?.active == true {
+            // 200 points of travel cover the −100…100 range; up raises the value.
+            if var drag = targetDrag {
+                drag.value = min(max(drag.value - event.deltaY, -100), 100)
+                targetDrag = drag
+                onTargetedChange(drag.key, drag.value.rounded())
+            }
+            return
+        }
         let s = window?.backingScaleFactor ?? 1
         viewport?.pan(by: CGSize(width: event.deltaX * s, height: -event.deltaY * s))
         changed()
     }
+
+    override func mouseUp(with event: NSEvent) { targetDrag = nil }
 
     override func scrollWheel(with event: NSEvent) {
         let s = window?.backingScaleFactor ?? 1

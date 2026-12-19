@@ -36,3 +36,73 @@ namespace coreimage {
     }
 }
 }
+
+extern "C" {
+namespace coreimage {
+    /// Band centers in degrees of hue: red, orange, yellow, green, aqua, blue, purple, magenta.
+    /// A pixel belongs to the two bands around its hue, by a smoothstep, so the weights sum to 1
+    /// and change smoothly across every band edge.
+    static void erBandWeights(float h, thread float *w) {
+        const float c[9] = {0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 275.0, 315.0, 360.0};
+        for (int i = 0; i < 8; i++) w[i] = 0.0;
+        for (int i = 0; i < 8; i++) {
+            if (h >= c[i] && h < c[i + 1]) {
+                float t = (h - c[i]) / (c[i + 1] - c[i]);
+                t = t * t * (3.0 - 2.0 * t);
+                w[i] += 1.0 - t;
+                w[(i + 1) % 8] += t;
+            }
+        }
+    }
+    static float3 erHSVToRGB(float h, float s, float v) {
+        float hh = h / 60.0;
+        float3 k = float3(5.0, 3.0, 1.0) + hh;
+        k = k - 6.0 * floor(k / 6.0);
+        return v - v * s * clamp(min(k, 4.0 - k), 0.0, 1.0);
+    }
+    /// Color mixer on sRGB-encoded values, working space in and out. `hue*`, `sat*`, `lum*`, `gray*`
+    /// hold the 8 band amounts (−100…100) as two float4 each. Hue ±100 moves a band ±30°, saturation
+    /// scales by 1 + amount, luminance (±0.6 stop) and gray weights are stops weighted by the pixel's saturation.
+    /// `grayscale` > 0.5 converts to black and white with the gray weights.
+    float4 erColorMixer(
+        sample_t s, float4 hueA, float4 hueB, float4 satA, float4 satB, float4 lumA, float4 lumB,
+        float4 grayA, float4 grayB, float grayscale
+    ) {
+        float4 u = unpremultiply(s);
+        float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
+        float3 c = clamp(e, 0.0, 1.0);
+        float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
+        float sat = mx > 0.0 ? d / mx : 0.0;
+        float h = 0.0;
+        if (d > 0.0) {
+            if (mx == c.r) h = (c.g - c.b) / d;
+            else if (mx == c.g) h = 2.0 + (c.b - c.r) / d;
+            else h = 4.0 + (c.r - c.g) / d;
+            h = h * 60.0;
+            if (h < 0.0) h += 360.0;
+        }
+        float w[8];
+        erBandWeights(h, w);
+        float hue[8] = {hueA.x, hueA.y, hueA.z, hueA.w, hueB.x, hueB.y, hueB.z, hueB.w};
+        float sa[8] = {satA.x, satA.y, satA.z, satA.w, satB.x, satB.y, satB.z, satB.w};
+        float lu[8] = {lumA.x, lumA.y, lumA.z, lumA.w, lumB.x, lumB.y, lumB.z, lumB.w};
+        float gr[8] = {grayA.x, grayA.y, grayA.z, grayA.w, grayB.x, grayB.y, grayB.z, grayB.w};
+        float dh = 0.0, ds = 0.0, dl = 0.0, dg = 0.0;
+        for (int i = 0; i < 8; i++) {
+            dh += w[i] * hue[i]; ds += w[i] * sa[i]; dl += w[i] * lu[i]; dg += w[i] * gr[i];
+        }
+        float3 o;
+        if (grayscale > 0.5) {
+            float y = dot(e, float3(0.2126, 0.7152, 0.0722));
+            o = float3(y * exp2(dg / 100.0 * sat * 1.5));
+        } else {
+            float nh = h + dh / 100.0 * 30.0;
+            nh = nh - 360.0 * floor(nh / 360.0);
+            float ns = clamp(sat * (1.0 + ds / 100.0), 0.0, 1.0);
+            float3 rgb = erHSVToRGB(nh, ns, mx) * exp2(dl / 100.0 * 0.6 * ns);
+            o = e + (rgb - c);
+        }
+        return premultiply(float4(erFromSRGB(o.r), erFromSRGB(o.g), erFromSRGB(o.b), u.a));
+    }
+}
+}

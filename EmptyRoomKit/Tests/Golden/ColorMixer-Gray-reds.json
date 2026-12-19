@@ -1,0 +1,13 @@
+{
+  "name": "ColorMixer-Gray-reds",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {
+    "ConvertToGrayscale": true,
+    "GrayMixerRed": 100,
+    "GrayMixerOrange": 60,
+    "GrayMixerBlue": -100,
+    "GrayMixerAqua": -60,
+    "GrayMixerGreen": -40
+  }
+}

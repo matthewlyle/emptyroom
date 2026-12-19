@@ -25,6 +25,9 @@ enum MetalKernels {
     /// `erToneCurve(image, lut, n)`: each channel through a 1D curve texture, in sRGB encoding.
     static let toneCurve = kernel("erToneCurve")
 
+    /// `erColorMixer(image, hue×2, sat×2, lum×2, gray×2, grayscale)`: the 8-band color mixer and black & white.
+    static let colorMixer = colorKernel("erColorMixer")
+
     /// Smoke kernel for the build and golden path: returns its input unchanged.
     static let identity = colorKernel("erIdentity")
 }

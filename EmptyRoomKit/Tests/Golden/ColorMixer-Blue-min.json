@@ -1,0 +1,10 @@
+{
+  "name": "ColorMixer-Blue-min",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {
+    "HueAdjustmentBlue": -100,
+    "SaturationAdjustmentBlue": -100,
+    "LuminanceAdjustmentBlue": -100
+  }
+}

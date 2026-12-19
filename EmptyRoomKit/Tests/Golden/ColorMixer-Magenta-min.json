@@ -1,0 +1,10 @@
+{
+  "name": "ColorMixer-Magenta-min",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {
+    "HueAdjustmentMagenta": -100,
+    "SaturationAdjustmentMagenta": -100,
+    "LuminanceAdjustmentMagenta": -100
+  }
+}

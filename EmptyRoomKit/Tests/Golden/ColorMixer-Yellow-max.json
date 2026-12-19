@@ -1,0 +1,10 @@
+{
+  "name": "ColorMixer-Yellow-max",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {
+    "HueAdjustmentYellow": 100,
+    "SaturationAdjustmentYellow": 100,
+    "LuminanceAdjustmentYellow": 100
+  }
+}

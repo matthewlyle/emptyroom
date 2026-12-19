@@ -1,0 +1,10 @@
+{
+  "name": "ColorMixer-Red-min",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {
+    "HueAdjustmentRed": -100,
+    "SaturationAdjustmentRed": -100,
+    "LuminanceAdjustmentRed": -100
+  }
+}

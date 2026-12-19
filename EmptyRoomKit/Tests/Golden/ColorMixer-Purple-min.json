@@ -1,0 +1,10 @@
+{
+  "name": "ColorMixer-Purple-min",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {
+    "HueAdjustmentPurple": -100,
+    "SaturationAdjustmentPurple": -100,
+    "LuminanceAdjustmentPurple": -100
+  }
+}

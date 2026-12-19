@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var panelsHidden = false
     @State private var tabMonitor: Any?
     @State private var offSections: Set<String> = []
+    @State private var targeted = TargetedAdjustment()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.
@@ -39,7 +40,12 @@ struct ContentView: View {
             Color.black
                 .accessibilityIdentifier("empty-canvas")
                 .ignoresSafeArea()
-            EditorView(url: browser.selectedPhoto, settings: renderSettings)
+            EditorView(url: browser.selectedPhoto, settings: renderSettings, onTargetedChange: { key, value in
+                guard let session else { return }
+                var next = session.settings
+                next.values[key] = value == 0 ? nil : .number(value)
+                session.edit(next)
+            })
                 .ignoresSafeArea()
             if !panelsHidden {
                 HStack(alignment: .top) {
@@ -91,6 +97,7 @@ struct ContentView: View {
             #endif
         }
         .background(.black)
+        .environment(targeted)
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)

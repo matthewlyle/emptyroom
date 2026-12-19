@@ -55,7 +55,12 @@ struct AdjustmentsView: View {
                         .opacity(off.contains(group.id) ? 0.4 : 1)
                         .disabled(off.contains(group.id))
                 }
-                ForEach(group.parameters) { p in
+                if group.id == "colorMixer" {
+                    ColorMixerEditor(settings: $settings)
+                        .opacity(off.contains(group.id) ? 0.4 : 1)
+                        .disabled(off.contains(group.id))
+                }
+                ForEach(group.id == "colorMixer" ? [] : group.parameters) { p in
                     SliderRow(
                         parameter: p, value: value(p), defaultValue: defaultValue(p), isSet: settings.values[p.key] != nil,
                         onChange: { set(p, $0) }, onReset: { reset(p) })

@@ -1,0 +1,12 @@
+{
+  "name": "ColorGrading-split",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {
+    "SplitToningShadowHue": 220,
+    "SplitToningShadowSaturation": 30,
+    "SplitToningHighlightHue": 40,
+    "SplitToningHighlightSaturation": 20,
+    "SplitToningBalance": 20
+  }
+}

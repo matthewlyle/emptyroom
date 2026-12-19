@@ -1,0 +1,16 @@
+{
+  "name": "ColorGrading-threeway",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {
+    "SplitToningShadowHue": 230,
+    "SplitToningShadowSaturation": 60,
+    "ColorGradeShadowLum": -20,
+    "ColorGradeMidtoneHue": 120,
+    "ColorGradeMidtoneSat": 40,
+    "SplitToningHighlightHue": 35,
+    "SplitToningHighlightSaturation": 60,
+    "ColorGradeHighlightLum": 20,
+    "ColorGradeBlending": 30
+  }
+}

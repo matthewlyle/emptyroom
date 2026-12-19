@@ -63,5 +63,5 @@ public extension AdjustmentGroup {
 
 /// Every adjustment group, in panel and render order.
 public enum AdjustmentGroups {
-    public static let all: [any AdjustmentGroup] = [WhiteBalanceGroup(), LightGroup(), PresenceGroup(), ToneCurveGroup(), ColorMixerGroup()]
+    public static let all: [any AdjustmentGroup] = [WhiteBalanceGroup(), LightGroup(), PresenceGroup(), CalibrationGroup(), ToneCurveGroup(), ColorMixerGroup(), ColorGradingGroup()]
 }

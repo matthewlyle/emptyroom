@@ -106,3 +106,39 @@ namespace coreimage {
     }
 }
 }
+
+extern "C" {
+namespace coreimage {
+    /// Color grading on sRGB-encoded values. Each tint is float4(red, green, blue offset, luminance
+    /// offset), precomputed from hue/saturation/luminance. Shadows, midtones and highlights weigh
+    /// in by luma around `pivot` (balance); `k` (0.05…0.5, blending) sets how wide they overlap.
+    /// The weights sum to 1; `globalT` applies everywhere.
+    float4 erColorGrade(sample_t s, float4 shadowT, float4 midT, float4 highT, float4 globalT, float pivot, float k) {
+        float4 u = unpremultiply(s);
+        float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
+        float y = clamp(dot(clamp(e, 0.0, 1.0), float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+        float ws, wm, wh;
+        if (y < pivot) {
+            float f = smoothstep(0.5 - k, 0.5 + k, y / pivot);
+            ws = 1.0 - f; wm = f; wh = 0.0;
+        } else {
+            float f = smoothstep(0.5 - k, 0.5 + k, (y - pivot) / (1.0 - pivot));
+            ws = 0.0; wm = 1.0 - f; wh = f;
+        }
+        float4 t = shadowT * ws + midT * wm + highT * wh + globalT;
+        float3 o = e + t.rgb + t.a;
+        return premultiply(float4(erFromSRGB(o.r), erFromSRGB(o.g), erFromSRGB(o.b), u.a));
+    }
+
+    /// Calibration's shadow tint: green (negative) to magenta (positive), fading out by luma 0.35.
+    float4 erShadowTint(sample_t s, float amount) {
+        float4 u = unpremultiply(s);
+        float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
+        float y = clamp(dot(clamp(e, 0.0, 1.0), float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+        float w = 1.0 - smoothstep(0.0, 0.35, y);
+        float d = amount / 100.0 * 0.06 * w;
+        float3 o = float3(e.r + d * 0.5, e.g - d, e.b + d * 0.5);
+        return premultiply(float4(erFromSRGB(o.r), erFromSRGB(o.g), erFromSRGB(o.b), u.a));
+    }
+}
+}

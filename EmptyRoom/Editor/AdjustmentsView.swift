@@ -22,7 +22,7 @@ struct AdjustmentsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                ForEach(AdjustmentGroups.all, id: \.id) { group in
+                ForEach(AdjustmentGroups.all.filter { $0.id != "calibration" }, id: \.id) { group in
                     section(group)
                 }
             }
@@ -60,7 +60,12 @@ struct AdjustmentsView: View {
                         .opacity(off.contains(group.id) ? 0.4 : 1)
                         .disabled(off.contains(group.id))
                 }
-                ForEach(group.id == "colorMixer" ? [] : group.parameters) { p in
+                if group.id == "colorGrading" {
+                    ColorGradingEditor(settings: $settings)
+                        .opacity(off.contains(group.id) ? 0.4 : 1)
+                        .disabled(off.contains(group.id))
+                }
+                ForEach(["colorMixer", "colorGrading"].contains(group.id) ? [] : group.parameters) { p in
                     SliderRow(
                         parameter: p, value: value(p), defaultValue: defaultValue(p), isSet: settings.values[p.key] != nil,
                         onChange: { set(p, $0) }, onReset: { reset(p) })

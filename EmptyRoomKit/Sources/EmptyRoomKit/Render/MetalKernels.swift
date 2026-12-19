@@ -28,6 +28,12 @@ enum MetalKernels {
     /// `erColorMixer(image, hue×2, sat×2, lum×2, gray×2, grayscale)`: the 8-band color mixer and black & white.
     static let colorMixer = colorKernel("erColorMixer")
 
+    /// `erColorGrade(image, shadow, mid, high, global, pivot, k)`: three-way color grading.
+    static let colorGrade = colorKernel("erColorGrade")
+
+    /// `erShadowTint(image, amount)`: calibration's green/magenta tint in the shadows.
+    static let shadowTint = colorKernel("erShadowTint")
+
     /// Smoke kernel for the build and golden path: returns its input unchanged.
     static let identity = colorKernel("erIdentity")
 }

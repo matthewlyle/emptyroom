@@ -1,0 +1,13 @@
+{
+  "name": "Calibration-primaries",
+  "fixture": "ILCE-7M3__DSC0009",
+  "scale": 0.125,
+  "settings": {
+    "RedHue": -40,
+    "RedSaturation": 30,
+    "GreenHue": 30,
+    "BlueHue": 30,
+    "BlueSaturation": -30,
+    "ShadowTint": 40
+  }
+}

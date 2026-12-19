@@ -1,4 +1,4 @@
-# Darkroom: plan
+# EmptyRoom: plan
 
 A small, native Mac raw editor for two people (Matt and his girlfriend), replacing Lightroom for
 editing. Sony raws only, non-destructive, full step history, Lightroom presets and LUTs. No
@@ -12,12 +12,12 @@ catalog, keywords, ratings or search: folders on disk are the organization (see
 | Platform | macOS 27 only, SwiftUI, dark only. iPad/iPhone later, so the editing core is a separate package with no AppKit. |
 | Users | Each person on their own Mac with their own photos. No sync or shared editing. |
 | Cameras | Sony a7 III (ILCE-7M3) and RX100 III (DSC-RX100M3). Both are in `CIRAWFilter.supportedCameraModels`. Apple's raw engine is used and no other raw library is needed. |
-| Photo location | Hybrid. New shoots go to a local Inbox (`~/Pictures/Darkroom Inbox`). "Send to Server" moves a raw and its sidecar to `photos/Library/YYYY/YYYY-MM-DD/`. Older photos open straight from the server. |
-| Edits | A JSON sidecar next to each raw (`DSC01234.ARW.darkroom`) holding current settings, the full history and named snapshots. Originals are never written. |
+| Photo location | Hybrid. New shoots go to a local Inbox (`~/Pictures/EmptyRoom Inbox`). "Send to Server" moves a raw and its sidecar to `photos/Library/YYYY/YYYY-MM-DD/`. Older photos open straight from the server. |
+| Edits | A JSON sidecar next to each raw (`DSC01234.ARW.emptyroom`) holding current settings, the full history and named snapshots. Originals are never written. |
 | History | Saved with the photo and kept across launches, like Lightroom. Undo/redo, click any step to go back to it, and named snapshots. |
 | Lightroom edits | When a raw has a Lightroom `.xmp` next to it (from "Original + Settings" export) and no sidecar, its settings become the first history step, "Imported from Lightroom". |
 | Distribution | Developer ID signed and notarized (team `LQ2SFRWR75`), with Sparkle updates. |
-| Name | Darkroom |
+| Name | EmptyRoom |
 
 ## Tools (v1)
 
@@ -82,11 +82,11 @@ tools float over it in glass panels.
 ## Architecture
 
 ```
-Darkroom.xcodeproj           app target (SwiftUI, macOS 27), synchronized groups
-DarkroomKit/                 local Swift package, no AppKit/SwiftUI: shareable with iPad later
+EmptyRoom.xcodeproj           app target (SwiftUI, macOS 27), synchronized groups
+EmptyRoomKit/                 local Swift package, no AppKit/SwiftUI: shareable with iPad later
   Settings/                  DevelopSettings (Lightroom parameter names), merge, diff, Codable
   Presets/                   .lrtemplate (Lua table) and .xmp (crs:) parsers -> DevelopSettings
-  Sidecar/                   .darkroom file: settings, history, snapshots; versioned format
+  Sidecar/                   .emptyroom file: settings, history, snapshots; versioned format
   Render/                    Core Image pipeline + Metal CI kernels
   Ingest/                    card import, send-to-server, Lightroom .xmp import
 ```
@@ -97,10 +97,10 @@ DarkroomKit/                 local Swift package, no AppKit/SwiftUI: shareable w
 `Contrast2012`, `HueAdjustmentRed`, `ToneCurvePV2012`, `SplitToningShadowHue`,
 `PostCropVignetteAmount`, …). A preset is a partial `DevelopSettings`. Applying one overwrites
 only the keys it sets, exactly as in Lightroom, so preset files, Lightroom `.xmp` sidecars and our
-own sidecars all use one vocabulary and need no translation tables. Darkroom-only keys (the LUT
+own sidecars all use one vocabulary and need no translation tables. EmptyRoom-only keys (the LUT
 file and its opacity, the preset amount) live in a separate namespace.
 
-### Sidecar (`*.darkroom`, JSON)
+### Sidecar (`*.emptyroom`, JSON)
 
 ```json
 {
@@ -145,7 +145,7 @@ ARW ─ CIRAWFilter ─────────── exposure, white balance, n
   `~/Photos/export` and against the same photos run through his presets in Lightroom.
 - Previews render at screen size. Full resolution is used only for 1:1 zoom and export.
   Thumbnails come from the JPEG embedded in each ARW; once a photo is edited, a rendered thumbnail
-  is cached in `~/Library/Caches/Darkroom`.
+  is cached in `~/Library/Caches/EmptyRoom`.
 
 ## Milestones
 

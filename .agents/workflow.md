@@ -1,15 +1,15 @@
-# Darkroom: agent workflow
+# EmptyRoom: agent workflow
 
 What the shared `work-issue` and `github-issue` skills (`skills/` in `matthewlyle/tracker`) need
-to know about this repo. The process lives there; only what's specific to Darkroom lives here.
-Darkroom is a Mac-only raw editor for two people, described in `PLAN.md`: read it before any
+to know about this repo. The process lives there; only what's specific to EmptyRoom lives here.
+EmptyRoom is a Mac-only raw editor for two people, described in `PLAN.md`: read it before any
 issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates `PLAN.md`.
 
 ## Repo
 
-- GitHub `matthewlyle/darkroom`, owned by `matthewlyle`, private; checkout `~/src/darkroom`;
-  worktrees under `~/.herdr/worktrees/darkroom/`. Agents run on mini as `matt`.
-- `~/src/darkroom` is the owner's checkout. Agents only `git fetch` and `git worktree add` there:
+- GitHub `matthewlyle/emptyroom`, owned by `matthewlyle`, private; checkout `~/src/emptyroom`;
+  worktrees under `~/.herdr/worktrees/emptyroom/`. Agents run on mini as `matt`.
+- `~/src/emptyroom` is the owner's checkout. Agents only `git fetch` and `git worktree add` there:
   they never check out, pull, commit, build or edit in it.
 - Never write to a photo you didn't create: originals are read-only to the app and to agents.
   `~/Photos`, `/Volumes/Media` and the owner's Inbox are off limits; use the test fixtures.
@@ -22,38 +22,62 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
 
 - Worker task: `Issue <n>.` Reviewer task: `PR <pr>, issue <n>.`
 - Worktree setup: `Tools/fixtures.sh` (downloads the sample raws once into
-  `~/.cache/darkroom-fixtures`: Sony ILCE-7M3 and DSC-RX100M3 ARWs from raw.pixls.us, CC0).
+  `~/.cache/emptyroom-fixtures`: Sony ILCE-7M3 and DSC-RX100M3 ARWs from raw.pixls.us, CC0).
 - Each agent's app data is its own: Debug builds run with
-  `DARKROOM_DATA_DIR=/tmp/darkroom-<n>` (`<n>-review` for the reviewer), so caches, settings
+  `EMPTYROOM_DATA_DIR=/tmp/emptyroom-<n>` (`<n>-review` for the reviewer), so caches, settings
   and imported presets never touch the owner's.
 - Mac UI looks take turns on mini's one screen through `Tools/mac-probe.sh`, which waits for the
   one running.
 
 ## Build, check, look
 
-- Verify: `swift test --package-path DarkroomKit` and
-  `xcodebuild -project Darkroom.xcodeproj -scheme Darkroom -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test`.
+- Verify: `swift test --package-path EmptyRoomKit` and
+  `xcodebuild -project EmptyRoom.xcodeproj -scheme EmptyRoom -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO test`.
 - Render changes are checked against golden images: `Tools/render-check.sh` renders every
-  fixture with every case in `DarkroomKit/Tests/Golden/` and prints the difference from the
+  fixture with every case in `EmptyRoomKit/Tests/Golden/` and prints the difference from the
   stored image. A PR that changes a golden says why in its body and shows before and after.
 - Look: `Tools/mac-probe.sh <n> <TestClass>` builds the worktree ad-hoc signed as
-  `gg.mld.darkroom.agent`, runs a UI test that opens the fixtures, and exports its screenshots to
+  `gg.mld.emptyroom.agent`, runs a UI test that opens the fixtures, and exports its screenshots to
   `/tmp/<n>-mac-shots`. Never `screencapture`, never launch a build by hand, never touch the
   owner's running app.
 - Screenshots for a PR: every visible change has before (`origin/main`) and after (the branch)
   Mac images from `Tools/mac-probe.sh`.
+- Start the app in a known state with the debug launch arguments from #1 (`-fixture`,
+  `-settings`, `-panel`); every screenshot, snapshot and **Try it** step starts that way.
+- View snapshots: each panel and sheet has a snapshot test drawn offscreen from a fixed fixture
+  and settings, compared to a stored image in `EmptyRoom/Tests/Snapshots/`. They run in parallel
+  and need no screen; the Mac probe is only for real interaction and Liquid Glass's true look.
+- UI tests find controls by accessibility identifier and run Xcode's accessibility audit on
+  every screen they open.
+- Design: `DESIGN.md` is the spec. The reviewer checks each UI PR's screenshots against it and
+  quotes the rule a mismatch breaks. A PR that changes `DESIGN.md` is Human.
+- Speed budgets, measured with signposts on the fixtures on mini; a PR that misses one is a Fix:
+  - slider drag holds the display's refresh rate (no dropped frames over a 5 s drag),
+  - switching photos shows the embedded preview within 50 ms and the render within 150 ms,
+  - 500 thumbnails within 2 s, hover preset preview within 100 ms,
+  - full-resolution a7 III JPEG export within 1.5 s.
+- The owner looks only at `review: design` picks and one tour per milestone; neither blocks
+  other issues.
 - Agents can't check: how close a render looks to Lightroom on the owner's own photos, how it
   feels on the owner's display, SD-card import with a real card, the server share, Developer ID
   signing and notarization. These go under **Not checked:** with steps, starting with
-  `0. open <worktree>/Darkroom.xcodeproj, quit any running Darkroom, ⌘R`.
-- Checks line: `DarkroomKit tests, app tests, render check, Mac probe` (drop what didn't run).
+  `0. open <worktree>/EmptyRoom.xcodeproj, quit any running EmptyRoom, ⌘R`.
+- Checks line: `EmptyRoomKit tests, app tests, render check, snapshots, accessibility audit, speed, Mac probe` (drop what didn't run).
+
+## Milestone tour
+
+- When a milestone's last issue merges, the lead makes one tour for the owner: a contact sheet
+  of every screen the milestone changed (`Tools/contact-sheet.sh <milestone>`, from the Mac
+  probe) and one screen recording under 30 s, posted as a comment on the milestone's last PR
+  and reported with `report --owner`. Anything the owner dislikes becomes a new issue; the
+  next milestone carries on meanwhile.
 
 ## Commits, PRs, merging
 
 - Commit: a Conventional Commit whose scope is the area (`feat(presets): …`), `Fixes #<n>` in
   the body. The PR title is the same line.
-- Merge: `gh pr merge <pr> -R matthewlyle/darkroom --squash`. A milestone PR uses `--rebase`.
-- A PR that changes the sidecar format (`DarkroomKit/Sources/DarkroomKit/Sidecar/`) is Human:
+- Merge: `gh pr merge <pr> -R matthewlyle/emptyroom --squash`. A milestone PR uses `--rebase`.
+- A PR that changes the sidecar format (`EmptyRoomKit/Sources/EmptyRoomKit/Sidecar/`) is Human:
   edits saved by an older build must still open.
 
 ## Deploy
@@ -67,7 +91,7 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
   `Import`, `Render`, `Release`, or `App-wide`. Example:
   `Presets: VSCO tone curves render flatter than Lightroom`.
 - Topic labels: `enhancement`, `bug`, `accessibility`, `performance`, `design`.
-- Where: `` - Mac — Screen › element — `Darkroom/path/File.swift:123` ``.
+- Where: `` - Mac — Screen › element — `EmptyRoom/path/File.swift:123` ``.
 - Steps start from a fresh launch with the fixtures folder open, and name the input method
   (pointer, keyboard, VoiceOver) and, where it matters, Reduce Motion or Reduce Transparency.
 - Criteria like "⌘Z after a preset restores the previous settings", "the a7 III fixture with

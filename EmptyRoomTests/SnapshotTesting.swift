@@ -3,7 +3,7 @@ import SwiftUI
 import Testing
 
 /// Draws a SwiftUI view offscreen at a fixed size (1x, dark aqua) and compares it with
-/// `EmptyRoomTests/Snapshots/<name>.png`. Run with `EMPTYROOM_RECORD_SNAPSHOTS=1` to (re)write
+/// `EmptyRoomTests/Snapshots/<name>.png`. Run xcodebuild with `TEST_RUNNER_EMPTYROOM_RECORD_SNAPSHOTS=1` to (re)write
 /// the stored image; a missing image is a failure so it is never silently accepted.
 @MainActor
 func assertSnapshot<V: View>(
@@ -20,7 +20,7 @@ func assertSnapshot<V: View>(
         return
     }
     guard let data = try? Data(contentsOf: url), let stored = NSBitmapImageRep(data: data) else {
-        Issue.record("no stored snapshot \(name).png; record with EMPTYROOM_RECORD_SNAPSHOTS=1", sourceLocation: sourceLocation)
+        Issue.record("no stored snapshot \(name).png; record with TEST_RUNNER_EMPTYROOM_RECORD_SNAPSHOTS=1 xcodebuild … test", sourceLocation: sourceLocation)
         return
     }
     guard stored.pixelsWide == actual.pixelsWide, stored.pixelsHigh == actual.pixelsHigh else {

@@ -8,6 +8,7 @@ struct ContentView: View {
     var body: some View {
         ZStack {
             Color.black
+                .accessibilityIdentifier("empty-canvas")
             #if DEBUG
             VStack(alignment: .leading, spacing: 4) {
                 Text("fixture: \(fixtureURL?.lastPathComponent ?? "none")").accessibilityIdentifier("launch-fixture")
@@ -21,6 +22,5 @@ struct ContentView: View {
         }
         .ignoresSafeArea()
         .frame(minWidth: 900, minHeight: 600)
-        .accessibilityIdentifier("empty-canvas")
     }
 }

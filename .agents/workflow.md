@@ -84,6 +84,30 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
 
 - Nothing to deploy: merging ships nothing. Releases are built and notarized only when the owner
   asks.
+- A version is a release, never a merge. Releases normally come at milestones and bump the minor
+  version (`0.2.0`); a release between milestones bumps the patch version (`0.2.1`). The tag is
+  `v<version>`.
+- Every release has an entry at the top of `CHANGELOG.md`, drafted by the lead when the owner
+  asks for a release, from the issues and PRs merged since the last tag
+  (`git log v<last>..origin/main`). It lands as its own PR, `docs(release): v<version>`, which
+  is Human: the owner edits it before it merges and before the tag. Shape:
+
+  ```markdown
+  ## 0.2.0: Open and edit (2026-12-19)
+
+  Two or three sentences in the owner's words about what you can now do that you couldn't
+  before. A screenshot from the milestone's contact sheet if one says it better.
+
+  ### Added
+  - Each user-visible change, one line, linking its PR (#12).
+  ### Changed
+  ### Fixed
+  ```
+
+  The title is the milestone name; a patch release has no title and no summary, only the list.
+  Leave out headings with nothing under them, and anything no user would notice (refactors,
+  tests, tooling).
+- Published as the GitHub release for the tag, whose notes are that version's entry, unchanged.
 
 ## Issues
 

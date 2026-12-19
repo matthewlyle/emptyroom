@@ -27,6 +27,13 @@ enum A11y {
     }
 }
 
+/// DESIGN.md `clipHighlight` / `clipShadow`: #FF3B30 and #0A84FF at 70% over the photo.
+enum ClipColor {
+    static let highlight = Color(red: 1, green: 0x3B / 255.0, blue: 0x30 / 255.0)
+    static let shadow = Color(red: 0x0A / 255.0, green: 0x84 / 255.0, blue: 1)
+    static let overlayOpacity = 0.7
+}
+
 enum Spacing {
     static let xs: CGFloat = 4
     static let s: CGFloat = 8

@@ -1,0 +1,50 @@
+import XCTest
+
+final class PresetsTests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    @MainActor
+    func testApplyPresetAsOneStepWithAmount() throws {
+        let (app, _) = try launchApp(fixture: "ILCE-7M2")
+        let window = app.windows["EmptyRoom"]
+        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        window.radioButtons["Presets"].click()
+        // Collapsing a pack hides its rows and brings the next pack into view.
+        let smal = window.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'preset-SMAL/'")).firstMatch
+        XCTAssertTrue(smal.waitForExistence(timeout: 20), "no bundled presets")
+        window.buttons["preset-pack-SMAL"].click()
+        XCTAssertFalse(smal.exists)
+        let rows = window.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'preset-VSCO Film/'"))
+        let found = rows.firstMatch.waitForExistence(timeout: 20)
+        if !found { attach(window, "presets-missing"); print(app.debugDescription) }
+        XCTAssertTrue(found, "no bundled presets")
+        let row = rows.firstMatch
+        row.hover()
+        // Move across rows so the signposted render times of hover previews can be read from the log.
+        for i in 1..<6 { rows.element(boundBy: i).hover(); usleep(600_000) }
+        row.hover()
+        XCTAssertFalse(window.staticTexts["applied-preset"].exists, "hover must not apply")
+        sleep(1)
+        attach(window, "preset-hover")
+        row.click()
+        XCTAssertTrue(window.staticTexts["applied-preset"].waitForExistence(timeout: 3))
+        let amount = window.textFields["value-PresetAmount"]
+        XCTAssertEqual(amount.value as? String, "100")
+        amount.click()
+        amount.typeKey("a", modifierFlags: .command)
+        amount.typeText("50\r")
+        sleep(1)
+        attach(window, "preset-applied-50")
+        window.radioButtons["History"].click()
+        XCTAssertTrue(window.buttons["history-step-1"].label.contains("Preset:"), window.buttons["history-step-1"].label)
+        XCTAssertFalse(window.buttons["history-step-2"].exists, "Amount must update the step, not add one")
+    }
+
+    @MainActor
+    func attach(_ window: XCUIElement, _ name: String) {
+        let shot = XCTAttachment(screenshot: window.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

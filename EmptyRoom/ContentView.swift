@@ -6,6 +6,7 @@ struct ContentView: View {
     let launch: LaunchState
     let fixtureURL: URL?
     let browser: BrowserModel
+    @Bindable var importer: ImportModel
     @State private var session: EditSession?
 
     @State private var panelsHidden = false
@@ -93,6 +94,8 @@ struct ContentView: View {
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
+        .sheet(isPresented: $importer.isPresented) { ImportSheet(model: importer) }
+        .sheet(isPresented: $importer.settingsPresented) { SettingsSheet(model: importer) }
         .onAppear(perform: installTabMonitor)
         .onDisappear { if let tabMonitor { NSEvent.removeMonitor(tabMonitor) }; tabMonitor = nil }
         .onChange(of: browser.selectedPhoto) { _, url in openSession(for: url, seed: false) }
@@ -103,6 +106,16 @@ struct ContentView: View {
             session?.flush()
         }
         .task {
+            importer.onImported = { browser.open($0) }
+            #if DEBUG
+            if let i = CommandLine.arguments.firstIndex(of: "-card"), i + 1 < CommandLine.arguments.count {
+                importer.addTestCard(URL(filePath: CommandLine.arguments[i + 1]))
+            }
+            if let i = CommandLine.arguments.firstIndex(of: "-inbox"), i + 1 < CommandLine.arguments.count {
+                importer.useInbox(URL(filePath: CommandLine.arguments[i + 1]))
+            }
+            if launch.panel == "import" { importer.present() }
+            #endif
             #if DEBUG
             if let i = CommandLine.arguments.firstIndex(of: "-folder"), i + 1 < CommandLine.arguments.count {
                 browser.open(URL(filePath: CommandLine.arguments[i + 1]))

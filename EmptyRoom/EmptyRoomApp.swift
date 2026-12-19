@@ -24,6 +24,7 @@ struct EmptyRoomApp: App {
         .windowStyle(.hiddenTitleBar)
         .commands {
             EditCommands()
+            ExportCommands()
             CommandGroup(replacing: .newItem) {
                 Button("Open Folder…") { browser.chooseFolder() }
                     .keyboardShortcut("o")
@@ -39,6 +40,21 @@ struct EmptyRoomApp: App {
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    /// BEH-8: asks once when an export is running; otherwise quitting never prompts.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated {
+            guard ExportModel.shared.isRunning else { return .terminateNow }
+            let alert = NSAlert()
+            alert.messageText = "An export is still running"
+            alert.informativeText = "Quitting now stops it; photos not yet exported are skipped."
+            alert.addButton(withTitle: "Keep Exporting")
+            alert.addButton(withTitle: "Quit")
+            guard alert.runModal() == .alertSecondButtonReturn else { return .terminateCancel }
+            ExportModel.shared.cancel()
+            return .terminateNow
+        }
+    }
+
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.appearance = NSAppearance(named: .darkAqua)
         try? DataDirectory().create()

@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var crop = CropModel()
 
     @State private var panelsHidden = false
+    @State private var exportModel = ExportModel.shared
+    @State private var showingExport = false
     @State private var tabMonitor: Any?
     @State private var offSections: Set<String> = []
     @State private var targeted = TargetedAdjustment()
@@ -38,6 +40,12 @@ struct ContentView: View {
 
     private var settings: Binding<DevelopSettings> {
         Binding(get: { session?.settings ?? .default }, set: { session?.edit($0) })
+    }
+
+    /// The selection in folder order; the open photo when nothing else is selected.
+    private var exportPhotos: [URL] {
+        let selected = browser.photos.map(\.url).filter { browser.selection.contains($0) }
+        return selected.isEmpty ? browser.selectedPhoto.map { [$0] } ?? [] : selected
     }
 
     var body: some View {
@@ -81,6 +89,14 @@ struct ContentView: View {
                     .padding(.top, 8)
                     .panelTransition(from: .top, distance: 8)
                 }
+                VStack {
+                    ToolbarCapsule {
+                        ExportToolbar(model: exportModel, canExport: !exportPhotos.isEmpty) { showingExport = true }
+                    }
+                    .padding(.top, Spacing.l)
+                    Spacer()
+                }
+                .panelTransition(from: .top, distance: 8)
                 if !browser.photos.isEmpty {
                     VStack {
                         Spacer()
@@ -111,7 +127,11 @@ struct ContentView: View {
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
+        .focusedSceneValue(\.showExport, exportPhotos.isEmpty ? nil : $showingExport)
         .focusedSceneValue(\.cropModel, crop)
+        .sheet(isPresented: $showingExport) {
+            ExportSheet(photos: exportPhotos, model: exportModel) { showingExport = false }
+        }
         .sheet(isPresented: $importer.isPresented) { ImportSheet(model: importer) }
         .sheet(isPresented: $importer.settingsPresented) { SettingsSheet(model: importer) }
         .onAppear(perform: installTabMonitor)
@@ -135,6 +155,7 @@ struct ContentView: View {
             if launch.panel == "import" { importer.present() }
             #endif
             #if DEBUG
+            if let albums = launch.albums { exportModel.preferences.albumsPath = albums }
             if let i = CommandLine.arguments.firstIndex(of: "-folder"), i + 1 < CommandLine.arguments.count {
                 browser.open(URL(filePath: CommandLine.arguments[i + 1]))
                 return

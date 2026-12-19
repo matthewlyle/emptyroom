@@ -68,7 +68,7 @@ public enum JPEGExporter {
     /// upright, so orientation and the raw's own pixel dimensions are dropped.
     static func metadata(of photo: URL) -> [CFString: Any] {
         guard let source = CGImageSourceCreateWithURL(photo as CFURL, nil),
-              var all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return [:] }
+              let all = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] else { return [:] }
         var result: [CFString: Any] = [:]
         if var exif = all[kCGImagePropertyExifDictionary] as? [CFString: Any] {
             for key in [kCGImagePropertyExifPixelXDimension, kCGImagePropertyExifPixelYDimension,
@@ -80,7 +80,6 @@ public enum JPEGExporter {
             result[kCGImagePropertyTIFFDictionary] = tiff
         }
         if let gps = all[kCGImagePropertyGPSDictionary] { result[kCGImagePropertyGPSDictionary] = gps }
-        all.removeAll()
         return result
     }
 }

@@ -1,6 +1,6 @@
 {
   "name": "Detail-luminance",
-  "fixture": "ILCE-7M3__DSC0009",
+  "fixture": "ILCE-7M2__DSC1066",
   "scale": 1,
   "crop": [2400, 1500, 600, 400],
   "settings": {"LuminanceSmoothing": 80, "LuminanceNoiseReductionDetail": 70}

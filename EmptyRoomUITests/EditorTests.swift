@@ -5,7 +5,7 @@ final class EditorTests: XCTestCase {
 
     @MainActor
     func testShowsEachFixtureAndZooms() throws {
-        for fixture in ["ILCE-7M3", "DSC-RX100M3"] {
+        for fixture in ["ILCE-7M2", "DSC-RX100M3"] {
             let (app, _) = try launchApp(fixture: fixture)
             let window = app.windows["EmptyRoom"]
             XCTAssertTrue(window.waitForExistence(timeout: 10))

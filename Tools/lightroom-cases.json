@@ -1,0 +1,333 @@
+{
+ "note": "Cases for the Lightroom round trip. settings use Lightroom's crs: names; arrays are curve points ('x, y', 0-255). 'also' lists extra fixture sets (a7ii is always included): rx100 = the RX100 III fixture, owner = the owner's own raws.",
+ "profile": "Adobe Standard",
+ "processVersion": "11.0",
+ "cases": [
+  {
+   "name": "default",
+   "tool": "Baseline",
+   "also": [ "rx100", "owner" ],
+   "settings": {} },
+  {
+   "name": "wb-cool",
+   "tool": "White balance",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "WhiteBalance": "Custom",
+    "Temperature": 3000,
+    "Tint": 0 } },
+  {
+   "name": "wb-warm",
+   "tool": "White balance",
+   "settings": {
+    "WhiteBalance": "Custom",
+    "Temperature": 9000,
+    "Tint": 0 } },
+  {
+   "name": "wb-green",
+   "tool": "White balance",
+   "settings": {
+    "WhiteBalance": "Custom",
+    "Temperature": 5500,
+    "Tint": -100 } },
+  {
+   "name": "wb-magenta",
+   "tool": "White balance",
+   "settings": {
+    "WhiteBalance": "Custom",
+    "Temperature": 5500,
+    "Tint": 100 } },
+  {
+   "name": "exposure-min",
+   "tool": "Light",
+   "settings": {
+    "Exposure2012": -5 } },
+  {
+   "name": "exposure-max",
+   "tool": "Light",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "Exposure2012": 5 } },
+  {
+   "name": "contrast-max",
+   "tool": "Light",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "Contrast2012": 100 } },
+  {
+   "name": "highlights-min",
+   "tool": "Light",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "Highlights2012": -100 } },
+  {
+   "name": "shadows-max",
+   "tool": "Light",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "Shadows2012": 100 } },
+  {
+   "name": "whites-max",
+   "tool": "Light",
+   "settings": {
+    "Whites2012": 100 } },
+  {
+   "name": "blacks-min",
+   "tool": "Light",
+   "settings": {
+    "Blacks2012": -100 } },
+  {
+   "name": "clarity-max",
+   "tool": "Presence",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "Clarity2012": 100 } },
+  {
+   "name": "texture-max",
+   "tool": "Presence",
+   "settings": {
+    "Texture": 100 } },
+  {
+   "name": "dehaze-max",
+   "tool": "Presence",
+   "settings": {
+    "Dehaze": 100 } },
+  {
+   "name": "vibrance-max",
+   "tool": "Presence",
+   "settings": {
+    "Vibrance": 100 } },
+  {
+   "name": "saturation-min",
+   "tool": "Presence",
+   "settings": {
+    "Saturation": -100 } },
+  {
+   "name": "saturation-max",
+   "tool": "Presence",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "Saturation": 100 } },
+  {
+   "name": "curve-parametric-min",
+   "tool": "Tone curve",
+   "settings": {
+    "ParametricShadows": -100,
+    "ParametricDarks": -100,
+    "ParametricLights": -100,
+    "ParametricHighlights": -100 } },
+  {
+   "name": "curve-parametric-max",
+   "tool": "Tone curve",
+   "settings": {
+    "ParametricShadows": 100,
+    "ParametricDarks": 100,
+    "ParametricLights": 100,
+    "ParametricHighlights": 100 } },
+  {
+   "name": "curve-points-s",
+   "tool": "Tone curve",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "ToneCurvePV2012": [ "0, 0", "64, 40", "192, 216", "255, 255" ] } },
+  {
+   "name": "curve-points-fade",
+   "tool": "Tone curve",
+   "settings": {
+    "ToneCurvePV2012": [ "0, 64", "255, 192" ] } },
+  {
+   "name": "curve-points-invert",
+   "tool": "Tone curve",
+   "settings": {
+    "ToneCurvePV2012": [ "0, 255", "255, 0" ] } },
+  {
+   "name": "mixer-hue-max",
+   "tool": "Color mixer",
+   "settings": {
+    "HueAdjustmentRed": 100,
+    "HueAdjustmentOrange": 100,
+    "HueAdjustmentYellow": 100,
+    "HueAdjustmentGreen": 100,
+    "HueAdjustmentAqua": 100,
+    "HueAdjustmentBlue": 100,
+    "HueAdjustmentPurple": 100,
+    "HueAdjustmentMagenta": 100 } },
+  {
+   "name": "mixer-sat-min",
+   "tool": "Color mixer",
+   "settings": {
+    "SaturationAdjustmentRed": -100,
+    "SaturationAdjustmentOrange": -100,
+    "SaturationAdjustmentYellow": -100,
+    "SaturationAdjustmentGreen": -100,
+    "SaturationAdjustmentAqua": -100,
+    "SaturationAdjustmentBlue": -100,
+    "SaturationAdjustmentPurple": -100,
+    "SaturationAdjustmentMagenta": -100 } },
+  {
+   "name": "mixer-sat-max",
+   "tool": "Color mixer",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "SaturationAdjustmentRed": 100,
+    "SaturationAdjustmentOrange": 100,
+    "SaturationAdjustmentYellow": 100,
+    "SaturationAdjustmentGreen": 100,
+    "SaturationAdjustmentAqua": 100,
+    "SaturationAdjustmentBlue": 100,
+    "SaturationAdjustmentPurple": 100,
+    "SaturationAdjustmentMagenta": 100 } },
+  {
+   "name": "mixer-lum-min",
+   "tool": "Color mixer",
+   "settings": {
+    "LuminanceAdjustmentRed": -100,
+    "LuminanceAdjustmentOrange": -100,
+    "LuminanceAdjustmentYellow": -100,
+    "LuminanceAdjustmentGreen": -100,
+    "LuminanceAdjustmentAqua": -100,
+    "LuminanceAdjustmentBlue": -100,
+    "LuminanceAdjustmentPurple": -100,
+    "LuminanceAdjustmentMagenta": -100 } },
+  {
+   "name": "bw-default",
+   "tool": "Black & white",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "ConvertToGrayscale": true } },
+  {
+   "name": "bw-red-filter",
+   "tool": "Black & white",
+   "settings": {
+    "ConvertToGrayscale": true,
+    "GrayMixerRed": 100,
+    "GrayMixerOrange": 60,
+    "GrayMixerYellow": 40,
+    "GrayMixerGreen": -50,
+    "GrayMixerAqua": -80,
+    "GrayMixerBlue": -100,
+    "GrayMixerPurple": -60,
+    "GrayMixerMagenta": 0 } },
+  {
+   "name": "grade-split-balance-min",
+   "tool": "Color grading",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "SplitToningShadowHue": 220,
+    "SplitToningShadowSaturation": 80,
+    "SplitToningHighlightHue": 40,
+    "SplitToningHighlightSaturation": 80,
+    "SplitToningBalance": -100 } },
+  {
+   "name": "grade-three-way",
+   "tool": "Color grading",
+   "settings": {
+    "ColorGradeShadowHue": 230,
+    "ColorGradeShadowSat": 60,
+    "ColorGradeShadowLum": -30,
+    "ColorGradeMidtoneHue": 30,
+    "ColorGradeMidtoneSat": 40,
+    "ColorGradeMidtoneLum": 0,
+    "ColorGradeHighlightHue": 50,
+    "ColorGradeHighlightSat": 60,
+    "ColorGradeHighlightLum": 30,
+    "ColorGradeBlending": 50,
+    "ColorGradeGlobalHue": 0,
+    "ColorGradeGlobalSat": 0,
+    "ColorGradeGlobalLum": 0 } },
+  {
+   "name": "grade-three-way-max",
+   "tool": "Color grading",
+   "settings": {
+    "ColorGradeShadowHue": 270,
+    "ColorGradeShadowSat": 100,
+    "ColorGradeShadowLum": 100,
+    "ColorGradeMidtoneHue": 120,
+    "ColorGradeMidtoneSat": 100,
+    "ColorGradeMidtoneLum": -100,
+    "ColorGradeHighlightHue": 0,
+    "ColorGradeHighlightSat": 100,
+    "ColorGradeHighlightLum": 100,
+    "ColorGradeBlending": 100,
+    "ColorGradeGlobalHue": 200,
+    "ColorGradeGlobalSat": 50,
+    "ColorGradeGlobalLum": 0 } },
+  {
+   "name": "calibration-max",
+   "tool": "Calibration",
+   "settings": {
+    "ShadowTint": 100,
+    "RedHue": 100,
+    "RedSaturation": 100,
+    "GreenHue": 100,
+    "GreenSaturation": 100,
+    "BlueHue": 100,
+    "BlueSaturation": 100 } },
+  {
+   "name": "sharpen-max",
+   "tool": "Detail",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "Sharpness": 150,
+    "SharpenRadius": 3,
+    "SharpenDetail": 100,
+    "SharpenEdgeMasking": 0 } },
+  {
+   "name": "sharpen-masked",
+   "tool": "Detail",
+   "settings": {
+    "Sharpness": 80,
+    "SharpenRadius": 1,
+    "SharpenDetail": 25,
+    "SharpenEdgeMasking": 80 } },
+  {
+   "name": "noise-reduction-max",
+   "tool": "Detail",
+   "settings": {
+    "LuminanceSmoothing": 100,
+    "LuminanceNoiseReductionDetail": 50,
+    "ColorNoiseReduction": 100,
+    "ColorNoiseReductionDetail": 50,
+    "ColorNoiseReductionSmoothness": 50 } },
+  {
+   "name": "grain-max",
+   "tool": "Effects",
+   "settings": {
+    "GrainAmount": 100,
+    "GrainSize": 100,
+    "GrainFrequency": 100 } },
+  {
+   "name": "vignette-min",
+   "tool": "Effects",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "PostCropVignetteAmount": -100,
+    "PostCropVignetteMidpoint": 20,
+    "PostCropVignetteFeather": 100,
+    "PostCropVignetteRoundness": 0,
+    "PostCropVignetteStyle": 1,
+    "PostCropVignetteHighlightContrast": 0 } },
+  {
+   "name": "crop-rect",
+   "tool": "Crop",
+   "also": [ "rx100", "owner" ],
+   "settings": {
+    "HasCrop": true,
+    "CropConstrainToWarp": 0,
+    "CropLeft": 0.1,
+    "CropTop": 0.2,
+    "CropRight": 0.7,
+    "CropBottom": 0.8,
+    "CropAngle": 0 } },
+  {
+   "name": "crop-straighten-5",
+   "tool": "Crop",
+   "settings": {
+    "HasCrop": true,
+    "CropConstrainToWarp": 0,
+    "CropLeft": 0.1,
+    "CropTop": 0.1,
+    "CropRight": 0.9,
+    "CropBottom": 0.9,
+    "CropAngle": 5 } } ]
+}

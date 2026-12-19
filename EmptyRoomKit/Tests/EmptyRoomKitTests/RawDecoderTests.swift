@@ -12,7 +12,7 @@ struct RawDecoderTests {
     }()
 
     @Test func fixturesArePresent() {
-        #expect(Self.fixtures.contains { $0.lastPathComponent.hasPrefix("ILCE-7M3") }, "run Tools/fixtures.sh")
+        #expect(Self.fixtures.contains { $0.lastPathComponent.hasPrefix("ILCE-7M2") }, "run Tools/fixtures.sh")
         #expect(Self.fixtures.contains { $0.lastPathComponent.hasPrefix("DSC-RX100M3") }, "run Tools/fixtures.sh")
     }
 

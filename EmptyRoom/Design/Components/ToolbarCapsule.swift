@@ -42,5 +42,6 @@ struct ToolbarButton: View {
         .buttonStyle(.plain)
         .help(shortcut.map { "\(label) (\($0))" } ?? label)
         .accessibilityLabel(label)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }

@@ -9,6 +9,7 @@ struct PhotoView: NSViewRepresentable {
     let url: URL?
     let settings: DevelopSettings
     let targeted: TargetedAdjustment
+    let clipping: ClippingModel
     let compare: CompareMode
     let onTargetedChange: (String, Double) -> Void
 
@@ -16,6 +17,8 @@ struct PhotoView: NSViewRepresentable {
 
     func updateNSView(_ view: PhotoMetalView, context: Context) {
         view.setTargeting(targeted, onChange: onTargetedChange)
+        view.onHistogram = { [clipping] in clipping.histogram = $0 }
+        view.setClipping(highlights: clipping.showHighlights, shadows: clipping.showShadows, threshold: clipping.threshold)
         view.setCompare(compare)
         view.show(url: url, settings: settings)
     }
@@ -43,6 +46,11 @@ final class PhotoMetalView: MTKView {
     private var rerender = false
     private let signposter = OSSignposter(subsystem: "gg.mld.emptyroom", category: "editor")
     private var targeted: TargetedAdjustment?
+    /// The rendered bitmap read as raw 8-bit values (no color conversion), for the clipping views.
+    private var mask: CIImage?
+    private var showHighlights = false, showShadows = false
+    private var threshold: ClippingModel.Threshold?
+    var onHistogram: (Histogram?) -> Void = { _ in }
     private var onTargetedChange: (String, Double) -> Void = { _, _ in }
     /// The targeted-adjustment drag in progress: the setting it changes and its running value.
     private var targetDrag: (key: String, value: Double)?
@@ -134,14 +142,18 @@ final class PhotoMetalView: MTKView {
             let scale = PhotoRenderer.scale(forZoom: viewport.zoom)
             let renderer = renderer, settings = settings
             let interval = signposter.beginInterval("render")
-            let result = await Task.detached {
-                renderer.render(at: url, settings: settings, scale: scale, draft: draft)
+            let (result, histogram) = await Task.detached { () -> ((image: CGImage, isDraft: Bool)?, Histogram?) in
+                let result = renderer.render(at: url, settings: settings, scale: scale, draft: draft)
+                return (result, result.flatMap { Histogram($0.image) })
             }.value
             signposter.endInterval("render", interval)
             // Newer settings arrived while rendering: skip showing this one.
             guard !rerender, !Task.isCancelled, let result, self.url == url else { continue }
             renderedScale = result.isDraft ? 0 : scale
             set(CIImage(cgImage: result.image), photoWidth: Double(self.viewport?.imageSize.width ?? viewport.imageSize.width))
+            mask = CIImage(cgImage: result.image, options: [.colorSpace: NSNull()])
+            onHistogram(histogram)
+            needsDisplay = true
             if result.isDraft { scheduleRefine() }
             await renderBefore()
         } while rerender
@@ -198,6 +210,7 @@ final class PhotoMetalView: MTKView {
 
     private func set(_ ci: CIImage, photoWidth: Double) {
         image = ci
+        mask = nil
         imageToPhoto = photoWidth / ci.extent.width
         needsDisplay = true
     }
@@ -220,7 +233,7 @@ final class PhotoMetalView: MTKView {
                     .concatenating(CGAffineTransform(translationX: size.width / 2, y: size.height / 2))
                 return ci.transformed(by: t)
             }
-            let after = image.map { placed($0, imageToPhoto) }
+            let after = shownImage.map { placed($0, imageToPhoto) }
             let before = beforeImage.map { placed($0, beforeToPhoto) }
             var shown = after
             switch compare {
@@ -242,6 +255,51 @@ final class PhotoMetalView: MTKView {
         _ = try? ciContext.startTask(toRender: out, to: dest)
         buffer.present(drawable)
         buffer.commit()
+    }
+
+    // MARK: Clipping
+
+    func setClipping(highlights: Bool, shadows: Bool, threshold: ClippingModel.Threshold?) {
+        guard (highlights, shadows, threshold) != (showHighlights, showShadows, self.threshold) else { return }
+        (showHighlights, showShadows, self.threshold) = (highlights, shadows, threshold)
+        needsDisplay = true
+    }
+
+    /// The photo, or its threshold view, with the clipping overlays on top.
+    private var shownImage: CIImage? {
+        guard let image else { return nil }
+        guard let mask else { return image }
+        if let threshold { return PhotoMetalView.thresholdView(mask, threshold) }
+        var out = image
+        if showShadows { out = PhotoMetalView.overlay(mask, shadows: true).composited(over: out) }
+        if showHighlights { out = PhotoMetalView.overlay(mask, shadows: false).composited(over: out) }
+        return out
+    }
+
+    private static func matrix(_ image: CIImage, r: [CGFloat], g: [CGFloat], b: [CGFloat], a: [CGFloat] = [0, 0, 0, 1], bias: [CGFloat]) -> CIImage {
+        image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(values: r, count: 4), "inputGVector": CIVector(values: g, count: 4),
+            "inputBVector": CIVector(values: b, count: 4), "inputAVector": CIVector(values: a, count: 4),
+            "inputBiasVector": CIVector(values: bias, count: 4),
+        ]).applyingFilter("CIColorClamp")
+    }
+
+    /// Per channel: 1 where the 8-bit value is a clipped one (`Histogram.highlightClip` / `shadowClip`), else 0, with a half-step ramp.
+    private static func thresholdView(_ mask: CIImage, _ kind: ClippingModel.Threshold) -> CIImage {
+        // highlights: 255·2c − 2(highlightClip − 0.5); shadows: 255·2c − 2(shadowClip + 0.5)
+        let cut: CGFloat = kind == .highlights ? 2 * (CGFloat(Histogram.highlightClip) - 0.5) : 2 * (CGFloat(Histogram.shadowClip) + 0.5)
+        return matrix(mask, r: [510, 0, 0, 0], g: [0, 510, 0, 0], b: [0, 0, 510, 0], bias: [-cut, -cut, -cut, 0])
+    }
+
+    /// `ClipColor` over the pixels where any channel is clipped, at 70%.
+    private static func overlay(_ mask: CIImage, shadows: Bool) -> CIImage {
+        let extreme = mask.applyingFilter(shadows ? "CIMinimumComponent" : "CIMaximumComponent")
+        let gate = shadows
+            ? matrix(extreme, r: [-510, 0, 0, 0], g: [0, 0, 0, 0], b: [0, 0, 0, 0], bias: [2 * (CGFloat(Histogram.shadowClip) + 0.5), 0, 0, 0])
+            : matrix(extreme, r: [510, 0, 0, 0], g: [0, 0, 0, 0], b: [0, 0, 0, 0], bias: [-2 * (CGFloat(Histogram.highlightClip) - 0.5), 0, 0, 0])
+        // Overlay colors in the linear working space (DESIGN.md hexes, linearized).
+        let c: [CGFloat] = shadows ? [0.003, 0.231, 1] : [1, 0.044, 0.030]
+        return matrix(gate, r: [0, 0, 0, 0], g: [0, 0, 0, 0], b: [0, 0, 0, 0], a: [0.7, 0, 0, 0], bias: c + [0])
     }
 
     // MARK: Input

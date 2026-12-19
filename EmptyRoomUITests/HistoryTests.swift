@@ -22,6 +22,7 @@ final class HistoryTests: XCTestCase {
         app.typeKey("z", modifierFlags: [.command, .shift])
         XCTAssertEqual(window.textFields["value-Contrast2012"].value as? String, "15")
 
+        window.radioButtons["Snapshots"].click()
         window.textFields["snapshot-name"].click()
         window.textFields["snapshot-name"].typeText("Both\r")
         XCTAssertTrue(window.buttons["snapshot-Both"].waitForExistence(timeout: 3))
@@ -34,7 +35,9 @@ final class HistoryTests: XCTestCase {
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
         XCTAssertEqual(window.textFields["value-Exposure2012"].value as? String, "0.35")
         XCTAssertEqual(window.textFields["value-Contrast2012"].value as? String, "15")
-        XCTAssertTrue(window.buttons["snapshot-Both"].exists)
+        window.radioButtons["Snapshots"].click()
+        XCTAssertTrue(window.buttons["snapshot-Both"].waitForExistence(timeout: 3))
+        window.radioButtons["History"].click()
         window.buttons["history-step-1"].click()
         XCTAssertEqual(window.textFields["value-Exposure2012"].value as? String, "0.35")
         XCTAssertEqual(window.textFields["value-Contrast2012"].value as? String, "0")

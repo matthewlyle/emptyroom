@@ -8,38 +8,69 @@ struct ContentView: View {
     let browser: BrowserModel
     @State private var session: EditSession?
 
+    @State private var panelsHidden = false
+    @State private var tabMonitor: Any?
+    @State private var offSections: Set<String> = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.
+    private var hiddenBinding: Binding<Bool> {
+        Binding(get: { panelsHidden }, set: { hide in
+            withAnimation(reduceMotion ? Motion.reduced : hide ? Motion.panelOut : Motion.panelIn) { panelsHidden = hide }
+        })
+    }
+
+    /// The session's settings without the sections that are switched off.
+    private var renderSettings: DevelopSettings {
+        var values = (session?.settings ?? .default).values
+        for group in AdjustmentGroups.all where offSections.contains(group.id) {
+            for p in group.parameters { values[p.key] = nil }
+        }
+        return DevelopSettings(values)
+    }
+
     private var settings: Binding<DevelopSettings> {
         Binding(get: { session?.settings ?? .default }, set: { session?.edit($0) })
     }
 
     var body: some View {
-        VStack(spacing: 0) {
         ZStack {
             Color.black
                 .accessibilityIdentifier("empty-canvas")
-            EditorView(url: browser.selectedPhoto, settings: session?.settings ?? .default)
-            HStack(alignment: .top) {
-                if let session {
-                    VStack(spacing: 12) {
-                        HistoryView(session: session)
-                        SnapshotsView(session: session)
+            EditorView(url: browser.selectedPhoto, settings: renderSettings)
+            if !panelsHidden {
+                HStack(alignment: .top) {
+                    if let session {
+                        LeftPanel(session: session)
+                            .panelTransition(from: .leading)
                     }
-                    .padding(16)
-                }
-                Spacer()
-                AdjustmentsView(settings: settings, photo: browser.selectedPhoto)
-                    .disabled(session?.isReadOnly ?? false)
-                    .padding(16)
-            }
-            if let notice = session?.notice {
-                VStack {
-                    Text(notice.message)
-                        .padding(10)
-                        .glassEffect(.regular, in: .rect(cornerRadius: 12))
-                        .accessibilityIdentifier("sidecar-notice")
                     Spacer()
+                    AdjustmentsView(settings: settings, photo: browser.selectedPhoto, off: $offSections)
+                        .disabled(session?.isReadOnly ?? false)
+                        .panelTransition(from: .trailing)
                 }
-                .padding(.top, 8)
+                .padding(Spacing.window)
+                .padding(.bottom, browser.photos.isEmpty ? 0 : 96 + Spacing.window)
+                if let notice = session?.notice {
+                    VStack {
+                        Text(notice.message)
+                            .padding(10)
+                            .floatingPanel()
+                            .accessibilityIdentifier("sidecar-notice")
+                        Spacer()
+                    }
+                    .padding(.top, 8)
+                    .panelTransition(from: .top, distance: 8)
+                }
+                if !browser.photos.isEmpty {
+                    VStack {
+                        Spacer()
+                        FilmstripView(browser: browser)
+                            .floatingPanel()
+                            .padding([.horizontal, .bottom], Spacing.window)
+                            .panelTransition(from: .bottom, distance: 8)
+                    }
+                }
             }
             #if DEBUG
             VStack(alignment: .leading, spacing: 4) {
@@ -54,11 +85,12 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
             #endif
         }
-        if !browser.photos.isEmpty { FilmstripView(browser: browser) }
-        }
         .background(.black)
-        .frame(minWidth: 900, minHeight: 600)
+        .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
+        .focusedSceneValue(\.panelsHidden, hiddenBinding)
+        .onAppear(perform: installTabMonitor)
+        .onDisappear { if let tabMonitor { NSEvent.removeMonitor(tabMonitor) }; tabMonitor = nil }
         .onChange(of: browser.selectedPhoto) { _, url in openSession(for: url, seed: false) }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
             session?.flush()
@@ -83,6 +115,18 @@ struct ContentView: View {
         }
     }
 
+    /// Plain Tab hides or shows the panels (menu: View > Hide Panels) unless a text field is editing.
+    /// SwiftUI's own shortcut never sees Tab while the photo view has focus, so a monitor takes it.
+    private func installTabMonitor() {
+        guard tabMonitor == nil else { return }
+        tabMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let plain = event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty
+            guard event.keyCode == 48, plain, !(event.window?.firstResponder is NSText) else { return event }
+            hiddenBinding.wrappedValue.toggle()
+            return nil
+        }
+    }
+
     /// Flushes the session of the photo being left, then starts one for `url`.
     private func openSession(for url: URL?, seed: Bool) {
         if session?.photo == url { return }
@@ -94,3 +138,4 @@ struct ContentView: View {
         session = next
     }
 }
+

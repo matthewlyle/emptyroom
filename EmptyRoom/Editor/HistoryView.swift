@@ -2,7 +2,7 @@ import EmptyRoomKit
 import SwiftUI
 
 /// The photo's history steps, newest first. Click a step to show that state; editing from there
-/// drops the steps after it. Self-contained: a layout hosts it and positions it.
+/// drops the steps after it. Self-contained: the left panel hosts it.
 struct HistoryView: View {
     let session: EditSession
 
@@ -36,10 +36,6 @@ struct HistoryView: View {
             }
             .padding(8)
         }
-        .frame(width: 240)
-        .frame(maxHeight: 360)
-        .fixedSize(horizontal: false, vertical: true)
-        .glassEffect(.regular, in: .rect(cornerRadius: 20))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("history-panel")
     }

@@ -49,8 +49,6 @@ struct SnapshotsView: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .padding(12)
-        .frame(width: 240)
-        .glassEffect(.regular, in: .rect(cornerRadius: 20))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("snapshots-panel")
     }

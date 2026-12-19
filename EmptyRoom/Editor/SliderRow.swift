@@ -10,29 +10,12 @@ struct SliderRow: View {
     let onReset: () -> Void
 
     @FocusState private var focused: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+    private var unsetStyle: AnyShapeStyle { A11y.increaseContrast(contrast) ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary) }
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text(parameter.label)
-                .font(.callout)
-                .frame(width: 84, alignment: .leading)
-                .foregroundStyle(isSet ? .primary : .secondary)
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2, perform: onReset)
-            Slider(value: Binding(get: { value }, set: { onChange(snap($0)) }), in: parameter.range)
-                .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in focused = true })
-                .simultaneousGesture(TapGesture(count: 2).onEnded(onReset))
-                .accessibilityLabel(parameter.label)
-                .accessibilityIdentifier("slider-\(parameter.key)")
-            TextField(parameter.label, value: Binding(get: { value }, set: { onChange(snap($0)) }),
-                      format: .number.precision(.fractionLength(parameter.decimals)))
-                .textFieldStyle(.plain)
-                .font(.callout.monospacedDigit())
-                .multilineTextAlignment(.trailing)
-                .frame(width: 52)
-                .accessibilityIdentifier("value-\(parameter.key)")
-        }
-        .frame(minHeight: 28)
+        dense
+        .frame(minHeight: 24)
         .focusable()
         .focused($focused)
         .focusEffectDisabled()
@@ -48,8 +31,39 @@ struct SliderRow: View {
         }
     }
 
+    private var dense: some View {
+        HStack(spacing: 6) {
+            Text(parameter.label).font(.caption)
+                .frame(width: 70, alignment: .leading)
+                .foregroundStyle(isSet ? AnyShapeStyle(.primary) : unsetStyle)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2, perform: onReset)
+            track.controlSize(.mini)
+            valueField.font(.caption.monospacedDigit()).frame(width: 40)
+        }
+    }
+
+    private var track: some View {
+        Slider(value: Binding(get: { value }, set: { onChange(snap($0)) }), in: parameter.range)
+            .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in focused = true })
+            .simultaneousGesture(TapGesture(count: 2).onEnded(onReset))
+            .accessibilityLabel(parameter.label)
+            .accessibilityIdentifier("slider-\(parameter.key)")
+    }
+
+    private var valueField: some View {
+        TextField(parameter.label, value: Binding(get: { value }, set: { onChange(snap($0)) }),
+                  format: .number.precision(.fractionLength(parameter.decimals)))
+            .textFieldStyle(.plain)
+            .font(.callout.monospacedDigit())
+            .foregroundStyle(isSet ? AnyShapeStyle(.primary) : unsetStyle)
+            .multilineTextAlignment(.trailing)
+            .accessibilityIdentifier("value-\(parameter.key)")
+    }
+
     private func snap(_ v: Double) -> Double {
         let p = pow(10, Double(parameter.decimals))
         return parameter.clamped((v * p).rounded() / p)
     }
 }
+

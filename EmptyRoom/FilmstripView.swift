@@ -14,7 +14,8 @@ struct FilmstripView: View {
                             .id(photo.url)
                     }
                 }
-                .padding(8)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
             }
             .onChange(of: browser.selectedPhoto) { _, url in
                 if let url { proxy.scrollTo(url) }
@@ -49,10 +50,11 @@ private struct ThumbnailCell: View {
                 Image(decorative: image, scale: 1).resizable().scaledToFit()
             }
         }
-        .frame(width: 112, height: 80)
+        .frame(width: 112, height: 68)
         .clipShape(RoundedRectangle(cornerRadius: 4))
+        .padding(4)
         .overlay {
-            RoundedRectangle(cornerRadius: 4)
+            RoundedRectangle(cornerRadius: 6)
                 .strokeBorder(Color.accentColor, lineWidth: selected ? 2 : 0)
         }
         .contentShape(Rectangle())

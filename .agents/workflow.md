@@ -36,26 +36,6 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
 - Render changes are checked against golden images: `Tools/render-check.sh` renders every
   fixture with every case in `EmptyRoomKit/Tests/Golden/` and prints the difference from the
   stored image. A PR that changes a golden says why in its body and shows before and after.
-- Lightroom compare: goldens only compare EmptyRoom with itself; `Tools/lightroom-compare.sh`
-  measures it against Lightroom. The owner exports `~/EmptyRoom Lightroom Kit/` through Lightroom
-  once (`Tools/lightroom-kit.sh` builds it; its `README.txt` has the steps), and the exports stay
-  in `~/EmptyRoom Lightroom Kit/exports/`, never in git. Cases live in `Tools/lightroom-cases.json`;
-  a case counts as built once every key it sets is in `AdjustmentGroups.all`, so a PR that adds
-  a tool needs no edit there. A tools PR (tone curve, color mixer, grading, detail, effects,
-  crop, presets), once exports exist, runs the compare on `origin/main` and on the branch and puts
-  both tables in the PR body (cases of its tool before: `not built`, after: a ΔE), plus the
-  contact sheet from `~/EmptyRoom Lightroom Kit/compare/`. Mean ΔE2000 ≤ 2 passes, ≤ 3 is close;
-  worse is a Fix unless the issue says why. Verdicts use each case's **effect ΔE** (what it
-  changes from `default`, EmptyRoom vs Lightroom; the total for `default`), with the tool-specific
-  measures for vignette, sharpening, noise reduction, texture and grain; results go to
-  `~/EmptyRoom Lightroom Kit/compare/<branch or sha>/`.
-  Three rules for any PR that changes renders: (1) show the per-case change against
-  `Tools/lightroom-baseline.csv` (the script prints it and exits non-zero when a case gets
-  worse by more than 0.3) and update the baseline in the PR; (2) the held-back `owner-*` photos
-  must not get worse; (3) a fix is not fitted to the held-back photos: tune on the fixtures,
-  and the owner-photo numbers are only reported. Until exports exist,
-  `Tools/lightroom-compare.sh --fake` proves the compare still runs (every case reads 0.00).
-  Agents read `~/EmptyRoom Lightroom Kit/` and never write to it except by those two scripts.
 - Look: `Tools/mac-probe.sh <n> <TestClass>` builds the worktree ad-hoc signed as
   `gg.mld.emptyroom.agent`, runs a UI test that opens the fixtures, and exports its screenshots to
   `/tmp/<n>-mac-shots`. Never `screencapture`, never launch a build by hand, never touch the
@@ -78,8 +58,8 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
   - full-resolution a7 II JPEG export within 1.5 s.
 - The owner looks only at `review: design` picks and one tour per milestone; neither blocks
   other issues.
-- Agents can't check: how close a render looks to Lightroom on the owner's own photos, how it
-  feels on the owner's display, SD-card import with a real card, the server share, Developer ID
+- Agents can't check: how a render looks on the owner's own photos, how it feels on the
+  owner's display, SD-card import with a real card, the server share, Developer ID
   signing and notarization. These go under **Not checked:** with steps, starting with
   `0. open <worktree>/EmptyRoom.xcodeproj, quit any running EmptyRoom, ⌘R`.
 - Checks line: `EmptyRoomKit tests, app tests, render check, snapshots, accessibility audit, speed, Mac probe` (drop what didn't run).

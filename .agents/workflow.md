@@ -49,6 +49,9 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
   every screen they open.
 - Design: `DESIGN.md` is the spec. The reviewer checks each UI PR's screenshots against it and
   quotes the rule a mismatch breaks. A PR that changes `DESIGN.md` is Human.
+- Colour accuracy: `Tools/colorchecker.sh --check` measures an unedited render against a ColorChecker
+  Classic in Imaging Resource's a7 II Multi Target raw (`Tools/colorchecker-README.md`) and prints the change in ΔE2000
+  from `Tools/colorchecker-baseline.csv`. A render PR reports that change; it is not a pass/fail target.
 - Speed budgets, measured with signposts on the fixtures on mini; a PR that misses one is a Fix:
   - slider drag holds the display's refresh rate (no dropped frames over a 5 s drag),
   - switching photos shows the embedded preview within 50 ms and the render within 150 ms,

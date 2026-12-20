@@ -41,6 +41,25 @@ final class PresetsTests: XCTestCase {
     }
 
     @MainActor
+    func testStripThumbnailClickAppliesPreset() throws {
+        let (app, _) = try launchApp(fixture: "ILCE-7M2")
+        let window = app.windows["EmptyRoom"]
+        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        window.radioButtons["Presets"].click()
+        let toggle = window.descendants(matching: .any)["preset-strip-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 20))
+        if (toggle.value as? Int) != 1 { toggle.click() }
+        let cells = window.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'preset-strip-' AND NOT identifier IN {'preset-strip-toggle','preset-strip-pack'}"))
+        XCTAssertTrue(cells.firstMatch.waitForExistence(timeout: 20), "no strip thumbnails")
+        sleep(4)
+        attach(window, "preset-strip")
+        cells.element(boundBy: 1).click()
+        XCTAssertTrue(window.staticTexts["applied-preset"].waitForExistence(timeout: 3))
+        sleep(1)
+        attach(window, "preset-strip-applied")
+    }
+
+    @MainActor
     func attach(_ window: XCUIElement, _ name: String) {
         let shot = XCTAttachment(screenshot: window.screenshot())
         shot.name = name

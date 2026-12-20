@@ -21,9 +21,9 @@ public final class PhotoRenderer: @unchecked Sendable {
     /// Fitted once per photo in the background, by `asShotWhiteBalance`.
     private var whiteBalanceModels: [URL: WhiteBalanceModel] = [:]
     private var cached: (url: URL, filter: CIRAWFilter, asShot: (temperature: Float, tint: Float))?
-    /// The raw engine's own noise reduction for the cached photo; settings override it, absent keys restore it.
     /// Correction for the cached photo's camera, if the raw engine's default look needs one.
     private var profile: CameraProfile?
+    /// The raw engine's own noise reduction for the cached photo; settings override it, absent keys restore it.
     private var noiseDefaults: (luminance: Float, color: Float) = (0, 0)
 
     public init() {

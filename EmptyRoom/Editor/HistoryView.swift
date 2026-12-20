@@ -35,6 +35,16 @@ struct HistoryView: View {
                     .accessibilityIdentifier("history-step-\(index)")
                     .accessibilityAddTraits(index == session.sidecar.cursor ? .isSelected : [])
                 }
+                // The shown step's notes (what an import left out) sit under the list, not in its 28 pt rows.
+                if let notes = session.sidecar.history[session.sidecar.cursor].info {
+                    Divider().padding(.vertical, 4)
+                    ForEach(notes, id: \.self) { note in
+                        Text(note).font(.caption).foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 10)
+                    .accessibilityIdentifier("history-notes")
+                }
             }
             .padding(8)
         }

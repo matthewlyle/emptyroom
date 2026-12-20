@@ -10,6 +10,8 @@ public struct LightroomPreset: Equatable, Sendable {
     public var info: [String]
     /// Settings keys the renderer doesn't read. They stay in `settings`.
     public var unknownKeys: [String]
+    /// Local edits (masks, healing, red eye) the file holds. They are not read.
+    public var localEdits: [String] = []
 
     public enum ParseError: Error, Equatable {
         case unreadable(String)
@@ -47,7 +49,9 @@ public struct LightroomPreset: Equatable, Sendable {
         parser.delegate = reader
         guard parser.parse() else { throw ParseError.unreadable(parser.parserError?.localizedDescription ?? "invalid XML") }
         guard !reader.raw.isEmpty else { throw ParseError.noSettings }
-        return make(name: reader.name ?? fallbackName, raw: reader.raw)
+        var preset = make(name: reader.name ?? fallbackName, raw: reader.raw)
+        preset.localEdits = reader.localEdits
+        return preset
     }
 
     // MARK: - Normalising
@@ -160,7 +164,19 @@ public struct LightroomPreset: Equatable, Sendable {
 private final class XMPReader: NSObject, XMLParserDelegate {
     var raw: [String: JSONValue] = [:]
     var name: String?
+    /// Readable names of the local-edit elements found, in file order.
+    var localEdits: [String] = []
 
+    static let localKeys: [String: String] = [
+        "MaskGroupBasedCorrections": "Masks",
+        "GradientBasedCorrections": "Graduated filters",
+        "CircularGradientBasedCorrections": "Radial filters",
+        "PaintBasedCorrections": "Brush adjustments",
+        "RetouchAreas": "Healing and clone",
+        "RedEyeInfo": "Red eye",
+    ]
+    /// Depth inside a local-edit element, whose nested `rdf:Description`s must not read as photo settings.
+    private var localDepth = 0
     private var currentKey: String?
     private var items: [String] = []
     private var text = ""
@@ -170,6 +186,15 @@ private final class XMPReader: NSObject, XMLParserDelegate {
         _ parser: XMLParser, didStartElement element: String, namespaceURI: String?, qualifiedName: String?,
         attributes: [String: String]
     ) {
+        if localDepth > 0 {
+            localDepth += 1
+            return
+        }
+        if element.hasPrefix("crs:"), let label = Self.localKeys[String(element.dropFirst(4))] {
+            if !localEdits.contains(label) { localEdits.append(label) }
+            localDepth = 1
+            return
+        }
         if element == "rdf:Description" {
             for (k, v) in attributes where k.hasPrefix("crs:") {
                 let key = String(k.dropFirst(4))
@@ -185,10 +210,14 @@ private final class XMPReader: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, foundCharacters string: String) {
-        if inItem { text += string }
+        if localDepth == 0, inItem { text += string }
     }
 
     func parser(_ parser: XMLParser, didEndElement element: String, namespaceURI: String?, qualifiedName: String?) {
+        if localDepth > 0 {
+            localDepth -= 1
+            return
+        }
         if element == "rdf:li" {
             inItem = false
             items.append(text.trimmingCharacters(in: .whitespacesAndNewlines))

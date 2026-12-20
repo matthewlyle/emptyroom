@@ -363,7 +363,7 @@ Exposure                         +0.35   ⟲
   current (redo-able) are `textTertiary`. (S)
 - **CMP-HI-2** Click any step to go to it (render updates in ≤150 ms); this is not a new step.
   Editing then drops the later steps. ⌘Z / ⇧⌘Z move one step. (T)
-- **CMP-HI-3** The first row is always `Original` (or `Imported from Lightroom`). (S)
+- **CMP-HI-3** The first row is always `Original`. (S)
 - **CMP-HI-4** Snapshots: a `+` button in the panel header (⌘N) opens an inline name field; rows
   show name and date. Click applies the snapshot as a new history step `Snapshot: <name>`.
   Context menu / ⌫: Rename, Delete (confirm only on delete, via `destructive`). (T)

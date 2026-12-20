@@ -17,7 +17,12 @@ struct HistoryView: View {
                         HStack {
                             Circle().fill(Color.accentColor).frame(width: 4, height: 4)
                                 .opacity(index == session.sidecar.cursor ? 1 : 0)
-                            Text(step.label).lineLimit(1)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(step.label).lineLimit(1)
+                                ForEach(step.info ?? [], id: \.self) { note in
+                                    Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                }
+                            }
                             Spacer(minLength: 8)
                             Text(step.date, format: .dateTime.hour().minute())
                                 .font(.caption.monospacedDigit())

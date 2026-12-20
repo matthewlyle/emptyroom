@@ -6,12 +6,15 @@ public struct HistoryStep: Codable, Equatable, Identifiable, Sendable {
     public var label: String
     public var date: Date
     public var settings: DevelopSettings
+    /// Notes shown with the step, e.g. what an import left out. Absent from the file when empty.
+    public var info: [String]?
 
-    public init(id: UUID = UUID(), label: String, date: Date, settings: DevelopSettings) {
+    public init(id: UUID = UUID(), label: String, date: Date, settings: DevelopSettings, info: [String]? = nil) {
         self.id = id
         self.label = label
         self.date = date
         self.settings = settings
+        self.info = info?.isEmpty == false ? info : nil
     }
 }
 
@@ -68,14 +71,14 @@ public struct Sidecar: Codable, Equatable, Sendable {
     /// Records `settings` as a new step after the cursor, dropping any redo steps. With
     /// `replacingCurrent` the step at the cursor is rewritten instead (one drag, one step); it
     /// never rewrites the original or a step that has redo steps after it.
-    public mutating func record(_ settings: DevelopSettings, label: String, date: Date, replacingCurrent: Bool = false) {
+    public mutating func record(_ settings: DevelopSettings, label: String, date: Date, replacingCurrent: Bool = false, info: [String]? = nil) {
         if replacingCurrent, cursor > 0, cursor == history.count - 1 {
             history[cursor].label = label
             history[cursor].date = date
             history[cursor].settings = settings
         } else {
             history.removeSubrange((cursor + 1)...)
-            history.append(HistoryStep(label: label, date: date, settings: settings))
+            history.append(HistoryStep(label: label, date: date, settings: settings, info: info))
             cursor = history.count - 1
         }
         current = settings

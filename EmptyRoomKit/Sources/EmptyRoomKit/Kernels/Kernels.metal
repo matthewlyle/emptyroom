@@ -93,7 +93,8 @@ namespace coreimage {
         }
         float3 o;
         if (grayscale > 0.5) {
-            float y = dot(e, float3(0.2126, 0.7152, 0.0722));
+            // Lightroom's gray is Rec. 709 luminance of the linear light, then sRGB-encoded.
+            float y = erToSRGB(max(dot(u.rgb, float3(0.2126, 0.7152, 0.0722)), 0.0));
             o = float3(y * exp2(dg / 100.0 * sat * 1.5));
         } else {
             float nh = h + dh / 100.0 * 30.0;

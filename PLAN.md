@@ -15,7 +15,6 @@ catalog, keywords, ratings or search: folders on disk are the organization (see
 | Photo location | Hybrid. New shoots go to a local Inbox (`~/Pictures/EmptyRoom Inbox`). "Send to Server" moves a raw and its sidecar to `photos/Library/YYYY/YYYY-MM-DD/`. Older photos open straight from the server. |
 | Edits | A JSON sidecar next to each raw (`DSC01234.ARW.emptyroom`) holding current settings, the full history and named snapshots. Originals are never written. |
 | History | Saved with the photo and kept across launches, like Lightroom. Undo/redo, click any step to go back to it, and named snapshots. |
-| Lightroom edits | When a raw has a Lightroom `.xmp` next to it (from "Original + Settings" export) and no sidecar, its settings become the first history step, "Imported from Lightroom". |
 | Distribution | Developer ID signed and notarized (team `LQ2SFRWR75`), with Sparkle updates. |
 | Name | EmptyRoom |
 

@@ -65,9 +65,6 @@ public final class EditSession {
         switch SidecarFile.load(for: photo) {
         case .none:
             sidecar = Sidecar(date: now())
-            if let imported = LightroomImport.load(for: photo) {
-                sidecar.record(imported.settings, label: LightroomImport.label, date: now(), info: imported.info)
-            }
         case .loaded(let s): sidecar = s
         case .newer(let format, let current):
             sidecar = Sidecar(date: now())

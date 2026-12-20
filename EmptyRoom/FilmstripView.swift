@@ -3,6 +3,7 @@ import SwiftUI
 
 struct FilmstripView: View {
     let browser: BrowserModel
+    let sender: SendModel
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -10,7 +11,7 @@ struct FilmstripView: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 6) {
                     ForEach(browser.photos) { photo in
-                        ThumbnailCell(browser: browser, photo: photo)
+                        ThumbnailCell(browser: browser, sender: sender, photo: photo)
                             .id(photo.url)
                     }
                 }
@@ -39,6 +40,7 @@ struct FilmstripView: View {
 
 private struct ThumbnailCell: View {
     let browser: BrowserModel
+    let sender: SendModel
     let photo: Photo
     @State private var image: CGImage?
 
@@ -63,6 +65,14 @@ private struct ThumbnailCell: View {
             if mods.contains(.shift) { browser.extend(to: photo.url) }
             else if mods.contains(.command) { browser.toggle(photo.url) }
             else { browser.select(photo.url) }
+        }
+        .contextMenu {
+            Button("Send to Server") {
+                // Right-clicking outside the selection acts on that photo alone, as in Finder.
+                if !browser.selection.contains(photo.url) { browser.select(photo.url) }
+                sender.start(browser.selectedPhotos)
+            }
+            .disabled(sender.isSending)
         }
         .task(id: photo.url) { image = await browser.thumbnail(for: photo.url) }
         .accessibilityElement()

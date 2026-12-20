@@ -77,6 +77,7 @@ private struct ImportCell: View {
 
 struct SettingsSheet: View {
     let model: ImportModel
+    let send: SendModel
 
     var body: some View {
         SheetScaffold(
@@ -89,6 +90,14 @@ struct SettingsSheet: View {
                         Text(model.inbox.path).font(.callout).lineLimit(1).truncationMode(.middle)
                             .accessibilityIdentifier("settings-inbox")
                         Button("Choose…", action: model.chooseInbox).buttonStyle(.bordered)
+                    }
+                }
+                LabeledContent("Server Library") {
+                    HStack(spacing: Spacing.s) {
+                        Text(send.library?.path ?? "Not set").font(.callout).lineLimit(1).truncationMode(.middle)
+                            .accessibilityIdentifier("settings-library")
+                        Button("Choose…", action: send.chooseLibrary).buttonStyle(.bordered)
+                            .accessibilityIdentifier("settings-library-choose")
                     }
                 }
                 LabeledContent("LUT folder") {

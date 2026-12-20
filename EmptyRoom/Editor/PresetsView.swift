@@ -22,6 +22,9 @@ struct PresetsView: View {
     @State private var query = ""
     @State private var collapsed: Set<String> = []
     @State private var hovered: String?
+    @State private var stripPack: String?
+    @AppStorage("presetStrip") private var stripOn = false
+    @State private var thumbnails = PresetThumbnails()
     @FocusState private var searching: Bool
 
     private let store = UserPresets(folder: DataDirectory().presets)
@@ -64,6 +67,12 @@ struct PresetsView: View {
             Button("") { searching = true }
                 .keyboardShortcut("f", modifiers: .command)
                 .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+            Toggle("Thumbnail strip", isOn: $stripOn)
+                .toggleStyle(.switch).controlSize(.small)
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("preset-strip-toggle")
+            if stripOn, let pack = stripPackValue { strip(pack) }
             if let applied = session.appliedPreset {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(applied.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -149,6 +158,43 @@ struct PresetsView: View {
         }
         .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, _ in clearPreview() }
         .onHover { if !$0 { clearPreview() } }
+    }
+
+    private var stripPackValue: PresetPack? {
+        packs.first { $0.name == stripPack } ?? packs.first
+    }
+
+    /// What the strip renders against: the settings before an applied preset, so clicking one
+    /// or moving Amount doesn't redo every thumbnail.
+    private var stripBase: DevelopSettings { session.appliedPreset?.base ?? session.settings }
+
+    private func strip(_ pack: PresetPack) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Picker("Pack", selection: Binding(get: { pack.name }, set: { stripPack = $0 })) {
+                ForEach(packs) { Text($0.name).tag($0.name) }
+            }
+            .labelsHidden().controlSize(.small)
+            .padding(.horizontal, 12)
+            .accessibilityIdentifier("preset-strip-pack")
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 6) {
+                    ForEach(pack.presets) { entry in
+                        StripCell(
+                            entry: entry, photo: session.photo, base: stripBase, thumbnails: thumbnails,
+                            applied: session.appliedPreset?.id == entry.id
+                        ) {
+                            guard !session.isReadOnly else { return }
+                            session.applyPreset(id: entry.id, name: entry.name, settings: entry.settings)
+                            preview = nil
+                        }
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+            .scrollIndicators(.hidden)
+            .frame(height: 92)
+            .accessibilityIdentifier("preset-strip")
+        }
     }
 
     private func row(_ entry: PresetEntry) -> some View {
@@ -289,5 +335,59 @@ struct PresetsView: View {
     private func clearPreview() {
         hovered = nil
         preview = nil
+    }
+}
+
+/// One thumbnail in the strip. Only cells on screen exist (the strip is lazy), so only visible
+/// ones render, and a cell scrolled away cancels its render. The render waits out a quiet
+/// moment first, so a slider drag, which changes `base` every frame, starts none.
+private struct StripCell: View {
+    let entry: PresetEntry
+    let photo: URL
+    let base: DevelopSettings
+    let thumbnails: PresetThumbnails
+    let applied: Bool
+    let action: () -> Void
+
+    @State private var image: CGImage?
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6).fill(.quaternary)
+                    if let image {
+                        Image(decorative: image, scale: 1).resizable().scaledToFill()
+                    }
+                }
+                .frame(width: 96, height: 64)
+                .clipShape(.rect(cornerRadius: 6))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(Color.accentColor, lineWidth: applied ? 2 : 0)
+                }
+                Text(entry.name).font(.caption2).lineLimit(1).frame(width: 96)
+            }
+        }
+        .buttonStyle(.plain)
+        .task(id: Key(photo: photo, base: base)) {
+            image = thumbnails.cached(entry, photo: photo, base: base)
+            guard image == nil else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            let (entry, photo, base, thumbnails) = (entry, photo, base, thumbnails)
+            let result = await Task.detached(priority: .utility) {
+                thumbnails.thumbnail(entry, photo: photo, base: base)
+            }.value
+            if !Task.isCancelled { image = result }
+        }
+        .accessibilityLabel(entry.name)
+        .accessibilityIdentifier("preset-strip-\(entry.id)")
+        .accessibilityAddTraits(applied ? .isSelected : [])
+    }
+
+    private struct Key: Equatable {
+        let photo: URL
+        let base: DevelopSettings
     }
 }

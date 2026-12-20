@@ -13,6 +13,7 @@ struct EditCommands: Commands {
     @FocusedValue(\.editSession) private var session
     @FocusedValue(\.settingsTransfer) private var transfer
     @FocusedValue(\.panelsHidden) private var panelsHidden
+    @FocusedValue(\.editorLayout) private var layout
     @FocusedValue(\.cropModel) private var crop
     @FocusedValue(\.compareModel) private var compare
 
@@ -64,6 +65,11 @@ struct EditCommands: Commands {
             }
             .keyboardShortcut(.tab, modifiers: [])
             .disabled(panelsHidden == nil)
+            Picker("Layout", selection: layout ?? .constant(.glass)) {
+                ForEach(EditorLayout.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.inline)
+            .disabled(layout == nil)
         }
     }
 }

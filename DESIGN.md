@@ -93,6 +93,7 @@ Use semantic system colors so Increase Contrast adapts; fixed hexes only where l
 | Token | Value / API | Use |
 |---|---|---|
 | `canvas` | `Color.black` | Behind the photo, letterbox |
+| `panelFill` | `Color(white: 0.14)` with a `separator` 1 pt border | Panels in the docked canvas layout, and every Panel under Reduce Transparency |
 | `textPrimary` | `.primary` | Labels, values |
 | `textSecondary` | `.secondary` | Section captions, units, hints |
 | `textTertiary` | `.tertiary` | Disabled text only |
@@ -210,6 +211,16 @@ Shapes are concentric with their container: inner radius = outer radius − padd
 - **LAY-6** Tab hides all panels and the toolbar and filmstrip; Tab again restores them in
   place. Hidden state persists across photos, not across launches. (T)
 - **LAY-7** The title bar is transparent, with traffic lights over the photo. No title text. (S)
+- **LAY-8** Two layouts, switched by the toolbar's Docked Canvas Layout button
+  (`toolbar-layout`, accent-tinted when canvas is active) or View › Layout, and remembered across
+  launches. **Glass overlay** (default) is LAY-1 to LAY-5. **Docked canvas** keeps the panels,
+  toolbar and filmstrip where they are but draws the panels with `panelFill`, not glass, and
+  fits the photo into the canvas between them: inset 16 + 280 + 16 on the left,
+  16 + 300 + 16 on the right, 16 + 96 + 16 at the bottom (when a folder has photos) and
+  16 + 44 + 12 at the top. The area behind and around the photo stays `canvas`. The photo, crop
+  overlay and before/after split share that inset. Tab (LAY-6) hides the panels and the photo
+  grows to the whole window. Switching layouts changes no photo, setting, selection, tab,
+  collapsed section, compare or crop state. (S, T)
 
 ## 4. Components
 

@@ -22,6 +22,7 @@ struct ContentView: View {
     @State private var presetPreview: DevelopSettings?
     @State private var clipping = ClippingModel()
     @AppStorage("showHistogram") private var showHistogram = true
+    @AppStorage("editorLayout") private var layout = EditorLayout.glass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.
@@ -58,17 +59,23 @@ struct ContentView: View {
             Color.black
                 .accessibilityIdentifier("empty-canvas")
                 .ignoresSafeArea()
-            EditorView(url: browser.selectedPhoto, settings: renderSettings, compare: compare.mode, onTargetedChange: { key, value in
-                guard let session else { return }
-                var next = session.settings
-                next.values[key] = value == 0 ? nil : .number(value)
-                session.edit(next)
-            })
-                .ignoresSafeArea()
-            if case let .split(axis, _) = compare.mode {
-                CompareOverlay(axis: axis, fraction: $compare.fraction)
-                    .ignoresSafeArea()
+            ZStack {
+                EditorView(url: browser.selectedPhoto, settings: renderSettings, compare: compare.mode, onTargetedChange: { key, value in
+                    guard let session else { return }
+                    var next = session.settings
+                    next.values[key] = value == 0 ? nil : .number(value)
+                    session.edit(next)
+                })
+                if case let .split(axis, _) = compare.mode {
+                    CompareOverlay(axis: axis, fraction: $compare.fraction)
+                }
+                if crop.isActive, let session {
+                    CropOverlay(model: crop, session: session)
+                        .transition(.opacity)
+                }
             }
+            .padding(layout.photoInsets(panelsHidden: panelsHidden, hasFilmstrip: !browser.photos.isEmpty))
+            .ignoresSafeArea()
             if let pill = compare.pill {
                 VStack {
                     Pill(text: pill)
@@ -77,11 +84,6 @@ struct ContentView: View {
                     Spacer()
                 }
                 .allowsHitTesting(false)
-            }
-            if crop.isActive, let session {
-                CropOverlay(model: crop, session: session)
-                    .ignoresSafeArea()
-                    .transition(.opacity)
             }
             if !panelsHidden {
                 HStack(alignment: .top) {
@@ -122,6 +124,11 @@ struct ContentView: View {
                             .accessibilityIdentifier("toolbar-before-after")
                         ToolbarButton(symbol: "chart.bar", label: "Histogram", active: showHistogram) { showHistogram.toggle() }
                             .accessibilityIdentifier("toolbar-histogram")
+                        ToolbarButton(
+                            symbol: layout == .canvas ? "rectangle.split.3x1.fill" : "rectangle.split.3x1",
+                            label: "Docked Canvas Layout", active: layout == .canvas
+                        ) { layout = layout == .canvas ? .glass : .canvas }
+                            .accessibilityIdentifier("toolbar-layout")
                         Divider().frame(height: 20)
                         ExportToolbar(model: exportModel, canExport: !exportPhotos.isEmpty) { showingExport = true }
                     }
@@ -155,12 +162,14 @@ struct ContentView: View {
             #endif
         }
         .background(.black)
+        .environment(\.editorLayout, layout)
         .environment(targeted)
         .environment(clipping)
         .environment(transfer)
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
+        .focusedSceneValue(\.editorLayout, $layout)
         .focusedSceneValue(\.showExport, exportPhotos.isEmpty ? nil : $showingExport)
         .focusedSceneValue(\.cropModel, crop)
         .focusedSceneValue(\.compareModel, compare)

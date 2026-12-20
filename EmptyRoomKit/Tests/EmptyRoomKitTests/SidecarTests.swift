@@ -26,7 +26,7 @@ struct SidecarTests {
         let data = try SidecarFile.encode(a)
         #expect(SidecarFile.decode(data) == .loaded(a))
         let json = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(json["format"] as? Int == 1)
+        #expect(json["format"] as? Int == 2)
         #expect(json["cursor"] as? Int == 1)
         #expect((json["history"] as? [Any])?.count == 3)
     }
@@ -101,7 +101,7 @@ struct SidecarTests {
             try Data(text.utf8).write(to: SidecarFile.url(for: photo))
             let session = EditSession(photo: photo)
             #expect(session.isReadOnly)
-            #expect((session.notice == .newerFormat(2)) == notice)
+            #expect((session.notice == .newerFormat(3)) == notice)
             session.edit(s(["exposure": 2]))
             session.flush()
             #expect(try Data(contentsOf: SidecarFile.url(for: photo)) == Data(text.utf8))

@@ -51,9 +51,9 @@ final class PanelFrameTests: XCTestCase {
             }
             XCTAssertEqual(adjustments.frame, adjustmentsFrame, "adjustments moved after \(what)")
         }
-        window.sliders["slider-Exposure2012"].click()
+        window.sliders["slider-exposure"].click()
         sleep(1); checkRows("click on Exposure track")
-        window.textFields["value-Exposure2012"].click()
+        window.textFields["value-exposure"].click()
         sleep(1); checkRows("click on Exposure value")
         for _ in 0..<4 { window.typeKey(.tab, modifierFlags: []); sleep(1); checkRows("Tab") }
 

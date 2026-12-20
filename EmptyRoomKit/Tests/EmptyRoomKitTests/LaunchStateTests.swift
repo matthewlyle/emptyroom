@@ -23,8 +23,8 @@ struct LaunchStateTests {
         let dir = FileManager.default.temporaryDirectory.appending(path: "emptyroom-launch-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        for n in ["ILCE-7M2_a.ARW", "DSC-RX100M3_b.ARW"] { try Data().write(to: dir.appending(path: n)) }
-        #expect(LaunchState(fixture: "rx100").fixtureURL(in: dir)?.lastPathComponent == "DSC-RX100M3_b.ARW")
+        for n in ["ILCE-7M2_a.ARW", "ILCE-7M2_b.ARW"] { try Data().write(to: dir.appending(path: n)) }
+        #expect(LaunchState(fixture: "7M2_b").fixtureURL(in: dir)?.lastPathComponent == "ILCE-7M2_b.ARW")
         #expect(LaunchState(fixture: "nope").fixtureURL(in: dir) == nil)
     }
 }

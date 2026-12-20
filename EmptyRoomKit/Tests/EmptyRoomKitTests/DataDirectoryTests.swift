@@ -7,6 +7,7 @@ struct DataDirectoryTests {
         let dir = DataDirectory(environment: ["EMPTYROOM_DATA_DIR": "/tmp/emptyroom-test"])
         #expect(dir.caches.path == "/tmp/emptyroom-test/Caches")
         #expect(dir.settings.path == "/tmp/emptyroom-test/Settings")
+        #expect(dir.presets.path == "/tmp/emptyroom-test/Presets")
     }
 
     @Test func defaultsToUserLibrary() {

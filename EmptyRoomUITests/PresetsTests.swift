@@ -60,6 +60,46 @@ final class PresetsTests: XCTestCase {
     }
 
     @MainActor
+    func testSaveRenameDeleteUserPreset() throws {
+        let data = URL(filePath: NSTemporaryDirectory()).appending(path: "emptyroom-data-\(UUID().uuidString)")
+        let (app, _) = try launchApp(fixture: "ILCE-7M2", dataDirectory: data)
+        let window = app.windows["EmptyRoom"]
+        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        window.radioButtons["Presets"].click()
+        XCTAssertTrue(window.buttons["preset-pack-SMAL"].waitForExistence(timeout: 20))
+        window.buttons["preset-pack-SMAL"].click()
+        let first = window.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'preset-VSCO Film/'")).element(boundBy: 5)
+        XCTAssertTrue(first.waitForExistence(timeout: 20))
+        first.click()
+        XCTAssertTrue(window.staticTexts["applied-preset"].waitForExistence(timeout: 3))
+
+        window.menuButtons["preset-add"].click()
+        window.menuItems["Save Preset…"].click()
+        let name = app.textFields["save-preset-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons["sheet-primary"].isEnabled, "needs a name")
+        XCTAssertEqual(app.checkBoxes["save-preset-group-crop"].value as? Int, 0, "crop off by default")
+        XCTAssertEqual(app.checkBoxes["save-preset-group-light"].value as? Int, 1)
+        name.click()
+        name.typeText("Mine")
+        attach(app.windows.firstMatch, "save-preset-sheet")
+        app.buttons["sheet-primary"].click()
+        let row = window.descendants(matching: .any)["preset-User Presets/Mine.xmp"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(window.buttons["preset-pack-User Presets"].exists)
+        attach(window, "user-presets")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: data.appending(path: "Presets/Mine.xmp").path))
+
+        row.rightClick()
+        XCTAssertTrue(app.menuItems["Reveal in Finder"].waitForExistence(timeout: 3))
+        attach(window, "user-preset-menu")
+        app.menus.containing(.menuItem, identifier: "Reveal in Finder").firstMatch.menuItems["Delete"].click()
+        XCTAssertFalse(row.waitForExistence(timeout: 1))
+        window.descendants(matching: .any)["preset-undo-delete"].firstMatch.click()
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "undo brings it back")
+    }
+
+    @MainActor
     func attach(_ window: XCUIElement, _ name: String) {
         let shot = XCTAttachment(screenshot: window.screenshot())
         shot.name = name

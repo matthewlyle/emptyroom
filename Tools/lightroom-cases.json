@@ -330,7 +330,7 @@
     "CropRight": 0.9,
     "CropBottom": 0.9,
     "CropAngle": 5 } } ],
-  "sweepNote": "Sweeps: each becomes one case per point, named sweep-<name>-<m|p><percent>. 'keys' maps a setting to its value at the end of its range; a point is a fraction of that (bipolar: -1, -0.5, -0.25, 0.25, 0.5, 1; unipolar: 0.1, 0.25, 0.5, 0.75, 1), all keys of a sweep move together. 'base' is held fixed. 'key' + 'values' sweeps one setting over explicit values (named sweep-<name>-<value>). On the a7 II fixture; 'also' adds the RX100 III one.",
+  "sweepNote": "Sweeps: each becomes one case per point, named sweep-<name>-<m|p><percent>. 'keys' maps a setting to its value at the end of its range; a point is a fraction of that (bipolar: -1, -0.5, -0.25, 0.25, 0.5, 1; unipolar: 0.1, 0.25, 0.5, 0.75, 1), all keys of a sweep move together. 'base' is held fixed. 'key' + 'values' sweeps one setting over explicit values (named sweep-<name>-<value>). On the a7 II fixture.",
   "sweeps": [
     { "name": "exposure", "tool": "Light", "keys": { "Exposure2012": 5 } },
     { "name": "contrast", "tool": "Light", "keys": { "Contrast2012": 100 } },

@@ -162,23 +162,23 @@ namespace coreimage {
         float n = round < 0.0 ? 2.0 + (-round) * 6.0 : 2.0;
         float2 a = pow(abs(q), n);
         float d = pow(a.x + a.y, 1.0 / n) / pow(2.0, 1.0 / n);
-        // Falloff fitted to Lightroom's exports (#57): gain exp(-((d - start) / width)^1.6) at
+        // Falloff fitted to Lightroom's exports (#57): gain exp(-((d - start) / width)^1.77) at
         // amount -100 (corners nearly black), blended linearly with no vignette below that.
-        float start = p1.y * 0.5;
-        float width = 0.1 + p1.z * 0.15;
-        float t = pow(max(d - start, 0.0) / width, 1.6);
+        float start = p1.y * 0.42;
+        float width = 0.12 + p1.z * 0.16;
+        float t = pow(max(d - start, 0.0) / width, 1.77);
         float amount = p1.x;
         // Lightroom's corners keep a sliver of light even at -100.
-        float m = abs(amount) * 0.995 * (1.0 - exp(-t));
+        float m = abs(amount) * 0.992 * (1.0 - exp(-t));
         float g = 1.0 - m;
         float4 u = unpremultiply(s);
         float3 c = u.rgb;
         if (p2.x < 1.5) {
             // Highlight priority: Lightroom darkens before its tone curve, so bright pixels lose
-            // less than a plain multiply would take (out = g x / (1 - 0.9 x (1 - g))). The higher the
+            // less than a plain multiply would take (out = g x / (1 - 0.855 x (1 - g))). The higher the
             // highlight contrast, the more of their brightness highlights keep.
             float3 x = amount < 0.0 ? c : 1.0 - c;
-            float3 o = g * x / (1.0 - 0.9 * x * m);
+            float3 o = g * x / (1.0 - 0.855 * x * m);
             o = mix(o, x, p2.y * clamp(x, 0.0, 1.0));
             c = amount < 0.0 ? o : 1.0 - o;
         } else {

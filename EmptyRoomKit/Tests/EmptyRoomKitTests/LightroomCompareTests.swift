@@ -31,16 +31,26 @@ struct LightroomCompareTests {
     static let ignoredKeys: Set<String> = [
         "Version", "ProcessVersion", "HasSettings", "CameraProfile", "ToneCurveName2012", "WhiteBalance",
         "PresetType", "CameraProfileDigest", "Look", "LookTable", "UprightVersion",
+        "HasCrop", "CropConstrainToWarp",
     ]
-    static let registeredKeys = Set(AdjustmentGroups.all.flatMap(\.parameters).map(\.key))
-
-    /// A case is built when every key it sets is one the render reads (or changes no pixels).
-    static func isBuilt(_ settings: DevelopSettings) -> Bool {
-        // "Auto", "Daylight", … pick a white balance the render does not compute.
-        if let wb = settings.string("WhiteBalance"), wb != "As Shot", wb != "Custom" { return false }
-        return settings.values.keys.allSatisfy {
-            registeredKeys.contains($0) || ignoredKeys.contains($0) || $0.hasPrefix("Enable")
+    /// Slider keys plus the keys a group reads outside its sliders: curves, black & white, the LUT, the crop frame.
+    static let registeredKeys: Set<String> = {
+        var keys = Set(CropFrame.keys)
+        for group in AdjustmentGroups.all {
+            keys.formUnion(group.parameters.map(\.key))
+            keys.formUnion(group.curveKeys)
         }
+        return keys
+    }()
+
+    /// What keeps a case from being measured: the keys the render does not read, and a white
+    /// balance preset ("Auto", "Daylight", …) it does not compute. Empty when the case is built.
+    static func unsupported(_ settings: DevelopSettings) -> [String] {
+        var names = settings.values.keys.filter {
+            !registeredKeys.contains($0) && !ignoredKeys.contains($0) && !$0.hasPrefix("Enable")
+        }.sorted()
+        if let wb = settings.string("WhiteBalance"), wb != "As Shot", wb != "Custom" { names.append("WhiteBalance=\(wb)") }
+        return names
     }
 
     enum Status: Equatable {
@@ -54,6 +64,7 @@ struct LightroomCompareTests {
         var name: String
         var tool: String
         var status: Status
+        var unsupported: [String] = []
         var ours: CGImage?
         var export: URL?
     }
@@ -107,7 +118,8 @@ struct LightroomCompareTests {
         for (raw, photo, entry) in raws {
             var row = Row(photo: photo, name: entry.name, tool: entry.tool, status: .notBuilt)
             defer { rows.append(row) }
-            guard Self.isBuilt(entry.settings) else { continue }
+            row.unsupported = Self.unsupported(entry.settings)
+            guard row.unsupported.isEmpty else { continue }
             guard let ours = PhotoRenderer.shared.render(at: raw, settings: entry.settings, scale: Self.renderScale) else {
                 row.status = .error("render failed")
                 continue
@@ -271,6 +283,13 @@ struct LightroomCompareTests {
         for row in rows { counts[verdict(row.status).split(separator: ":")[0].description, default: 0] += 1 }
         print("lrcompare summary: " + ["pass", "close", "FAIL", "not built", "no export", "error"]
             .map { "\(counts[$0] ?? 0) \($0)" }.joined(separator: ", "))
+        var ignored: [String: [String]] = [:]
+        for row in rows where !row.unsupported.isEmpty {
+            ignored[row.name, default: []] = row.unsupported
+        }
+        for name in ignored.keys.sorted() {
+            print("lrcompare not built: \(name) ignores \(ignored[name]!.joined(separator: ", "))")
+        }
 
         let worst = rows.compactMap { row -> (Row, Double, Double)? in
             if case .compared(let m, let p) = row.status { return (row, m, p) }

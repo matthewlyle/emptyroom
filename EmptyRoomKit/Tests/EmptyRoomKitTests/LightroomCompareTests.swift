@@ -63,6 +63,11 @@ struct LightroomCompareTests {
     /// Lightroom changes smaller than this (ΔE, or L units for the tool-specific measures) can't be scored.
     static let minChange = 0.3
     /// Photos named `owner-*` are held back: never fitted to, only reported.
+    static func isGrayscale(_ settings: DevelopSettings) -> Bool {
+        if case .bool(true)? = settings.values[ColorMixerGroup.grayscale] { return true }
+        return false
+    }
+
     static func isHeldBack(_ photo: String) -> Bool { photo.hasPrefix("owner-") }
 
     struct Result: Equatable {
@@ -292,7 +297,14 @@ struct LightroomCompareTests {
                 result.measure = String(format: "grain size %.2f/%.2f", sizeOurs, sizeLr)
             }
         } else {
-            let adjusted = (0..<(w * h)).map { oc[$0] - od[$0] + ld[$0] }
+            // A gray render has no chroma to carry the default's color error, so only lightness is
+            // moved by the effect; a and b are compared as rendered (both should be zero).
+            let gray = Self.isGrayscale(settings)
+            let adjusted = (0..<(w * h)).map { i -> SIMD3<Double> in
+                var a = oc[i] - od[i] + ld[i]
+                if gray { a.y = oc[i].y; a.z = oc[i].z }
+                return a
+            }
             result.score = meanAndP95((0..<(w * h)).map { de(adjusted[$0], lc[$0]) }).0
             result.oursChange = meanAndP95((0..<(w * h)).map { de(oc[$0], od[$0]) }).0
             result.lrChange = meanAndP95((0..<(w * h)).map { de(lc[$0], ld[$0]) }).0

@@ -23,6 +23,7 @@ public final class PhotoRenderer: @unchecked Sendable {
     private var cached: (url: URL, filter: CIRAWFilter, asShot: (temperature: Float, tint: Float))?
     /// The raw engine's own noise reduction for the cached photo; settings override it, absent keys restore it.
     private var noiseDefaults: (luminance: Float, color: Float) = (0, 0)
+    private var cameraCrop: CameraCrop?
 
     public init() {
         context = CIContext(options: [
@@ -75,6 +76,7 @@ public final class PhotoRenderer: @unchecked Sendable {
         if cached?.url != url {
             cached = CIRAWFilter(imageURL: url).map { (url, $0, ($0.neutralTemperature, $0.neutralTint)) }
             noiseDefaults = cached.map { ($0.filter.luminanceNoiseReductionAmount, $0.filter.colorNoiseReductionAmount) } ?? (0, 0)
+            cameraCrop = CameraCrop(at: url)
         }
         return cached.map { ($0.filter, $0.asShot) }
     }
@@ -124,6 +126,10 @@ public final class PhotoRenderer: @unchecked Sendable {
         } else {
             guard let developed = develop(filter, key: key) else { return nil }
             image = developed
+        }
+        if let cameraCrop, !CameraCrop.showsSensor(settings) {
+            let rect = cameraCrop.rect(in: image.extent)
+            image = image.cropped(to: rect).transformed(by: CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
         }
         let stage = RenderContext(scale: scale)
         for group in AdjustmentGroups.all { image = group.apply(to: image, settings: settings, context: stage) }

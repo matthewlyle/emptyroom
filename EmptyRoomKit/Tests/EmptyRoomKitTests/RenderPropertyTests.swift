@@ -96,7 +96,7 @@ struct RenderPropertyTests {
     // MARK: Monotonic
 
     /// Known failures: the parametric tone curve's bumps fold the curve back on itself at these
-    /// extremes. Fixed with the tone stage rewrite in #104, which removes the entry.
+    /// extremes. Goes away when #101 removes the parametric curve, along with these entries.
     static let nonMonotonic: Set<String> = [
         "ParametricHighlights=-100.0", "ParametricLights=-100.0", "ParametricLights=100.0", "ParametricDarks=100.0",
     ]
@@ -109,7 +109,7 @@ struct RenderPropertyTests {
                 #expect(pair.1.y >= pair.0.y - 1e-5, "\(key)=\(value) at \(Self.sortedRamp[n]): \(pair.0.y) -> \(pair.1.y)")
             }
         }
-        if Self.nonMonotonic.contains("\(key)=\(value)") { withKnownIssue("#104", check) } else { check() }
+        if Self.nonMonotonic.contains("\(key)=\(value)") { withKnownIssue("#101", check) } else { check() }
     }
 
     // MARK: ΔE2000

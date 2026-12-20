@@ -67,7 +67,8 @@ one place later. Keep it to what's below; no theming system.
   `Glass` (the four levels of §2.5 as view modifiers) and `Motion` (§7). Nothing else defines a
   color, size, font, radius, glass or animation.
 - **Components:** one file each in `EmptyRoom/Design/Components/`, one per §4 entry:
-  `SliderRow`, `SectionHeader` (with `AdjustmentSection`), `FloatingPanel`, `ToolbarCapsule` +
+  `SliderRow` (the AppKit control of §4.1), `SectionHeader`, `FloatingPanel`, `Rail`, `Flyout`,
+  `JumpField`, `ToolbarCapsule` +
   `ToolbarButton`, `FilmstripCell`, `SheetScaffold`, `PresetRow`, `HistoryRow`, `Pill`. Each
   takes data and actions, never reads app state, and has a `#Preview` showing every §5 state.
 - **Features compose components.** A feature view (Adjustments, Presets, Export, …) arranges
@@ -93,7 +94,7 @@ Use semantic system colors so Increase Contrast adapts; fixed hexes only where l
 | Token | Value / API | Use |
 |---|---|---|
 | `canvas` | `Color.black` | Behind the photo, letterbox |
-| `panelFill` | `Color(white: 0.14)` with a `separator` 1 pt border | Panels in the docked canvas layout, and every Panel under Reduce Transparency |
+| `panelFill` | `Color(white: 0.14)` with a `separator` 1 pt border | Every Panel under Reduce Transparency |
 | `textPrimary` | `.primary` | Labels, values |
 | `textSecondary` | `.secondary` | Section captions, units, hints |
 | `textTertiary` | `.tertiary` | Disabled text only |
@@ -126,8 +127,10 @@ apply; no custom fonts.
 |---|---|---|
 | `title` | `.headline` | Sheet titles |
 | `sectionHeader` | `.subheadline.weight(.semibold)` | Adjustment section header |
-| `label` | `.callout` | Slider labels, list rows |
-| `value` | `.callout.monospacedDigit()` | Slider value, numeric fields |
+| `label` | `.callout` | List rows |
+| `value` | `.callout.monospacedDigit()` | Numeric fields |
+| `sliderLabel` | `.subheadline` | Slider label |
+| `sliderValue` | `.subheadline.monospacedDigit()` | Slider value |
 | `caption` | `.caption` | Hints, units, filmstrip file name |
 | `button` | `.callout.weight(.medium)` | Toolbar and sheet buttons |
 
@@ -149,9 +152,10 @@ apply; no custom fonts.
 | `window` | 16 (gap between a floating panel and the window edge) |
 
 - **TOK-S1** Every padding and gap is one of these values. (S/T: view inspector or code.)
-- **TOK-S2** Panel inner padding is `m` (12); row gap inside a section is `s` (8); gap between
+- **TOK-S2** Panel inner padding is `m` (12); row gap inside a section is `s` (8), except between
+  slider rows, which is `xs` (4); gap between
   sections is `l` (16).
-- **TOK-S3** The minimum hit target of any control is 24 × 24 pt (28 pt tall for slider rows).
+- **TOK-S3** The minimum hit target of any control is 24 × 24 pt, slider rows included.
 
 ### 2.4 Corner radii
 
@@ -189,111 +193,145 @@ Shapes are concentric with their container: inner radius = outer radius − padd
 
 ## 3. Layout
 
+One floating glass layout. Two icon rails sit on the window's left and right edges; a rail icon
+opens a flyout beside its rail.
+
 ```
 ┌───────────────────────────────────────────────────────────────┐
-│ [Presets/History/Snapshots]   (toolbar, top centre)  [Adjust]  │
-│  left panel 280 pt             photo edge to edge     right 300 │
-│                                                       panel     │
-│                        filmstrip (bottom, 96 pt)                 │
+│  ┌─┐┌────────┐        (toolbar, top centre)        ┌────────┐┌─┐│
+│  │▢││ flyout │                                     │histogram││▢││
+│  │▢││ 280 pt │        photo, whole window          │ flyout  ││▢││
+│  │▢││        │                                     │ 240 pt  ││▢││
+│  └─┘└────────┘                                     └────────┘│▢││
+│                                                              └─┘│
+│                  filmstrip (bottom, 96 pt)                       │
 └───────────────────────────────────────────────────────────────┘
 ```
 
-- **LAY-1** Left panel 280 pt wide, right panel 300 pt wide, both inset `window` (16) from the
-  window edge and from the toolbar/filmstrip, full height between them, scrolling inside. (S)
+- **LAY-1** Left rail (Presets, History, Snapshots) and right rail (Light, Color, Effects,
+  Detail, LUT) are each 44 pt wide, inset `window` (16) from the window edge, top at 16 + 44 + 12
+  = 72 pt, and only as tall as their icons. At rest nothing else of the editor covers the photo
+  but the rails, the toolbar and the filmstrip. (S)
 - **LAY-2** Toolbar is one capsule, horizontally centred in the window, 16 pt from the top, 44 pt
   tall. (S)
 - **LAY-3** Filmstrip is a Panel, 96 pt tall, spans the window less `window` inset each side,
   16 pt from the bottom. (S)
-- **LAY-4** Window minimum size 1100 × 700. At minimum width the photo still has ≥ 400 pt
-  visible between panels. (T)
-- **LAY-5** The photo is fitted ("fit") inside the whole window, not inside the gap between
-  panels; panels overlay it. Its default position is centred on the window. (S)
-- **LAY-6** Tab hides all panels and the toolbar and filmstrip; Tab again restores them in
-  place. Hidden state persists across photos, not across launches. (T)
+- **LAY-4** Window minimum size 1100 × 700. With both flyouts open at minimum width the photo
+  still has ≥ 400 pt visible between them. (T)
+- **LAY-5** The photo is fitted ("fit") inside the whole window, not inside the gap between the
+  rails or flyouts; they overlay it. Its default position is centred on the window. (S)
+- **LAY-6** Tab hides both rails, any open flyouts, the toolbar and the filmstrip; Tab again
+  restores them in place, with the same flyouts open. Hidden state persists across photos, not
+  across launches. (T)
 - **LAY-7** The title bar is transparent, with traffic lights over the photo. No title text. (S)
-- **LAY-8** Two layouts, switched by the toolbar's Docked Canvas Layout button
-  (`toolbar-layout`, accent-tinted when canvas is active) or View › Layout, and remembered across
-  launches. **Glass overlay** is LAY-1 to LAY-5. **Docked canvas** (default) keeps the panels,
-  toolbar and filmstrip where they are but draws the panels with `panelFill`, not glass, and
-  fits the photo into the canvas between them: inset 16 + 280 + 16 on the left,
-  16 + 300 + 16 on the right, 16 + 96 + 16 at the bottom (when a folder has photos) and
-  16 + 44 + 12 at the top. The area behind and around the photo stays `canvas`. The photo, crop
-  overlay and before/after split share that inset. Tab (LAY-6) hides the panels and the photo
-  grows to the whole window. Switching layouts changes no photo, setting, selection, tab,
-  collapsed section, compare or crop state. (S, T)
 
 ## 4. Components
 
 ### 4.1 Slider row (Adjustments)
 
+One AppKit control (`NSView`) hosted in the SwiftUI flyout, so it can see two-finger scrolls,
+haptics and the pointer. It is the Design Lab's S1 "Line" row (#82).
+
 ```
-Exposure                         +0.35   ⟲
-━━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━
+ • Exposure      ──────●━━━━━━━━━      +0.35
 ```
 
-- **CMP-SL-1** Row = label (`label`, `textPrimary`, leading), value field (`value`, trailing,
-  min width 48 pt, right-aligned), reset button (`⟲`, 16 pt symbol
-  `arrow.counterclockwise`, 24 pt hit target), then the track on a second line.
-  Row height 44 pt. (S)
-- **CMP-SL-2** Track height 4 pt, thumb 16 pt circle, white, with the system slider shadow. The
-  filled part (from the default value, not from the left, when the range is bipolar) uses
-  `accent`; unfilled uses `track`. (S)
-- **CMP-SL-3** Reset button is hidden while the value equals the default, shown on row hover or
-  when the value differs. (T)
-- **CMP-SL-4** A changed value shows its value in `textPrimary` with an `accent` 4 pt dot left of
-  the label; an unchanged one shows `textSecondary` and no dot. (S)
-- **CMP-SL-5** Click the value field to type: it becomes a text field with all text selected;
-  ⏎ commits, ⎋ cancels, Tab commits and moves to the next row's field. The value clamps to the
-  range; out-of-range input clamps and does not error. (T)
-- **CMP-SL-6** Double-click the track, the thumb or the label resets the row to its default. One
-  reset is one history step labelled `<Label> reset`. (T)
-- **CMP-SL-7** When the track has keyboard focus: ← → nudge by the step, ⇧← ⇧→ nudge by 10 ×
-  step, ⌥← ⌥→ nudge by step ÷ 10 (minimum 1 display unit), Home/End jump to min/max, ⌫ resets.
-  Steps: Exposure 0.05 EV; Temperature 50 K; Tint 1; −100…+100 sliders 1; 0…100 sliders 1;
-  radius 0.1; Hue 1. Display unit = the step. (T)
-- **CMP-SL-8** One continuous drag (or one held-arrow burst) is one history step, committed on
-  mouse-up / 400 ms after the last key. The step label is `<Label> <signed value>`. (T)
-- **CMP-SL-9** Focus ring: 2 pt `accent` ring around the thumb, only for keyboard focus. (S)
-- **CMP-SL-10** Values show the Lightroom scale and format: `+0.35` for exposure (2 decimals),
+- **CMP-SL-1** Row is one line, 24 pt tall and the flyout's inner width: label (`sliderLabel`,
+  leading, 10 pt in, 62 pt wide, truncating at the tail), track from 76 pt to 44 pt before the
+  trailing edge, value (`sliderValue`, right-aligned, 40 pt wide, trailing). No reset button. (S)
+- **CMP-SL-2** Track 4 pt tall, rounded; thumb a 14 pt white circle with the system slider
+  shadow. The filled part runs from the default value to the thumb (not from the left) in
+  `accent`; unfilled is `track`. (S)
+- **CMP-SL-3** Hover or keyboard focus highlights the whole row with `hoverFill`, radius 6.
+  Nothing else appears or moves on hover. (S, T)
+- **CMP-SL-4** A changed value shows its label and value in `textPrimary` with a 4 pt `accent`
+  dot 2 pt from the row's leading edge; an unchanged one shows `textSecondary` and no dot. (S)
+- **CMP-SL-5** Click the value (a press that moves less than 3 pt) to type: it becomes a text
+  field with all text selected; ⏎ commits, ⎋ cancels, Tab commits and moves to the next row's
+  field. The value clamps to the range; out-of-range input clamps and does not error. (T)
+- **CMP-SL-6** Double-click anywhere on the row resets it to its default. One reset is one
+  history step labelled `<Label> reset`. (T)
+- **CMP-SL-7** Relative drag: pressing anywhere on the row and dragging moves the value from
+  where it was by the pointer's horizontal travel ÷ track width × range; a press without travel
+  changes nothing, and the thumb never jumps to the pointer. (T)
+- **CMP-SL-8** Swipe: a two-finger sideways scroll over a row changes it by travel ÷ 300 pt ×
+  range. A gesture is locked to one axis by its first 4 pt: sideways changes the value, up-down
+  scrolls the flyout, and never both. Momentum after the fingers lift changes nothing. (T)
+- **CMP-SL-9** Scrub: dragging on the number changes the value, 250 pt of travel being the full
+  range. (T)
+- **CMP-SL-10** Values use EmptyRoom's scale and format: `+0.35` for exposure (2 decimals),
   `+15` for −100…100 (signed integer), `5200` K for temperature, `0` for zero; always signed when
   bipolar. (S)
-- **CMP-SL-11** Temperature and tint tracks show a gradient (blue→yellow, green→magenta) at 60%
-  opacity as the unfilled track; no other slider has a gradient. (S)
-- **CMP-SL-12** Accessibility: each slider is an `accessibilityAdjustableAction` element with
-  label = name and value = displayed value; identifier `slider.<settingKey>`. (T, audit)
+- **CMP-SL-11** Fine: holding ⇧ while dragging, swiping or scrubbing moves the value at one
+  tenth the speed. (T)
+- **CMP-SL-12** Haptic: the trackpad gives one alignment tick when the value crosses its
+  default and one when it reaches either end of the range, not on every step. (T)
+- **CMP-SL-13** Hidden pointer: the pointer hides when a drag or scrub starts and reappears at
+  the point where the drag started when it ends. (T)
+- **CMP-SL-14** Effect tracks: Temperature, Tint, Vibrance, Saturation, Color Mixer hue and
+  saturation, and Color Grading hue and saturation draw a gradient of their effect as the track
+  (blue→neutral→amber, green→neutral→magenta, gray→the color, hue rainbow) at full opacity, with
+  no accent fill; the thumb marks the value. No other slider has a gradient. (S)
+- **CMP-SL-15** Keyboard: when the row has focus ← → nudge by the step, ⇧← ⇧→ by 10 × step,
+  ⌥← ⌥→ by step ÷ 10 (minimum 1 display unit), Home/End jump to min/max, ⌫ resets. Steps:
+  Exposure 0.05 EV; Temperature 50 K; Tint 1; −100…+100 sliders 1; 0…100 sliders 1; radius 0.1;
+  Hue 1. Display unit = the step. Focus shows a 2 pt `accent` ring around the thumb. (T)
+- **CMP-SL-16** One continuous drag, swipe, scrub or held-arrow burst is one history step,
+  committed when it ends (mouse-up, fingers lift, 400 ms after the last key). The step label is
+  `<Label> <signed value>`. (T)
+- **CMP-SL-17** Accessibility: the row is an `accessibilityAdjustableAction` element with role
+  slider, label = name and value = displayed value; ↑↓ adjust by the step; identifier
+  `slider.<settingKey>`. (T, audit)
 
 ### 4.2 Section header (Adjustments)
 
-- **CMP-SH-1** Header row 32 pt tall: disclosure chevron (`chevron.right`, rotates 90° when open),
-  title (`sectionHeader`), spacer, section reset (`arrow.counterclockwise`), on/off switch
-  (small `Toggle` with `.toggleStyle(.switch)`, `.controlSize(.mini)`). The reset and switch
-  appear on header hover and stay visible while the section is off (switch) or changed (reset),
-  so a resting panel has no column of blue switches. (S)
-- **CMP-SH-2** Clicking anywhere on the header except the reset and switch toggles collapse. Option-click
-  collapses all others and opens this one (solo mode). Open/closed state persists across
-  launches. (T)
-- **CMP-SH-3** Switch off: the section's controls are `textTertiary` and non-interactive, the
+A flyout shows its sections one under the other. They do not collapse.
+
+- **CMP-SH-1** Header row 24 pt tall: title (`sectionHeader`, `textSecondary`), spacer, section
+  reset (`arrow.counterclockwise`), on/off switch (small `Toggle` with `.toggleStyle(.switch)`,
+  `.controlSize(.mini)`). The reset and switch appear on header hover and stay visible while
+  the section is off (switch) or changed (reset), so a resting flyout has no column of blue
+  switches. Both act on that section's settings only. (S)
+- **CMP-SH-2** Switch off: the section's controls are `textTertiary` and non-interactive, the
   render ignores the section, the settings are kept. The header shows `(off)` nowhere; the switch
   state is the only indicator. (S/T)
-- **CMP-SH-4** Section reset sets every setting in the section to its default as one history
-  step `<Section> reset`; it is disabled when nothing differs. (T)
-- **CMP-SH-5** Section order: White Balance, Light, Presence, Tone Curve, Color Mixer, Color
-  Grading, Detail, Effects, LUT, in that order. Default open: White
-  Balance and Light. (S)
-- **CMP-SH-6** `separator` hairline between sections, inset `m`. (S)
+- **CMP-SH-3** Section reset sets every setting in the section to its default as one history
+  step `<Section> reset`; it is disabled when nothing differs. Other sections of the flyout are
+  left alone. (T)
+- **CMP-SH-4** Flyout contents, top to bottom: Light: Light (Exposure, Contrast, Highlights,
+  Shadows, Whites, Blacks), Tone Curve. Color: White Balance, Saturation (Vibrance, Saturation),
+  Color Mixer, Color Grading. Effects: Presence (Texture, Clarity, Dehaze), Vignette, Grain.
+  Detail: Detail. LUT: LUT. (S)
+- **CMP-SH-5** 16 pt (`l`) between sections; no hairline. (S)
 
-### 4.3 Panel
+### 4.3 Rail and flyout
 
-- **CMP-PN-1** Panel = Panel glass level (§2.5), `panel` radius, `m` inner padding, content
-  scrolls under a 12 pt fade at top and bottom edges (`.scrollEdgeEffectStyle(.soft, for: .vertical)`). (S/T)
-- **CMP-PN-2** The panel header (tab control or title) is part of the glass, not a separate
-  bar; a `separator` hairline below it appears only when content is scrolled. (S)
-- **CMP-PN-3** Left panel tabs (Presets / History / Snapshots) are a capsule segmented control,
-  28 pt tall, full panel width minus padding; the selected segment is a raised `pressedFill`
-  knob with `textPrimary` text that slides between segments (§7); the unselected are
-  `textSecondary`. (S)
-- **CMP-PN-4** Panels do not move or resize by dragging in v1. Hide with Tab only. (T)
-- **CMP-PN-5** Panel and floating-control shadows are the system's own; no custom shadow. (code)
+- **CMP-PN-1** Rail and flyout are each one Panel glass level (§2.5), `panel` radius. A flyout
+  has `m` inner padding; its content scrolls under a 12 pt fade at the top and bottom edges
+  (`.scrollEdgeEffectStyle(.soft, for: .vertical)`). (S/T)
+- **CMP-PN-2** Rail: 44 pt wide, `xs` (4) inner padding, icons 15 pt SF Symbols in 36 × 36 pt
+  buttons, `xs` apart, `control` radius. Right rail, top to bottom: Light `sun.max`, Color
+  `paintpalette`, Effects `sparkles`, Detail `triangle`, LUT `cube`. Left rail: Presets
+  `wand.and.stars`, History `clock.arrow.circlepath`, Snapshots `camera`. Every icon has a
+  `.help` tooltip with its name and an accessibility label. (S)
+- **CMP-PN-3** Icon states: rest `textPrimary` with no fill; hover `hoverFill`; its flyout open
+  `pressedFill`. A right-rail icon whose section holds a changed value shows a 6 pt `accent`
+  dot at its top-trailing corner, 4 pt in; the left rail never shows one. (S)
+- **CMP-PN-4** Click a rail icon to open its flyout beside the rail, toward the photo, 4 pt
+  from the rail and top-aligned with it. Click the open icon again, press ⎋ or click the photo
+  to close it. A rail holds one flyout: clicking another icon of the same rail swaps it in
+  place. Each rail has its own flyout, so one left and one right flyout can be open at once;
+  ⎋ and a click on the photo close both. The click on the photo does nothing else. At launch
+  no flyout is open. (T)
+- **CMP-PN-5** Flyout width: 240 pt on the right, 280 pt on the left. Height: its content up to
+  the window's height less 72 pt at the top and 128 pt at the bottom (the filmstrip and its
+  gaps), where it scrolls; History and Snapshots stop at 420 pt. When the histogram is on, the
+  right flyout starts 84 pt lower (§4.10) and its maximum height shrinks by the same. (S)
+- **CMP-PN-6** A flyout of History or Snapshots has a `caption` semibold `textSecondary` title
+  at its top, 12 pt in; a `separator` hairline below it appears only when content is scrolled.
+  Adjustment flyouts have no title: their section headers (§4.2) are the headings. (S)
+- **CMP-PN-7** Panels do not move or resize by dragging. Hide with Tab only. (T)
+- **CMP-PN-8** Panel and floating-control shadows are the system's own; no custom shadow. (code)
 
 ### 4.4 Toolbar
 
@@ -386,9 +424,10 @@ Exposure                         +0.35   ⟲
 
 ### 4.10 Histogram and clipping
 
-- **CMP-HG-1** Histogram floats at the top of the right panel when on (toolbar button):
-  height 80 pt, plot only, no axes; R, G, B at 60% opacity with screen-like additive blend,
-  luminance outline in white. (S)
+- **CMP-HG-1** Histogram is its own Panel, 240 pt wide and 80 pt tall, when on (toolbar
+  button), left of the right rail at the rail's top (72 pt from the window top), whether or not a
+  flyout is open; an open right flyout sits 4 pt below it. Plot only, no axes; R, G, B at 60%
+  opacity with screen-like additive blend, luminance outline in white. (S)
 - **CMP-HG-2** J shows the clipping overlay (`clipShadow`, `clipHighlight`) on the photo and
   triangles at the histogram's corners lit in the same colors when clipped, `textTertiary`
   when not. Holding ⌥ while dragging an Exposure/Whites/Blacks/Highlights/Shadows slider shows
@@ -403,6 +442,20 @@ Exposure                         +0.35   ⟲
   for 1 s. The toolbar button toggles split mode. (T)
 - **CMP-BA-2** Split mode: draggable vertical line (2 pt white, Clear glass 24 pt handle, resize
   cursor), Before on the left, labelled `Before` / `After` pills at the line's top. (S/T)
+
+### 4.12 Jump field (⌘K)
+
+- **CMP-JF-1** ⌘K opens a Panel 380 pt wide, horizontally centred, 112 pt from the window top,
+  over everything else, with one text field (`title`, no border, `m` padding) focused. It closes
+  with ⎋ and when a result is chosen. (T)
+- **CMP-JF-2** Typing lists up to 8 sections and sliders whose name contains the text, ignoring
+  case, names that start with it first; nothing is listed for an empty field. Each row shows the
+  name leading and `<section> · <rail>` in `caption` `textSecondary` trailing. Searched: every
+  slider of the right rail and every section title (a section without a single slider, such as
+  Color Mixer, is listed by its title). (T)
+- **CMP-JF-3** ↑ ↓ move the highlighted row (`accent` at 35% fill); ⏎ or a click chooses it:
+  the right-rail flyout of that section opens (CMP-PN-4), scrolls the slider to the middle and
+  gives it keyboard focus (CMP-SL-15); a section without a slider is just opened. (T)
 
 ## 5. States
 
@@ -427,8 +480,8 @@ Exposure                         +0.35   ⟲
 - **BEH-1** Hover preset preview: no dwell, ≤100 ms to render, revert ≤100 ms on leaving the
   list (speed budget). Moving between rows swaps the preview without reverting to the original
   in between; a newer hover cancels an unfinished render. (T)
-- **BEH-2** Double-click resets: slider track, thumb or label (CMP-SL-6); section header does
-  nothing on double-click beyond two toggles of collapse; double-click a curve point deletes
+- **BEH-2** Double-click resets: anywhere on a slider row (CMP-SL-6); a section header does
+  nothing on double-click; double-click a curve point deletes
   it; double-click the crop frame commits; double-click the photo toggles fit ↔ 100%. (T)
 - **BEH-3** Zoom: Space+drag or trackpad pinch zooms, ⌘0 fit, ⌘1 100%, ⌘+ / ⌘− step by ×1.5.
   Pan with drag when zoomed. (T)
@@ -438,8 +491,8 @@ Exposure                         +0.35   ⟲
 - **BEH-5** Applying to a selection: preset click with several photos selected applies to all of
   them, with a confirmation sheet only for > 20 photos. Undo is per photo. (T)
 - **BEH-6** Saved on leaving a photo and on quit; no Save command or dirty indicator. (T)
-- **BEH-7** Sidecar from a newer format opens read-only: a `caption` banner at the top of the
-  right panel `Edited in a newer EmptyRoom. Read-only.`, with all controls disabled. (S)
+- **BEH-7** Sidecar from a newer format opens read-only: a `caption` banner at the top of each
+  right-rail flyout, `Edited in a newer EmptyRoom. Read-only.`, with all controls disabled. (S)
 - **BEH-8** Quit with exports running asks once; otherwise never prompts. (T)
 - **BEH-9** Import window: thumbnails in a grid like §4.5 (cells 112 pt), all unchecked by default;
   already-imported photos shown dimmed with `Imported` caption and unselectable; `Import N`
@@ -460,13 +513,14 @@ Lightroom's where one exists. A shortcut here is a contract; changing one is a H
 | Next / previous photo | → / ← | Lightroom |
 | Export | ⌘E | Lightroom (⇧⌘E; here ⌘E) |
 | Select all / toggle select | ⌘A / ⌘-click | system |
-| Reset slider | double-click, ⌫ when focused | Lightroom |
+| Reset slider | double-click the row, ⌫ when focused | Lightroom |
 | Reset section | ⌥-click its reset | Lightroom (⌥-click on header) |
 | Zoom fit / 100% | ⌘0 / ⌘1 | system |
 | New snapshot | ⌘N | Lightroom (⌘N) |
 | Search presets | ⌘F | system |
 | Back to folder | ⌘[ | system |
 | Settings | ⌘, | system |
+| Jump to a slider | ⌘K | Design Lab pick (#82) |
 
 - **KEY-1** Every shortcut in the table works from a fresh launch with focus anywhere in the
   window except while a text field is editing; each is in the menu bar with its key. (T)
@@ -481,11 +535,10 @@ mid-animation reverses from where it is).
 
 | Token | What | Animation |
 |---|---|---|
-| — | Photo change (← →, filmstrip click), `\` before/after, preset hover preview, history step click, slider drag, histogram | **None.** Swap on the next frame. |
+| — | Photo change (← →, filmstrip click), `\` before/after, preset hover preview, history step click, slider drag, swipe or scrub, rail dot, histogram, ⌘K field | **None.** Swap on the next frame. |
 | `hoverOut` | Row and cell hover fill | On at once; off over 0.1 s `.easeOut` |
-| `panelIn` / `panelOut` | Tab shows / hides panels, toolbar and filmstrip | Opacity plus a 12 pt slide toward their own edge (8 pt for toolbar and filmstrip). In: `.spring(duration: 0.22, bounce: 0)`. Out: 0.16 s `.easeOut` |
-| `section` | Section expand / collapse; chevron rotation | `.spring(duration: 0.2, bounce: 0)`, height and opacity together |
-| `tabKnob` | Segmented control knob | `.spring(duration: 0.22, bounce: 0)` |
+| `panelIn` / `panelOut` | Tab shows / hides rails, flyouts, toolbar and filmstrip | Opacity plus a 12 pt slide toward their own edge (8 pt for toolbar and filmstrip). In: `.spring(duration: 0.22, bounce: 0)`. Out: 0.16 s `.easeOut` |
+| `flyoutIn` / `flyoutOut` | A flyout opens, closes or is swapped for another of the same rail | Opacity plus a 10 pt slide from the rail's side (a swap runs out and in together). In: `.spring(duration: 0.22, bounce: 0)`. Out: 0.16 s `.easeOut` |
 | `morph` | Glass morphs (`glassEffectID`): toolbar → crop aspect capsule, pill appear | `.spring(duration: 0.3, bounce: 0)` |
 | `zoom` | Fit ↔ 100% by double-click, anchored at the pointer | `.spring(duration: 0.25, bounce: 0)`; ⌘0 / ⌘1 are instant |
 | `crop` | Entering / leaving crop: dim and frame fade, photo stays | In 0.2 s, out 0.15 s, `.easeOut` |
@@ -512,11 +565,12 @@ mid-animation reverses from where it is).
 - **A11Y-3** Reduce Motion on: see MOT-5; auto-play and looping animation: none exist. (T)
 - **A11Y-4** Every control has an accessibility label; icon-only buttons name their action,
   not the symbol. Xcode's accessibility audit passes on every screen. (T, UI test)
-- **A11Y-5** The app is fully operable by keyboard: Tab order is toolbar → left panel → photo →
-  right panel → filmstrip, and ⌃F7-style full keyboard access reaches every control. Because
+- **A11Y-5** The app is fully operable by keyboard: Tab order is toolbar → left rail and its
+  flyout → photo → right rail and its flyout → filmstrip, and ⌃F7-style full keyboard access
+  reaches every control. Because
   plain Tab hides panels (LAY-6), keyboard traversal between regions uses ⌥Tab / ⌥⇧Tab. (T)
-- **A11Y-6** VoiceOver reads a slider as `<name>, <value>`, adjustable with ↑↓, and announces
-  `Reset` as a button. The photo is an image labelled with its file name. (T)
+- **A11Y-6** VoiceOver reads a slider as `<name>, <value>`, adjustable with ↑↓, and offers
+  `Reset` as a custom action. The photo is an image labelled with its file name. (T)
 - **A11Y-7** Information is never color alone: clipping overlays also show corner triangles lit,
   selection also uses ring (not just tint), edited badge uses an icon. (S)
 

@@ -10,6 +10,9 @@ struct EmptyRoomApp: App {
     @State private var browser = BrowserModel()
     @State private var importer = ImportModel()
     @State private var sender = SendModel()
+    #if DEBUG
+    @Environment(\.openWindow) private var openWindow
+    #endif
 
     init() {
         #if DEBUG
@@ -42,7 +45,19 @@ struct EmptyRoomApp: App {
                 Button("Settings…") { importer.settingsPresented = true }
                     .keyboardShortcut(",")
             }
+            #if DEBUG
+            CommandMenu("Debug") {
+                Button("Design Lab") { openWindow(id: "lab") }
+            }
+            #endif
         }
+        #if DEBUG
+        Window("Design Lab", id: "lab") {
+            LabView(browser: browser, sender: sender, importer: importer, launch: launch)
+        }
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1440, height: 900)
+        #endif
     }
 }
 

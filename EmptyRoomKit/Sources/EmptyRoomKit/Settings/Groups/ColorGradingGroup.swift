@@ -34,10 +34,18 @@ public struct ColorGradingGroup: AdjustmentGroup {
             case .global: "ColorGradeGlobalLum"
             }
         }
+        /// The `ColorGrade…` spelling of the hue and saturation keys, which Lightroom reads as the same
+        /// setting as the split toning keys (shadows and highlights only; the others have one spelling).
+        public var gradeHueKey: String? { self == .shadows ? "ColorGradeShadowHue" : self == .highlights ? "ColorGradeHighlightHue" : nil }
+        public var gradeSaturationKey: String? { self == .shadows ? "ColorGradeShadowSat" : self == .highlights ? "ColorGradeHighlightSat" : nil }
         public var parameters: [AdjustmentParameter] {
             [AdjustmentParameter(hueKey, "Hue", range: 0...360),
              AdjustmentParameter(saturationKey, "Saturation", range: 0...100),
              AdjustmentParameter(luminanceKey, "Luminance", range: -100...100)]
+        }
+        var aliasParameters: [AdjustmentParameter] {
+            [gradeHueKey.map { AdjustmentParameter($0, "Hue", range: 0...360) },
+             gradeSaturationKey.map { AdjustmentParameter($0, "Saturation", range: 0...100) }].compactMap { $0 }
         }
     }
 
@@ -47,7 +55,7 @@ public struct ColorGradingGroup: AdjustmentGroup {
     public let id = "colorGrading"
     public let title = "Color Grading"
     public let parameters: [AdjustmentParameter] =
-        Region.allCases.flatMap(\.parameters) + [ColorGradingGroup.blending, ColorGradingGroup.balance]
+        Region.allCases.flatMap { $0.parameters + $0.aliasParameters } + [ColorGradingGroup.blending, ColorGradingGroup.balance]
 
     public init() {}
 
@@ -68,12 +76,13 @@ public struct ColorGradingGroup: AdjustmentGroup {
     /// The kernel's tint for one region: a chroma offset (the hue color minus its own luma, scaled by
     /// saturation, so the tint doesn't change brightness) and a luminance offset.
     func tint(_ region: Region, in settings: DevelopSettings) -> CIVector {
-        let hue = value(region.hueKey, in: settings), sat = value(region.saturationKey, in: settings) / 100
+        let hue = value(region.gradeHueKey.flatMap { settings.number($0) != nil ? $0 : nil } ?? region.hueKey, in: settings)
+        let sat = value(region.gradeSaturationKey.flatMap { settings.number($0) != nil ? $0 : nil } ?? region.saturationKey, in: settings) / 100
         let lum = value(region.luminanceKey, in: settings) / 100
         let c = Self.hueRGB(hue)
         let y = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
         let k = sat * 0.3
-        return CIVector(x: (c.r - y) * k, y: (c.g - y) * k, z: (c.b - y) * k, w: lum * 0.25)
+        return CIVector(x: (c.r - y) * k, y: (c.g - y) * k, z: (c.b - y) * k, w: lum * 0.115)
     }
 
     public func apply(to image: CIImage, settings: DevelopSettings, context: RenderContext) -> CIImage {

@@ -23,8 +23,11 @@ import Testing
     }
 
     @Test func sortsByCaptureTime() throws {
-        let photos = PhotoFolder.scan(fixtures)
-        #expect(photos.count >= 2)
+        let dir = try tempFolder()
+        let raw = fixtures.appending(path: "ILCE-7M2__DSC1066.ARW")
+        for name in ["a.ARW", "b.ARW"] { try FileManager.default.copyItem(at: raw, to: dir.appending(path: name)) }
+        let photos = PhotoFolder.scan(dir)
+        #expect(photos.count == 2)
         #expect(photos.map(\.captureDate) == photos.map(\.captureDate).sorted())
     }
 

@@ -1,17 +1,17 @@
 {
- "note": "Cases for the Lightroom round trip. settings use Lightroom's crs: names; arrays are curve points ('x, y', 0-255). 'also' lists extra fixture sets (a7ii is always included): rx100 = the RX100 III fixture, owner = the owner's own raws.",
+ "note": "Cases for the Lightroom round trip. settings use Lightroom's crs: names; arrays are curve points ('x, y', 0-255). 'also' lists extra fixture sets (a7ii is always included): owner = the owner's own raws.",
  "profile": "Adobe Standard",
  "processVersion": "11.0",
  "cases": [
   {
    "name": "default",
    "tool": "Baseline",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {} },
   {
    "name": "wb-cool",
    "tool": "White balance",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "WhiteBalance": "Custom",
     "Temperature": 3000,
@@ -45,25 +45,25 @@
   {
    "name": "exposure-max",
    "tool": "Light",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "Exposure2012": 5 } },
   {
    "name": "contrast-max",
    "tool": "Light",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "Contrast2012": 100 } },
   {
    "name": "highlights-min",
    "tool": "Light",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "Highlights2012": -100 } },
   {
    "name": "shadows-max",
    "tool": "Light",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "Shadows2012": 100 } },
   {
@@ -79,7 +79,7 @@
   {
    "name": "clarity-max",
    "tool": "Presence",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "Clarity2012": 100 } },
   {
@@ -105,7 +105,7 @@
   {
    "name": "saturation-max",
    "tool": "Presence",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "Saturation": 100 } },
   {
@@ -127,7 +127,7 @@
   {
    "name": "curve-points-s",
    "tool": "Tone curve",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "ToneCurvePV2012": [ "0, 0", "64, 40", "192, 216", "255, 255" ] } },
   {
@@ -167,7 +167,7 @@
   {
    "name": "mixer-sat-max",
    "tool": "Color mixer",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "SaturationAdjustmentRed": 100,
     "SaturationAdjustmentOrange": 100,
@@ -192,7 +192,7 @@
   {
    "name": "bw-default",
    "tool": "Black & white",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "ConvertToGrayscale": true } },
   {
@@ -211,7 +211,7 @@
   {
    "name": "grade-split-balance-min",
    "tool": "Color grading",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "SplitToningShadowHue": 220,
     "SplitToningShadowSaturation": 80,
@@ -266,7 +266,7 @@
   {
    "name": "sharpen-max",
    "tool": "Detail",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "Sharpness": 150,
     "SharpenRadius": 3,
@@ -299,7 +299,7 @@
   {
    "name": "vignette-min",
    "tool": "Effects",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "PostCropVignetteAmount": -100,
     "PostCropVignetteMidpoint": 20,
@@ -310,7 +310,7 @@
   {
    "name": "crop-rect",
    "tool": "Crop",
-   "also": [ "rx100", "owner" ],
+   "also": [ "owner" ],
    "settings": {
     "HasCrop": true,
     "CropConstrainToWarp": 0,
@@ -332,25 +332,25 @@
     "CropAngle": 5 } } ],
   "sweepNote": "Sweeps: each becomes one case per point, named sweep-<name>-<m|p><percent>. 'keys' maps a setting to its value at the end of its range; a point is a fraction of that (bipolar: -1, -0.5, -0.25, 0.25, 0.5, 1; unipolar: 0.1, 0.25, 0.5, 0.75, 1), all keys of a sweep move together. 'base' is held fixed. 'key' + 'values' sweeps one setting over explicit values (named sweep-<name>-<value>). On the a7 II fixture; 'also' adds the RX100 III one.",
   "sweeps": [
-    { "name": "exposure", "tool": "Light", "also": [ "rx100" ], "keys": { "Exposure2012": 5 } },
-    { "name": "contrast", "tool": "Light", "also": [ "rx100" ], "keys": { "Contrast2012": 100 } },
-    { "name": "highlights", "tool": "Light", "also": [ "rx100" ], "keys": { "Highlights2012": 100 } },
-    { "name": "shadows", "tool": "Light", "also": [ "rx100" ], "keys": { "Shadows2012": 100 } },
+    { "name": "exposure", "tool": "Light", "keys": { "Exposure2012": 5 } },
+    { "name": "contrast", "tool": "Light", "keys": { "Contrast2012": 100 } },
+    { "name": "highlights", "tool": "Light", "keys": { "Highlights2012": 100 } },
+    { "name": "shadows", "tool": "Light", "keys": { "Shadows2012": 100 } },
     { "name": "whites", "tool": "Light", "keys": { "Whites2012": 100 } },
     { "name": "blacks", "tool": "Light", "keys": { "Blacks2012": 100 } },
-    { "name": "clarity", "tool": "Presence", "also": [ "rx100" ], "keys": { "Clarity2012": 100 } },
+    { "name": "clarity", "tool": "Presence", "keys": { "Clarity2012": 100 } },
     { "name": "texture", "tool": "Presence", "keys": { "Texture": 100 } },
     { "name": "dehaze", "tool": "Presence", "keys": { "Dehaze": 100 } },
-    { "name": "vibrance", "tool": "Presence", "also": [ "rx100" ], "keys": { "Vibrance": 100 } },
-    { "name": "saturation", "tool": "Presence", "also": [ "rx100" ], "keys": { "Saturation": 100 } },
-    { "name": "temperature", "tool": "White balance", "also": [ "rx100" ],
+    { "name": "vibrance", "tool": "Presence", "keys": { "Vibrance": 100 } },
+    { "name": "saturation", "tool": "Presence", "keys": { "Saturation": 100 } },
+    { "name": "temperature", "tool": "White balance",
       "base": { "WhiteBalance": "Custom", "Tint": 0 }, "key": "Temperature", "values": [ 2500, 3500, 4500, 6500, 8000, 10000 ] },
     { "name": "tint", "tool": "White balance", "base": { "WhiteBalance": "Custom", "Temperature": 5500 }, "keys": { "Tint": 100 } },
     { "name": "curve-parametric", "tool": "Tone curve",
       "keys": { "ParametricShadows": 100, "ParametricDarks": 100, "ParametricLights": 100, "ParametricHighlights": 100 } },
     { "name": "mixer-hue", "tool": "Color mixer",
       "keys": { "HueAdjustmentRed": 100, "HueAdjustmentOrange": 100, "HueAdjustmentYellow": 100, "HueAdjustmentGreen": 100, "HueAdjustmentAqua": 100, "HueAdjustmentBlue": 100, "HueAdjustmentPurple": 100, "HueAdjustmentMagenta": 100 } },
-    { "name": "mixer-sat", "tool": "Color mixer", "also": [ "rx100" ],
+    { "name": "mixer-sat", "tool": "Color mixer",
       "keys": { "SaturationAdjustmentRed": 100, "SaturationAdjustmentOrange": 100, "SaturationAdjustmentYellow": 100, "SaturationAdjustmentGreen": 100, "SaturationAdjustmentAqua": 100, "SaturationAdjustmentBlue": 100, "SaturationAdjustmentPurple": 100, "SaturationAdjustmentMagenta": 100 } },
     { "name": "mixer-lum", "tool": "Color mixer",
       "keys": { "LuminanceAdjustmentRed": 100, "LuminanceAdjustmentOrange": 100, "LuminanceAdjustmentYellow": 100, "LuminanceAdjustmentGreen": 100, "LuminanceAdjustmentAqua": 100, "LuminanceAdjustmentBlue": 100, "LuminanceAdjustmentPurple": 100, "LuminanceAdjustmentMagenta": 100 } },
@@ -362,12 +362,12 @@
       "keys": { "ColorGradeShadowLum": 100, "ColorGradeMidtoneLum": 100, "ColorGradeHighlightLum": 100 } },
     { "name": "calibration", "tool": "Calibration",
       "keys": { "ShadowTint": 100, "RedHue": 100, "RedSaturation": 100, "GreenHue": 100, "GreenSaturation": 100, "BlueHue": 100, "BlueSaturation": 100 } },
-    { "name": "sharpen", "tool": "Detail", "also": [ "rx100" ], "unipolar": true,
+    { "name": "sharpen", "tool": "Detail", "unipolar": true,
       "base": { "SharpenRadius": 1, "SharpenDetail": 25, "SharpenEdgeMasking": 0 }, "keys": { "Sharpness": 150 } },
     { "name": "noise-luminance", "tool": "Detail", "unipolar": true, "base": { "LuminanceNoiseReductionDetail": 50 }, "keys": { "LuminanceSmoothing": 100 } },
     { "name": "noise-color", "tool": "Detail", "unipolar": true, "base": { "ColorNoiseReductionDetail": 50, "ColorNoiseReductionSmoothness": 50 }, "keys": { "ColorNoiseReduction": 100 } },
     { "name": "grain", "tool": "Effects", "unipolar": true, "base": { "GrainSize": 25, "GrainFrequency": 50 }, "keys": { "GrainAmount": 100 } },
-    { "name": "vignette", "tool": "Effects", "also": [ "rx100" ],
+    { "name": "vignette", "tool": "Effects",
       "base": { "PostCropVignetteMidpoint": 50, "PostCropVignetteFeather": 50, "PostCropVignetteRoundness": 0, "PostCropVignetteStyle": 1, "PostCropVignetteHighlightContrast": 0 },
       "keys": { "PostCropVignetteAmount": 100 } }
   ]

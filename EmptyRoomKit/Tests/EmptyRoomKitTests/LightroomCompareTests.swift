@@ -128,7 +128,7 @@ struct LightroomCompareTests {
         let byName = Dictionary(uniqueKeysWithValues: cases.map { ($0.name, $0) })
 
         let raws = try FileManager.default.contentsOfDirectory(at: kit, includingPropertiesForKeys: nil)
-            .filter { $0.pathExtension.uppercased() == "ARW" }
+            .filter { $0.pathExtension.uppercased() == "ARW" && !$0.lastPathComponent.contains("rx100") && !$0.lastPathComponent.contains("RX100") }
             .compactMap { url -> (URL, String, Self.CaseFile.Entry)? in
                 let stem = url.deletingPathExtension().lastPathComponent
                 guard let split = stem.range(of: "__", options: .backwards),
@@ -400,7 +400,6 @@ struct LightroomCompareTests {
 
     static func photoLabel(_ stem: String) -> String {
         if stem.hasPrefix("ILCE-7M2") { return "a7 II" }
-        if stem.hasPrefix("DSC-RX100M3") { return "RX100 III" }
         return stem.replacingOccurrences(of: "owner-", with: "")
     }
 

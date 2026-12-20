@@ -66,7 +66,7 @@ namespace coreimage {
     /// `grayscale` > 0.5 converts to black and white with the gray weights.
     float4 erColorMixer(
         sample_t s, float4 hueA, float4 hueB, float4 satA, float4 satB, float4 lumA, float4 lumB,
-        float4 grayA, float4 grayB, float grayscale
+        float4 grayA, float4 grayB, float grayscale, float3 lumaW
     ) {
         float4 u = unpremultiply(s);
         float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
@@ -93,8 +93,8 @@ namespace coreimage {
         }
         float3 o;
         if (grayscale > 0.5) {
-            // Gray is Rec. 709 luminance of the linear light, then sRGB-encoded.
-            float y = erToSRGB(max(dot(u.rgb, float3(0.2126, 0.7152, 0.0722)), 0.0));
+            // Gray is the working space's luminance of the linear light, then sRGB-encoded.
+            float y = erToSRGB(max(dot(u.rgb, lumaW), 0.0));
             o = float3(y * exp2(dg / 100.0 * sat * 1.5));
         } else {
             float nh = h + dh / 100.0 * 30.0;
@@ -114,10 +114,10 @@ namespace coreimage {
     /// offset), precomputed from hue/saturation/luminance. Shadows, midtones and highlights weigh
     /// in by luma around `pivot` (balance); `k` (0.05…0.5, blending) sets how wide they overlap.
     /// The weights sum to 1; `globalT` applies everywhere.
-    float4 erColorGrade(sample_t s, float4 shadowT, float4 midT, float4 highT, float4 globalT, float pivot, float k) {
+    float4 erColorGrade(sample_t s, float4 shadowT, float4 midT, float4 highT, float4 globalT, float pivot, float k, float3 lumaW) {
         float4 u = unpremultiply(s);
         float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
-        float y = clamp(dot(clamp(e, 0.0, 1.0), float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
+        float y = clamp(erToSRGB(dot(max(u.rgb, 0.0), lumaW)), 0.0, 1.0);
         float ws, wm, wh;
         if (y < pivot) {
             float f = smoothstep(0.5 - k, 0.5 + k, y / pivot);
@@ -132,13 +132,10 @@ namespace coreimage {
     }
 
     /// Luminance of `image`, chroma of `blurred`.
-    float4 erChromaSmooth(sample_t image, sample_t blurred) {
-        const float3 w = float3(0.2126, 0.7152, 0.0722);
+    float4 erChromaSmooth(sample_t image, sample_t blurred, float3 w) {
         float3 a = image.rgb, b = blurred.rgb;
         return float4(b + (dot(a, w) - dot(b, w)), image.a);
     }
-
-    static float erLuma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 
     /// Post-crop vignette. `geo` = image x, y, width, height in pixels. `p1` = amount (−1…1),
     /// midpoint, feather, roundness (−1…1). `p2` = style (1 highlight priority, 2 color priority,
@@ -198,7 +195,7 @@ namespace coreimage {
     /// Film grain. `geo` = image x, y, width, height in pixels. `p` = strength (0…1, in encoded
     /// value), cell size in pixels, roughness (0…1), seed. Positions are taken relative to the
     /// image, so the pattern is the same at any render scale.
-    float4 erGrain(sample_t s, float4 geo, float4 p, destination dest) {
+    float4 erGrain(sample_t s, float4 geo, float4 p, float3 lumaW, destination dest) {
         float2 pos = (dest.coord() - geo.xy) / p.y;
         float smooth = erValueNoise(pos, p.w);
         float fine = erValueNoise(pos * 2.3 + 17.0, p.w + 5.0);
@@ -206,7 +203,7 @@ namespace coreimage {
         float noise = mix(smooth * 1.6, mix(fine * 1.6, rough, 0.5), p.z);
         float4 u = unpremultiply(s);
         float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
-        float l = clamp(erLuma(e), 0.0, 1.0);
+        float l = clamp(erToSRGB(dot(max(u.rgb, 0.0), lumaW)), 0.0, 1.0);
         float weight = 0.35 + 0.65 * 4.0 * l * (1.0 - l);
         e += noise * p.x * weight;
         return premultiply(float4(erFromSRGB(e.r), erFromSRGB(e.g), erFromSRGB(e.b), u.a));

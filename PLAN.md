@@ -136,8 +136,16 @@ ARW ─ CIRAWFilter ─────────── exposure, white balance, n
                                  color grading, black & white mix
    ─ LUT (CIColorCubeWithColorSpace, sRGB)
    ─ sharpening ─ vignette ─ grain (sized relative to the image, so preview matches export)
-   ─ display (Metal view, P3) / export (sRGB JPEG + source metadata)
+   ─ output transform ────────── the one step from scene-linear to a display or file space:
+                                 display (Metal view, P3) / export (sRGB JPEG + source metadata)
 ```
+
+- Every stage up to the output transform works on scene-linear light in the working space
+  (linear Display P3, D65), with mid-gray 0.18 as the pivot of the tone tools. The tone and color
+  kernels edit through one sRGB-shaped perceptual encoding of that light and decode before
+  returning; nothing else encodes.
+- Luminance weights come from `WorkingSpace.luminanceWeights`, derived from the working space's
+  primaries and white point (Y = 0.2290 R + 0.6917 G + 0.0793 B); no stage hard-codes its own.
 
 - The tone and color stages are Metal `CIColorKernel`s, so sliders stay live without rebuilding
   a LUT on the CPU.

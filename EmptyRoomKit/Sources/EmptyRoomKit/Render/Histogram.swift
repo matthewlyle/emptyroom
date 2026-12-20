@@ -1,7 +1,7 @@
 import CoreGraphics
 
 /// Display-encoded histogram of an image: 256 bins each for red, green and blue, each scaled so its
-/// tallest bin is 1. `luminance` is the same for Rec. 709 luma.
+/// tallest bin is 1. `luminance` is the same for the working space's luminance weights.
 public struct Histogram: Sendable, Equatable {
     public let red: [Float], green: [Float], blue: [Float], luminance: [Float]
     /// Some pixel has a channel at or near 0 (shadows) or 255 (highlights), in a share worth warning about.
@@ -29,10 +29,11 @@ public struct Histogram: Sendable, Equatable {
         guard drawn else { return nil }
         var bins = [[Float]](repeating: [Float](repeating: 0, count: 256), count: 4)
         var (shadows, highlights) = (0, 0)
+        let lw = SIMD3<Float>(WorkingSpace.luminanceWeights)
         for p in stride(from: 0, to: data.count, by: 4) {
             let (r, g, b) = (data[p], data[p + 1], data[p + 2])
             bins[0][Int(r)] += 1; bins[1][Int(g)] += 1; bins[2][Int(b)] += 1
-            bins[3][Int((0.2126 * Float(r) + 0.7152 * Float(g) + 0.0722 * Float(b)).rounded())] += 1
+            bins[3][Int((lw.x * Float(r) + lw.y * Float(g) + lw.z * Float(b)).rounded())] += 1
             if min(r, g, b) <= Histogram.shadowClip { shadows += 1 }
             if max(r, g, b) >= Histogram.highlightClip { highlights += 1 }
         }

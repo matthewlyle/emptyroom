@@ -50,6 +50,7 @@ public struct EffectsGroup: AdjustmentGroup {
                 CIVector(
                     x: grain / 100 * 0.25, y: cell, z: value("grainRoughness", in: settings) / 100,
                     w: CGFloat(Self.grainSeed)),
+                WorkingSpace.luminanceVector,
             ]) ?? out
         }
         return out

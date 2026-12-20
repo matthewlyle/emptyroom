@@ -75,6 +75,20 @@ struct RenderPropertyTests {
         #expect(abs(Double(out[0].x) / (0.18 * pow(2, ev)) - 1) < 0.005)
     }
 
+    // MARK: Contrast
+
+    @Test(arguments: [-100.0, -50, 50, 100])
+    func contrastLeavesMidGrayUnchanged(value: Double) {
+        let out = Self.render(Self.gray([0.18]), DevelopSettings(["contrast": .number(value)]))
+        #expect(abs(Double(out[0].x) / 0.18 - 1) < 0.005, "contrast=\(value): \(out[0].x)")
+    }
+
+    @Test func luminanceWeightsComeFromDisplayP3Primaries() {
+        let w = WorkingSpace.luminanceWeights
+        #expect(abs(w.x - 0.2289746) < 1e-4 && abs(w.y - 0.6917385) < 1e-4 && abs(w.z - 0.0792869) < 1e-4)
+        #expect(abs(w.x + w.y + w.z - 1) < 1e-9)
+    }
+
     // MARK: Neutrals
 
     @Test(arguments: toneTools.flatMap { t in [(t.key, t.min), (t.key, t.max)] })

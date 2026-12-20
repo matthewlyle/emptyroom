@@ -23,7 +23,7 @@ struct ContentView: View {
     @State private var presetPreview: DevelopSettings?
     @State private var clipping = ClippingModel()
     @AppStorage("showHistogram") private var showHistogram = true
-    @AppStorage("editorLayout") private var layout = EditorLayout.glass
+    @AppStorage("editorLayout") private var layout = EditorLayout.canvas
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.

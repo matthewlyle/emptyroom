@@ -32,7 +32,7 @@ enum EditorLayout: String, CaseIterable, Identifiable {
 }
 
 extension EnvironmentValues {
-    @Entry var editorLayout: EditorLayout = .glass
+    @Entry var editorLayout: EditorLayout = .canvas
 }
 
 extension FocusedValues {

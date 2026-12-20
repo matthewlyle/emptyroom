@@ -213,7 +213,7 @@ Shapes are concentric with their container: inner radius = outer radius − padd
 - **LAY-7** The title bar is transparent, with traffic lights over the photo. No title text. (S)
 - **LAY-8** Two layouts, switched by the toolbar's Docked Canvas Layout button
   (`toolbar-layout`, accent-tinted when canvas is active) or View › Layout, and remembered across
-  launches. **Glass overlay** (default) is LAY-1 to LAY-5. **Docked canvas** keeps the panels,
+  launches. **Glass overlay** is LAY-1 to LAY-5. **Docked canvas** (default) keeps the panels,
   toolbar and filmstrip where they are but draws the panels with `panelFill`, not glass, and
   fits the photo into the canvas between them: inset 16 + 280 + 16 on the left,
   16 + 300 + 16 on the right, 16 + 96 + 16 at the bottom (when a folder has photos) and

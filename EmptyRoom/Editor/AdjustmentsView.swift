@@ -15,6 +15,8 @@ struct AdjustmentsView: View {
     /// The LUT folder, so the list reloads when Settings changes it.
     let lutFolder: URL
 
+    private static let panelWidth: CGFloat = 300
+
     @Environment(ClippingModel.self) private var clipping
     @State private var asShot: (temperature: Double, tint: Double)?
     @AppStorage("collapsedSections") private var collapsedStore = ""
@@ -34,8 +36,10 @@ struct AdjustmentsView: View {
                 }
             }
             .padding(12)
+            // Rows keep the panel's width, so a wider ideal width (a focused field, a focus ring) can't widen and re-centre them.
+            .frame(width: Self.panelWidth)
         }
-        .floatingPanel(width: 300)
+        .floatingPanel(width: Self.panelWidth)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("adjustments-panel")
         .task(id: photo) {

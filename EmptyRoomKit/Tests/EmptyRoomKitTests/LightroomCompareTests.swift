@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 /// Driven by `Tools/lightroom-compare.sh` through environment variables; skipped without them:
 ///   EMPTYROOM_LR_MODE     `compare` (kit vs. exports) or `fake` (writes EmptyRoom's own renders
 ///                         into the exports folder, to prove the compare reads ≈ 0)
-///   EMPTYROOM_LR_KIT      the kit folder (raws, presets.json)
+///   EMPTYROOM_LR_KIT      the kit folder (raws, presets.json, sweeps.json)
 ///   EMPTYROOM_LR_EXPORTS  the exports folder to read or, in `fake` mode, to fill
 ///   EMPTYROOM_LR_CASES    `Tools/lightroom-cases.json`
 ///   EMPTYROOM_LR_OUT      folder for results.csv and contact-sheet.png
@@ -88,8 +88,10 @@ struct LightroomCompareTests {
         try FileManager.default.createDirectory(at: exports, withIntermediateDirectories: true)
 
         var cases = try JSONDecoder().decode(CaseFile.self, from: Data(contentsOf: casesFile)).cases
-        if let data = try? Data(contentsOf: kit.appending(path: "presets.json")) {
-            cases += try JSONDecoder().decode(CaseFile.self, from: data).cases
+        for extra in ["presets.json", "sweeps.json"] {
+            if let data = try? Data(contentsOf: kit.appending(path: extra)) {
+                cases += try JSONDecoder().decode(CaseFile.self, from: data).cases
+            }
         }
         let order = Dictionary(uniqueKeysWithValues: cases.enumerated().map { ($1.name, $0) })
         let byName = Dictionary(uniqueKeysWithValues: cases.map { ($0.name, $0) })

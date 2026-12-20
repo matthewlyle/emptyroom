@@ -30,7 +30,22 @@ struct LightroomCompareTests {
     static let space = CGColorSpace(name: CGColorSpace.displayP3)!
 
     struct CaseFile: Decodable {
-        struct Entry: Decodable { var name: String; var tool: String; var settings: DevelopSettings }
+        struct Entry: Decodable {
+            var name: String; var tool: String; var settings: DevelopSettings
+
+            private enum Keys: String, CodingKey { case name, tool, settings }
+
+            /// Curve points arrive as Lightroom's `"x, y"` strings; the render reads `[[x, y], …]`.
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: Keys.self)
+                name = try c.decode(String.self, forKey: .name)
+                tool = try c.decode(String.self, forKey: .tool)
+                settings = try c.decode(DevelopSettings.self, forKey: .settings)
+                for key in ToneCurveGroup.pointKeys {
+                    if let value = settings.values[key] { settings.values[key] = LightroomPreset.pointCurve(value) }
+                }
+            }
+        }
         var cases: [Entry]
     }
 

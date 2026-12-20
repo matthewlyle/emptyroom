@@ -131,7 +131,7 @@ public struct LightroomPreset: Equatable, Sendable {
     }
 
     /// Curve points as `[[x, y], …]`: a `.lrtemplate` lists them flat, an `.xmp` as `"x,y"` strings.
-    private static func pointCurve(_ value: JSONValue) -> JSONValue {
+    static func pointCurve(_ value: JSONValue) -> JSONValue {
         guard case .array(let items) = value else { return value }
         var numbers: [Double] = []
         for item in items {

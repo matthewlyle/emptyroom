@@ -165,24 +165,34 @@ public struct ParametricCurve: Equatable, Sendable {
 
     public var isIdentity: Bool { shadows == 0 && darks == 0 && lights == 0 && highlights == 0 }
 
-    /// Largest shift, as a fraction of the range, a slider at ±100 makes at the middle of its region.
-    static let amplitude = 0.25
+    /// Shift, as a fraction of the range, a slider at 100 makes at black, the middle of each region
+    /// (shadows, darks, lights, highlights) and white, before the slider's own curve. Black follows
+    /// the shadows slider and white the highlights slider. Fitted to Lightroom's curve measured on
+    /// the a7 II fixture at ±25, ±50 and ±100.
+    static let amplitudes = [0.047, 0.252, 0.318, 0.347, 0.375, 0.120]
+    /// A slider's response is a bit steeper than linear towards its end: `a · (1 + k · a²)`, with
+    /// `a` in −1…1, `k` for raising and for lowering.
+    static let raiseSteepness = 0.53, lowerSteepness = 0.32
 
     /// The change in y (0…1) at `x` in 0…1. Each region is a smooth bump peaking at its center and
-    /// fading to nothing at its neighbors' centers; black and white stay where they are.
+    /// fading to nothing at its neighbors' centers; black and white move a little with the
+    /// shadows and highlights sliders.
     func delta(at x: Double) -> Double {
         let s1 = shadowSplit / 100
         let s2 = max(midtoneSplit / 100, s1 + 0.05)
         let s3 = max(highlightSplit / 100, s2 + 0.05)
         let centers = [0, s1 / 2, (s1 + s2) / 2, (s2 + s3) / 2, (s3 + 1) / 2, 1]
-        let amounts = [0, shadows, darks, lights, highlights, 0]
+        let amounts = [shadows, shadows, darks, lights, highlights, highlights]
         var total = 0.0
-        for k in 1...4 where x > centers[k - 1] && x < centers[k + 1] {
-            let (lo, mid, hi) = (centers[k - 1], centers[k], centers[k + 1])
-            let t = x <= mid ? (x - lo) / (mid - lo) : (hi - x) / (hi - mid)
-            total += amounts[k] / 100 * t * t * (3 - 2 * t)
+        for k in 0...5 {
+            let (lo, mid, hi) = (centers[max(k - 1, 0)], centers[k], centers[min(k + 1, 5)])
+            guard x >= lo, x <= hi else { continue }
+            let t = x <= mid ? (mid > lo ? (x - lo) / (mid - lo) : 1) : (hi - x) / (hi - mid)
+            let a = amounts[k] / 100
+            let response = a * (1 + (a > 0 ? Self.raiseSteepness : Self.lowerSteepness) * a * a)
+            total += response * Self.amplitudes[k] * t * t * (3 - 2 * t)
         }
-        return total * Self.amplitude
+        return total
     }
 }
 

@@ -29,7 +29,7 @@ final class LightroomImportTests: XCTestCase {
         shot.name = "history"
         shot.lifetime = .keepAlways
         add(shot)
-        XCTAssertEqual(window.textFields["value-Exposure2012"].value as? String, "0.5")
+        XCTAssertEqual(window.textFields["value-Exposure2012"].value as? String, "0.50")
         app.terminate()
     }
 }

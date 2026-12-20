@@ -258,7 +258,7 @@ struct LightroomCompareTests {
         if tool == "Crop" {
             // The crop moves no colors: put Lightroom's own default through EmptyRoom's crop and
             // compare it with Lightroom's crop, so only the window (size, place, angle) is scored.
-            guard let cropped = cropped(lrBase, like: base.ours, raw: raw, settings: settings, width: w, height: h) else {
+            guard let cropped = cropped(lrBase, like: base.ours, settings: settings, width: w, height: h) else {
                 return .error("crop of Lightroom's default failed")
             }
             let cc = labs(pixels(cropped, width: w, height: h))
@@ -316,19 +316,11 @@ struct LightroomCompareTests {
 
     static let ciContext = CIContext(options: [.workingColorSpace: space, .outputColorSpace: space])
 
-    /// Lightroom's `default` export, placed on the sensor the way the camera frame sits on it, then
-    /// cropped by `settings`: shrunk to `base`'s size like the renders, `width × height` out.
-    static func cropped(_ lrDefault: CGImage, like base: CGImage, raw: URL, settings: DevelopSettings, width: Int, height: Int) -> CGImage? {
+    /// Lightroom's `default` export shrunk to `base`'s size like the renders, then cropped by `settings`: `width × height` out.
+    static func cropped(_ lrDefault: CGImage, like base: CGImage, settings: DevelopSettings, width: Int, height: Int) -> CGImage? {
         var image = CIImage(cgImage: lrDefault)
         image = image.transformed(by: CGAffineTransform(
             scaleX: Double(base.width) / Double(lrDefault.width), y: Double(base.height) / Double(lrDefault.height)))
-        if let camera = CameraCrop(at: raw), CameraCrop.addressesSensor(settings),
-           let full = PhotoRenderer.shared.fullSize(at: raw) {
-            let sensor = CGRect(x: 0, y: 0, width: (full.width * renderScale).rounded(), height: (full.height * renderScale).rounded())
-            let frame = camera.rect(in: sensor)
-            image = image.transformed(by: CGAffineTransform(translationX: frame.minX, y: frame.minY))
-                .composited(over: CIImage(color: .clear).cropped(to: sensor))
-        }
         let out = CropGroup().apply(to: image, settings: settings, context: RenderContext(scale: renderScale))
         guard out.extent.width.rounded() == Double(width), out.extent.height.rounded() == Double(height) else { return nil }
         return ciContext.createCGImage(out, from: out.extent, format: .RGBA16, colorSpace: space)

@@ -7,6 +7,7 @@ struct ContentView: View {
     let fixtureURL: URL?
     let browser: BrowserModel
     @Bindable var importer: ImportModel
+    @Bindable var sender: SendModel
     @State private var session: EditSession?
     @State private var crop = CropModel()
     @State private var compare = CompareModel()
@@ -139,7 +140,7 @@ struct ContentView: View {
                 if !browser.photos.isEmpty {
                     VStack {
                         Spacer()
-                        FilmstripView(browser: browser)
+                        FilmstripView(browser: browser, sender: sender)
                             .floatingPanel()
                             .padding([.horizontal, .bottom], Spacing.window)
                             .panelTransition(from: .bottom, distance: 8)
@@ -186,7 +187,8 @@ struct ContentView: View {
             ExportSheet(photos: exportPhotos, model: exportModel) { showingExport = false }
         }
         .sheet(isPresented: $importer.isPresented) { ImportSheet(model: importer) }
-        .sheet(isPresented: $importer.settingsPresented) { SettingsSheet(model: importer) }
+        .sheet(isPresented: $importer.settingsPresented) { SettingsSheet(model: importer, send: sender) }
+        .sheet(isPresented: $sender.isPresented) { SendSheet(model: sender) }
         .onAppear { transfer.browser = browser; installTabMonitor() }
         .onDisappear { if let tabMonitor { NSEvent.removeMonitor(tabMonitor) }; tabMonitor = nil }
         .onChange(of: browser.selectedPhoto) { _, url in
@@ -207,6 +209,9 @@ struct ContentView: View {
             }
             if let i = CommandLine.arguments.firstIndex(of: "-inbox"), i + 1 < CommandLine.arguments.count {
                 importer.useInbox(URL(filePath: CommandLine.arguments[i + 1]))
+            }
+            if let i = CommandLine.arguments.firstIndex(of: "-library"), i + 1 < CommandLine.arguments.count {
+                sender.useLibrary(URL(filePath: CommandLine.arguments[i + 1]))
             }
             if launch.panel == "import" { importer.present() }
             #endif

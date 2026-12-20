@@ -9,6 +9,7 @@ struct EmptyRoomApp: App {
     private let fixtureURL: URL?
     @State private var browser = BrowserModel()
     @State private var importer = ImportModel()
+    @State private var sender = SendModel()
 
     init() {
         let dir = ProcessInfo.processInfo.environment["EMPTYROOM_FIXTURES_DIR"]
@@ -18,7 +19,7 @@ struct EmptyRoomApp: App {
 
     var body: some Scene {
         Window("EmptyRoom", id: "main") {
-            ContentView(launch: launch, fixtureURL: fixtureURL, browser: browser, importer: importer)
+            ContentView(launch: launch, fixtureURL: fixtureURL, browser: browser, importer: importer, sender: sender)
                 .preferredColorScheme(.dark)
         }
         .windowStyle(.hiddenTitleBar)
@@ -30,6 +31,8 @@ struct EmptyRoomApp: App {
                     .keyboardShortcut("o")
                 Button("Import…") { importer.present() }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
+                Button("Send to Server") { sender.start(browser.selectedPhotos) }
+                    .disabled(browser.selection.isEmpty || sender.isSending)
             }
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { importer.settingsPresented = true }

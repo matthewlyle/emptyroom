@@ -75,6 +75,9 @@ final class BrowserModel {
         }
     }
 
+    /// The selected photos in filmstrip order.
+    var selectedPhotos: [Photo] { photos.filter { selection.contains($0.url) } }
+
     func select(_ url: URL?) {
         selectedPhoto = url
         anchor = url

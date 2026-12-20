@@ -48,8 +48,7 @@ const fixture = (set: string, file: string) => {
   fixtures.push({ set, stem: file.replace(/\.ARW$/, ""), path });
 };
 fixture("a7ii", "ILCE-7M2__DSC1066.ARW");
-fixture("rx100", "DSC-RX100M3_DSC00734.ARW");
-for (const [flag, label] of [["--owner-a7ii", "owner-a7ii"], ["--owner-rx100", "owner-rx100"]] as const) {
+for (const [flag, label] of [["--owner-a7ii", "owner-a7ii"]] as const) {
   args.forEach((arg, i) => {
     if (arg !== flag) return;
     const path = args[i + 1];
@@ -260,7 +259,7 @@ What this is: ${n} raw photos, each with an .xmp file next to it that sets one c
 settings (white balance, tone curve, color mixer, crop, presets, ...). You import them into
 Lightroom, export them, and EmptyRoom compares its own render of every case to Lightroom's.
 You do this once. Lightroom's own look is the reference, so nothing here needs your eye.
-${owner ? "" : "\nThis kit has no photos of your own yet; rebuild it with --owner-a7ii FILE / --owner-rx100 FILE to add some.\n"}
+${owner ? "" : "\nThis kit has no photos of your own yet; rebuild it with --owner-a7ii FILE to add some.\n"}
 Time: about 10 minutes of clicking plus however long Lightroom takes to export ${n} photos.
 Do not edit, rename or move any file in this folder. Do not use the presets or exports outside it.
 

@@ -42,8 +42,10 @@ public struct ColorGradingGroup: AdjustmentGroup {
             [AdjustmentParameter(hueKey, "Hue", range: 0...360),
              AdjustmentParameter(saturationKey, "Saturation", range: 0...100),
              AdjustmentParameter(luminanceKey, "Luminance", range: -100...100)]
-                + [gradeHueKey.map { AdjustmentParameter($0, "Hue", range: 0...360) },
-                   gradeSaturationKey.map { AdjustmentParameter($0, "Saturation", range: 0...100) }].compactMap { $0 }
+        }
+        var aliasParameters: [AdjustmentParameter] {
+            [gradeHueKey.map { AdjustmentParameter($0, "Hue", range: 0...360) },
+             gradeSaturationKey.map { AdjustmentParameter($0, "Saturation", range: 0...100) }].compactMap { $0 }
         }
     }
 
@@ -53,7 +55,7 @@ public struct ColorGradingGroup: AdjustmentGroup {
     public let id = "colorGrading"
     public let title = "Color Grading"
     public let parameters: [AdjustmentParameter] =
-        Region.allCases.flatMap(\.parameters) + [ColorGradingGroup.blending, ColorGradingGroup.balance]
+        Region.allCases.flatMap { $0.parameters + $0.aliasParameters } + [ColorGradingGroup.blending, ColorGradingGroup.balance]
 
     public init() {}
 

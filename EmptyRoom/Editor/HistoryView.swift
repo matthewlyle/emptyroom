@@ -17,12 +17,7 @@ struct HistoryView: View {
                         HStack {
                             Circle().fill(Color.accentColor).frame(width: 4, height: 4)
                                 .opacity(index == session.sidecar.cursor ? 1 : 0)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(step.label).lineLimit(1)
-                                ForEach(step.info ?? [], id: \.self) { note in
-                                    Text(note).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                                }
-                            }
+                            Text(step.label).lineLimit(1)
                             Spacer(minLength: 8)
                             Text(step.date, format: .dateTime.hour().minute())
                                 .font(.caption.monospacedDigit())
@@ -39,6 +34,16 @@ struct HistoryView: View {
                     .disabled(session.isReadOnly)
                     .accessibilityIdentifier("history-step-\(index)")
                     .accessibilityAddTraits(index == session.sidecar.cursor ? .isSelected : [])
+                }
+                // The shown step's notes (what an import left out) sit under the list, not in its 28 pt rows.
+                if let notes = session.sidecar.history[session.sidecar.cursor].info {
+                    Divider().padding(.vertical, 4)
+                    ForEach(notes, id: \.self) { note in
+                        Text(note).font(.caption).foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 10)
+                    .accessibilityIdentifier("history-notes")
                 }
             }
             .padding(8)

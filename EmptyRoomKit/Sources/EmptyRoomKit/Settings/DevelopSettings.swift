@@ -23,6 +23,15 @@ public struct DevelopSettings: Codable, Equatable, Sendable {
         return nil
     }
 
+    /// A Lightroom flag: `True` in an XMP, or 1.
+    public func flag(_ key: String) -> Bool {
+        switch values[key] {
+        case .bool(let b): b
+        case .number(let n): n != 0
+        default: false
+        }
+    }
+
     public func string(_ key: String) -> String? {
         if case .string(let v) = values[key] { return v }
         return nil

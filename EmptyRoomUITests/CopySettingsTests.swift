@@ -9,9 +9,8 @@ final class CopySettingsTests: XCTestCase {
         first.terminate()
         let env = ProcessInfo.processInfo.environment
         let source = URL(filePath: env["EMPTYROOM_FIXTURES_DIR"] ?? NSHomeDirectory() + "/.cache/emptyroom-fixtures")
-        let other = try XCTUnwrap(try FileManager.default.contentsOfDirectory(atPath: source.path).sorted()
-            .first { $0.localizedCaseInsensitiveContains("RX100M3") && !$0.hasSuffix(".emptyroom") })
-        try FileManager.default.copyItem(at: source.appending(path: other), to: dir.appending(path: other))
+        let other = "ILCE-7M2__DSC1067.ARW"
+        try FileManager.default.copyItem(at: source.appending(path: "ILCE-7M2__DSC1066.ARW"), to: dir.appending(path: other))
 
         let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"Contrast2012":30,"Sharpness":40}"#], in: dir)
         let window = app.windows["EmptyRoom"]
@@ -26,7 +25,7 @@ final class CopySettingsTests: XCTestCase {
         window.sheets.firstMatch.buttons["sheet-primary"].click()
 
         let photos = window.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'thumb-'"))
-        let target = photos.matching(NSPredicate(format: "identifier CONTAINS[c] 'RX100M3'")).firstMatch
+        let target = photos.matching(NSPredicate(format: "identifier CONTAINS[c] 'DSC1067'")).firstMatch
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         target.click()
         app.typeKey("v", modifierFlags: [.command, .shift])
@@ -46,9 +45,9 @@ final class CopySettingsTests: XCTestCase {
         let source = URL(filePath: env["EMPTYROOM_FIXTURES_DIR"] ?? NSHomeDirectory() + "/.cache/emptyroom-fixtures")
         let names = try FileManager.default.contentsOfDirectory(atPath: source.path).sorted().filter { !$0.hasSuffix(".emptyroom") }
         let a = try XCTUnwrap(names.first { $0.contains("ILCE-7M2") })
-        let b = try XCTUnwrap(names.first { $0.contains("RX100M3") })
+        let b = "ILCE-7M2__DSC1068.ARW"
         let c = "ILCE-7M2__DSC1067.ARW"
-        try FileManager.default.copyItem(at: source.appending(path: b), to: dir.appending(path: b))
+        try FileManager.default.copyItem(at: source.appending(path: a), to: dir.appending(path: b))
         try FileManager.default.copyItem(at: source.appending(path: a), to: dir.appending(path: c))
         return (dir, a, b, c)
     }

@@ -24,13 +24,29 @@ struct CropTests {
         var settings = DevelopSettings()
         let frame = CropFrame(imageSize: Self.size, center: CGPoint(x: 300, y: 200), size: CGSize(width: 300, height: 240), angle: 2)
         frame.write(to: &settings)
-        #expect(settings.number("CropLeft") == 0.25)
-        #expect(settings.number("CropBottom") == 0.8)
-        #expect(settings.number("CropAngle") == 2)
+        #expect(settings.flag("HasCrop"))
+        #expect(settings.number("CropAngle") == -2)
+        var level = DevelopSettings()
+        CropFrame(imageSize: Self.size, center: CGPoint(x: 300, y: 200), size: CGSize(width: 300, height: 240)).write(to: &level)
+        #expect(level.number("CropLeft") == 0.25 && level.number("CropBottom") == 0.8)
         let back = CropFrame(settings, imageSize: Self.size)
         #expect(abs(back.size.height - 240) < 1e-9 && abs(back.size.width - 300) < 1e-9 && back.center == frame.center && back.angle == 2)
         CropFrame.full(Self.size).write(to: &settings)
         #expect(settings.values.isEmpty)
+    }
+
+    /// Lightroom's export of the kit's `crop-straighten-5` (0.1…0.9 each way, `CropAngle` 5) on a 6000x4000 raw is 5061x2770.
+    @Test func lightroomsStraightenedWindowIsTheRotatedDiagonal() {
+        let settings = DevelopSettings([
+            "HasCrop": .bool(true), "CropLeft": .number(0.1), "CropTop": .number(0.1), "CropRight": .number(0.9),
+            "CropBottom": .number(0.9), "CropAngle": .number(5),
+        ])
+        let frame = CropFrame(settings, imageSize: CGSize(width: 6000, height: 4000))
+        #expect(abs(frame.outputSize.width - 5061) <= 1 && abs(frame.outputSize.height - 2770) <= 1)
+        #expect(frame.angle == -5)
+        var back = DevelopSettings()
+        frame.write(to: &back)
+        #expect(abs((back.number("CropLeft") ?? 0) - 0.1) < 1e-9 && abs((back.number("CropBottom") ?? 0) - 0.9) < 1e-9)
     }
 
     @Test func rotatingAndFlippingTheFrameKeepsItOverTheSameContent() {

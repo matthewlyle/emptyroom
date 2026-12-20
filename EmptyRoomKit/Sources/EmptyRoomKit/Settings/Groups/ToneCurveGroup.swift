@@ -165,11 +165,10 @@ public struct ParametricCurve: Equatable, Sendable {
 
     public var isIdentity: Bool { shadows == 0 && darks == 0 && lights == 0 && highlights == 0 }
 
-    /// Largest shift, as a fraction of the range, a slider at ±100 makes at the middle of its region.
-    static let amplitude = 0.25
-
-    /// The change in y (0…1) at `x` in 0…1. Each region is a smooth bump peaking at its center and
-    /// fading to nothing at its neighbors' centers; black and white stay where they are.
+    /// The change in y (0…1) at `x` in 0…1. Each slider owns a region: a smooth weight peaking at
+    /// the region's center, fading to nothing at its neighbors' centers, and holding at 1 past the
+    /// outer two centers, so equal sliders add up to the whole fitted shape (`ToneShapes.parametric`,
+    /// Lightroom's curve with all four sliders moved together).
     func delta(at x: Double) -> Double {
         let s1 = shadowSplit / 100
         let s2 = max(midtoneSplit / 100, s1 + 0.05)
@@ -177,12 +176,14 @@ public struct ParametricCurve: Equatable, Sendable {
         let centers = [0, s1 / 2, (s1 + s2) / 2, (s2 + s3) / 2, (s3 + 1) / 2, 1]
         let amounts = [0, shadows, darks, lights, highlights, 0]
         var total = 0.0
-        for k in 1...4 where x > centers[k - 1] && x < centers[k + 1] {
+        for k in 1...4 where amounts[k] != 0 {
             let (lo, mid, hi) = (centers[k - 1], centers[k], centers[k + 1])
-            let t = x <= mid ? (x - lo) / (mid - lo) : (hi - x) / (hi - mid)
-            total += amounts[k] / 100 * t * t * (3 - 2 * t)
+            var t = x <= mid ? (x - lo) / (mid - lo) : (hi - x) / (hi - mid)
+            if (k == 1 && x <= mid) || (k == 4 && x >= mid) { t = 1 }
+            t = min(max(t, 0), 1)
+            total += ToneShapes.parametric.value(at: x, amount: amounts[k] / 100) * t * t * (3 - 2 * t)
         }
-        return total * Self.amplitude
+        return total
     }
 }
 

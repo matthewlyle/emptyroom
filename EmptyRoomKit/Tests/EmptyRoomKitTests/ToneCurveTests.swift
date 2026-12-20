@@ -39,7 +39,7 @@ struct ToneCurveTests {
         table = try #require(CurveTable.build(parametric: ParametricCurve(shadows: 100), curves: Array(repeating: master, count: 4)))
         let quarter = CurveTable.size / 8  // x ≈ 0.125, middle of the shadows region
         #expect(Double(table[quarter * 4]) > Double(quarter) / Double(CurveTable.size - 1) + 0.1)
-        #expect(table[0] == 0 && table[(CurveTable.size - 1) * 4] == 1)
+        #expect(table[(CurveTable.size - 1) * 4] == 1)
         #expect(abs(Double(table[mid * 4]) - 0.5) < 0.03)
     }
 }

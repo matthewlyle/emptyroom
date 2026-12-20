@@ -22,7 +22,7 @@ public struct PresenceGroup: AdjustmentGroup {
             let d = dehaze / 100
             out = ToneCurve.apply(ToneCurve.monotonic((0..<ToneCurve.size).map { i in
                 let x = Double(i) / Double(ToneCurve.size - 1)
-                return (x + d * 0.3 * (x * x * (3 - 2 * x) - x)) * (1 - 0.08 * d)
+                return x + ToneShapes.dehaze.value(at: x, amount: d)
             }), to: out)
             out = out.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1 + 0.2 * d])
         }

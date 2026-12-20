@@ -15,44 +15,41 @@ public struct LightGroup: AdjustmentGroup {
     public init() {}
 
     public func apply(to developed: CIImage, settings: DevelopSettings, context: RenderContext) -> CIImage {
-        // Exposure is a multiply in linear light, so it stays out of the raw stage and the decoded
-        // raw is reused while the slider moves.
-        var image = developed
-        let ev = value("Exposure2012", in: settings)
-        if ev != 0 { image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) }
         guard let table = ToneCurve.table(
-            contrast: value("Contrast2012", in: settings), highlights: value("Highlights2012", in: settings),
-            shadows: value("Shadows2012", in: settings), whites: value("Whites2012", in: settings),
-            blacks: value("Blacks2012", in: settings))
-        else { return image }
-        return ToneCurve.apply(table, to: image)
+            exposure: value("Exposure2012", in: settings), contrast: value("Contrast2012", in: settings),
+            highlights: value("Highlights2012", in: settings), shadows: value("Shadows2012", in: settings),
+            whites: value("Whites2012", in: settings), blacks: value("Blacks2012", in: settings))
+        else { return developed }
+        return ToneCurve.apply(table, to: developed)
     }
 }
 
-/// The tone sliders as one curve on display-encoded values (0…1). Slider values are −100…100.
+/// Exposure and the tone sliders as one curve on display-encoded values (0…1). Exposure is in
+/// stops, the sliders −100…100. Each slider's shape is fitted to Lightroom's exports (`ToneShapes`).
 public enum ToneCurve {
     public static let size = 256
 
     public static func value(
-        _ x: Double, contrast: Double, highlights: Double, shadows: Double, whites: Double, blacks: Double
+        _ x: Double, exposure: Double = 0, contrast: Double, highlights: Double, shadows: Double,
+        whites: Double, blacks: Double
     ) -> Double {
-        func bump(_ center: Double) -> Double { exp(-pow((x - center) / 0.2, 2)) }
+        let x = ToneShapes.exposed(x, ev: exposure)
         let smooth = x * x * (3 - 2 * x)
         var y = x + contrast / 100 * (smooth - x)
-        y += highlights / 100 * 0.25 * bump(0.75)
-        y += shadows / 100 * 0.25 * bump(0.25)
-        y += whites / 100 * 0.15 * pow(x, 4)
-        y += blacks / 100 * 0.15 * pow(1 - x, 4)
+        y += ToneShapes.highlights.value(at: x, amount: highlights / 100)
+        y += ToneShapes.shadows.value(at: x, amount: shadows / 100)
+        y += ToneShapes.whites.value(at: x, amount: whites / 100)
+        y += ToneShapes.blacks.value(at: x, amount: blacks / 100)
         return y
     }
 
     /// A monotonic lookup table, or nil when every slider is 0 (the identity).
     public static func table(
-        contrast: Double, highlights: Double, shadows: Double, whites: Double, blacks: Double
+        exposure: Double = 0, contrast: Double, highlights: Double, shadows: Double, whites: Double, blacks: Double
     ) -> [Float]? {
-        if contrast == 0 && highlights == 0 && shadows == 0 && whites == 0 && blacks == 0 { return nil }
+        if exposure == 0 && contrast == 0 && highlights == 0 && shadows == 0 && whites == 0 && blacks == 0 { return nil }
         return monotonic((0..<size).map {
-            value(Double($0) / Double(size - 1), contrast: contrast, highlights: highlights,
+            value(Double($0) / Double(size - 1), exposure: exposure, contrast: contrast, highlights: highlights,
                   shadows: shadows, whites: whites, blacks: blacks)
         })
     }

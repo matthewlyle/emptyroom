@@ -49,4 +49,14 @@ struct AdjustmentTests {
             }
         }
     }
+
+    @Test func exposureTableIsMonotonicAndKeepsBlack() throws {
+        for ev in [-5.0, -1, 1, 5] {
+            let t = try #require(ToneCurve.table(exposure: ev, contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0))
+            #expect(zip(t, t.dropFirst()).allSatisfy { $0 <= $1 })
+            #expect(t.allSatisfy { $0 >= 0 && $0 <= 1 })
+            #expect(ev > 0 ? t[100] > Float(100) / 255 : t[100] < Float(100) / 255)
+        }
+        #expect(try #require(ToneCurve.table(exposure: -5, contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0))[0] == 0)
+    }
 }

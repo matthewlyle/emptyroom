@@ -110,6 +110,11 @@ public final class EditSession {
         markDirty()
     }
 
+    /// Pastes the chosen groups of copied settings as one step, `Paste Settings`.
+    public func pasteSettings(_ copied: DevelopSettings, groups: Set<String>) {
+        edit(PresetGroups.paste(copied, groups: groups, onto: sidecar.current), label: "Paste Settings")
+    }
+
     /// Rescales the applied preset, updating its step instead of adding one.
     public func setPresetAmount(_ amount: Double) {
         guard let a = appliedPreset else { return }

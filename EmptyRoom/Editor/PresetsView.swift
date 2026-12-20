@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// The bundled preset packs: collapsible, searchable. Hover previews on the photo, click applies.
 struct PresetsView: View {
     let session: EditSession
+    @Environment(SettingsTransfer.self) private var transfer
     /// What the photo shows instead of the session's settings while a row is hovered; never in history.
     @Binding var preview: DevelopSettings?
 
@@ -184,7 +185,7 @@ struct PresetsView: View {
                             applied: session.appliedPreset?.id == entry.id
                         ) {
                             guard !session.isReadOnly else { return }
-                            session.applyPreset(id: entry.id, name: entry.name, settings: entry.settings)
+                            transfer.applyPreset(entry, to: session)
                             preview = nil
                         }
                     }
@@ -200,7 +201,7 @@ struct PresetsView: View {
     private func row(_ entry: PresetEntry) -> some View {
         let applied = session.appliedPreset?.id == entry.id
         return Button {
-            session.applyPreset(id: entry.id, name: entry.name, settings: entry.settings)
+            transfer.applyPreset(entry, to: session)
             preview = nil
         } label: {
             HStack {

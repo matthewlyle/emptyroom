@@ -67,7 +67,7 @@ function xmp(settings: Settings): string {
     if (Array.isArray(v)) elems.push(`   <crs:${k}><rdf:Seq>${v.map(p => `<rdf:li>${esc(p)}</rdf:li>`).join("")}</rdf:Seq></crs:${k}>`);
     else attrs.push(`   crs:${k}="${typeof v === "boolean" ? (v ? "True" : "False") : esc(String(v))}"`);
   }
-  if (Object.keys(settings).some(k => k.startsWith("ToneCurvePV2012"))) attrs.push(`   crs:ToneCurveName2012="Custom"`);
+  if (!("ToneCurveName2012" in full) && Object.keys(settings).some(k => k.startsWith("ToneCurvePV2012"))) attrs.push(`   crs:ToneCurveName2012="Custom"`);
   return `<x:xmpmeta xmlns:x="adobe:ns:meta/">
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
   <rdf:Description rdf:about=""

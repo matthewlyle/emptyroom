@@ -4,9 +4,9 @@
 # the owner's steps. The owner round-trips it through Lightroom once; Tools/lightroom-compare.sh
 # then measures EmptyRoom against the exports.
 #
-#   Tools/lightroom-kit.sh [--chart-trial] [--kit DIR] [--owner-a7ii FILE]... [--owner-rx100 FILE]... [--presets DIR]
+#   Tools/lightroom-kit.sh [--chart-trial] [--kit DIR] [--owner-a7ii FILE]... [--presets DIR]
 #
-# --owner-a7ii / --owner-rx100 (repeatable): the owner's own raws, copied in (the originals are
+# --owner-a7ii (repeatable): the owner's own a7 II raws, copied in (the originals are
 # only read) and run through the cases tagged "owner" in the cases file.
 # Rebuilding only adds: files already in the kit (and exports/) are never rewritten. Every new raw
 # gets a unique ImageUniqueID; the run fails if two raws share an md5. --chart-trial also writes

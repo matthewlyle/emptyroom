@@ -11,7 +11,7 @@ catalog, keywords, ratings or search: folders on disk are the organization (see
 |---|---|
 | Platform | macOS 27 only, SwiftUI, dark only. iPad/iPhone later, so the editing core is a separate package with no AppKit. |
 | Users | Each person on their own Mac with their own photos. No sync or shared editing. |
-| Cameras | Sony a7 II (ILCE-7M2) and RX100 III (DSC-RX100M3). Both are in `CIRAWFilter.supportedCameraModels`. Apple's raw engine is used and no other raw library is needed. |
+| Cameras | Sony a7 II (ILCE-7M2). It is in `CIRAWFilter.supportedCameraModels`. The RX100 III is no longer supported: its raws open through the same generic raw-engine render as any other camera, with no camera-specific profile. Apple's raw engine is used and no other raw library is needed. |
 | Photo location | Hybrid. New shoots go to a local Inbox (`~/Pictures/EmptyRoom Inbox`). "Send to Server" moves a raw and its sidecar to `photos/Library/YYYY/YYYY-MM-DD/`. Older photos open straight from the server. |
 | Edits | A JSON sidecar next to each raw (`DSC01234.ARW.emptyroom`) holding current settings, the full history and named snapshots. Originals are never written. |
 | History | Saved with the photo and kept across launches, like Lightroom. Undo/redo, click any step to go back to it, and named snapshots. |
@@ -168,7 +168,7 @@ ARW ─ CIRAWFilter ─────────── exposure, white balance, n
 5. **Ingest:** Import window, Inbox, Send to Server, Lightroom `.xmp` import.
 6. **Ship:** Developer ID signing, notarization, Sparkle updates; install on her Mac.
 
-Each milestone ends with something usable on real a7 II and RX100 III files.
+Each milestone ends with something usable on real a7 II files.
 
 ## Presets shipped
 

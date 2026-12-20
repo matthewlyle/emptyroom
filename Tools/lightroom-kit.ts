@@ -157,13 +157,11 @@ const put = (stem: string, rawPath: string, settings: Settings) => {
   added++;
 };
 
-let files = 0;
 for (const fx of fixtures) {
   for (const c of [...spec.cases, ...sweeps]) {
     const on = fx.set === "a7ii" ? fx.stem === "ILCE-7M2__DSC1066" : (c.also ?? []).includes(fx.set);
     if (!on) continue;
     put(`${fx.stem}__${c.name}`, fx.path, c.settings);
-    files++;
   }
 }
 writeFileSync(join(kit, "sweeps.json"), JSON.stringify({ cases: sweeps.map(({ name, tool, settings }) => ({ name, tool, settings })) }, null, 1));
@@ -186,13 +184,12 @@ if (existsSync(presetsDir)) {
       const name = `preset-${slug}-${String(j + 1).padStart(2, "0")}-${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)}`;
       put(`ILCE-7M2__DSC1066__${name}`, fixtures[0].path, settings);
       presetCases.push({ name, tool: "Presets", pack, title, settings });
-      files++;
     });
   }
   writeFileSync(join(kit, "presets.json"), JSON.stringify({ cases: presetCases }, null, 1));
 } else console.warn(`note: ${presetsDir} not found, kit has no preset cases`);
 
-const photos = files;
+const photos = readdirSync(kit).filter(f => /\.ARW$/i.test(f)).length;
 writeFileSync(join(kit, "README.txt"), readme(photos, presetCases.length, fixtures.some(f => f.set === "owner")));
 console.log(`kit: ${kit}\n${photos} photos (${presetCases.length} presets, ${sweeps.length} sweep cases), ${spec.cases.length} cases; ${added} new files`);
 if (warn.length) console.log(`skipped ${warn.length} non-numeric preset keys, e.g. ${warn.slice(0, 3).join("; ")}`);

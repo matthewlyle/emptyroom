@@ -1,13 +1,12 @@
 import EmptyRoomKit
 import SwiftUI
 
-/// Presets, History and Snapshots as tabs of one panel.
+/// History and Snapshots as tabs of one panel.
 struct LeftPanel: View {
     let session: EditSession
-    @Binding var presetPreview: DevelopSettings?
     @State private var tab = Tab.history
 
-    enum Tab: String, CaseIterable { case presets = "Presets", history = "History", snapshots = "Snapshots" }
+    enum Tab: String, CaseIterable { case history = "History", snapshots = "Snapshots" }
 
     var body: some View {
         VStack(spacing: 8) {
@@ -19,7 +18,6 @@ struct LeftPanel: View {
             .padding([.horizontal, .top], 12)
             .accessibilityIdentifier("left-panel-tabs")
             switch tab {
-            case .presets: PresetsView(session: session, preview: $presetPreview)
             case .history: HistoryView(session: session)
             case .snapshots: SnapshotsView(session: session)
             }

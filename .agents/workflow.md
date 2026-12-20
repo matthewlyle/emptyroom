@@ -13,8 +13,6 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
   they never check out, pull, commit, build or edit in it.
 - Never write to a photo you didn't create: originals are read-only to the app and to agents.
   `~/Photos`, `/Volumes/Media` and the owner's Inbox are off limits; use the test fixtures.
-- The bundled presets are paid packs: they are copied in at build time from
-  `~/Photos/LR Presets` and never committed.
 - Off limits unless the issue is about them: `.github/workflows/`, signing and notarization
   settings, `Tools/release.sh`.
 

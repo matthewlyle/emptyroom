@@ -51,10 +51,6 @@ final class SettingsTransfer {
         batch = BatchEdit.apply(to: session, others: others) { $0.pasteSettings(copied.settings, groups: copied.groups) }
     }
 
-    func applyPreset(_ entry: PresetEntry, to session: EditSession) {
-        batch = BatchEdit.apply(to: session, others: others) { $0.applyPreset(id: entry.id, name: entry.name, settings: entry.settings) }
-    }
-
     func undo(_ session: EditSession) {
         if var b = batch, b.canUndo(session) { b.undo(session); batch = b } else { session.undo() }
     }

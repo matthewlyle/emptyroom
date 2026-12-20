@@ -1,8 +1,7 @@
 import Foundation
 import os
 
-/// A Lightroom preset read from a `.lrtemplate` (Lua table) or `.xmp` (`crs:` attributes) file.
-/// Both formats give the same `settings` for the same preset.
+/// A Lightroom preset read from `.xmp` (`crs:` attributes) file.
 public struct LightroomPreset: Equatable, Sendable {
     public var name: String
     public var settings: DevelopSettings
@@ -26,21 +25,9 @@ public struct LightroomPreset: Equatable, Sendable {
         do { data = try Data(contentsOf: url) } catch { throw ParseError.unreadable(error.localizedDescription) }
         let fallback = url.deletingPathExtension().lastPathComponent
         switch url.pathExtension.lowercased() {
-        case "lrtemplate": return try parseLrtemplate(String(decoding: data, as: UTF8.self), fallbackName: fallback)
         case "xmp": return try parseXMP(data, fallbackName: fallback)
         case let ext: throw ParseError.unsupportedExtension(ext)
         }
-    }
-
-    public static func parseLrtemplate(_ text: String, fallbackName: String = "Preset") throws -> LightroomPreset {
-        let root: JSONValue
-        do { root = try LuaTable.parse(text) } catch { throw ParseError.unreadable("\(error)") }
-        guard case .object(let top) = root, case .object(let value)? = top["value"],
-            case .object(let raw)? = value["settings"]
-        else { throw ParseError.noSettings }
-        var name = fallbackName
-        if case .string(let title)? = top["title"], !title.isEmpty { name = title }
-        return make(name: name, raw: raw)
     }
 
     public static func parseXMP(_ data: Data, fallbackName: String = "Preset") throws -> LightroomPreset {
@@ -130,7 +117,7 @@ public struct LightroomPreset: Equatable, Sendable {
         return LightroomPreset(name: name, settings: DevelopSettings(settings), info: info, unknownKeys: unknown)
     }
 
-    /// Curve points as `[[x, y], …]`: a `.lrtemplate` lists them flat, an `.xmp` as `"x,y"` strings.
+    /// Curve points as `[[x, y], …]`: an `.xmp` lists them as `"x,y"` strings.
     private static func pointCurve(_ value: JSONValue) -> JSONValue {
         guard case .array(let items) = value else { return value }
         var numbers: [Double] = []

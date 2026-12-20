@@ -1,7 +1,7 @@
 # EmptyRoom: plan
 
 A small, native Mac raw editor for two people (Matt and his girlfriend), replacing Lightroom for
-editing. Sony raws only, non-destructive, full step history, Lightroom presets and LUTs. No
+editing. Sony raws only, non-destructive, full step history and LUTs. No
 catalog, keywords, ratings or search: folders on disk are the organization (see
 `~/homelab/photos.md`).
 
@@ -35,9 +35,6 @@ catalog, keywords, ratings or search: folders on disk are the organization (see
 - **Effects:** grain (amount, size, roughness), post-crop vignette (amount, midpoint, feather,
   roundness).
 - **Crop:** free or fixed aspect ratio, straighten, rotate 90°, flip.
-- **Presets:** VSCO Film (the "Standard" versions plus the Toolkits) and SMAL (Lightroom versions)
-  come bundled. You can import any `.lrtemplate` or `.xmp` preset, save your own from the current
-  settings, and set an Amount (0–150%).
 - **LUTs:** `.cube` files, with an opacity slider.
 - **Lens corrections:** Sony's lens correction is on by default in the raw engine. There are no
   controls for it.
@@ -54,11 +51,9 @@ tools float over it in glass panels.
 - **Adjustments** (glass, right): collapsible sections in the order above. Sliders show their
   value, which you can click to type. Double-click a slider to reset it, and use the arrow keys to
   nudge it. Each section has a reset and an on/off switch.
-- **Presets and history** (glass, left; tabs Presets / History / Snapshots): presets are grouped by
-  pack and searchable. Hovering over one previews it on the photo; clicking applies it. A toggle
-  shows a strip of small thumbnails of the current photo rendered with each preset in the pack.
+- **History and snapshots** (glass, left; tabs History / Snapshots).
 - **Filmstrip** (glass, bottom): the photos in the current folder. Click or use the arrow keys to
-  move between photos. ⌘- or shift-click to select several for copy/paste, applying a preset, or
+  move between photos. ⌘- or shift-click to select several for copy/paste or
   export.
 - **Tab** hides all panels. Panels move and fade with the standard system animations, and become
   plain crossfades when Reduce Motion is on.
@@ -76,7 +71,7 @@ tools float over it in glass panels.
 - **Export sheet:** folder (defaults to the server's `photos/Albums/`, then remembers your last
   choice), album subfolder, JPEG quality, long edge (original / 4096 / 2048 / custom), sRGB. EXIF
   capture date and GPS are kept so Plex sorts the photos correctly.
-- **Settings:** server Library and Albums paths, Inbox path, preset and LUT folders.
+- **Settings:** server Library and Albums paths, Inbox path and LUT folder.
 
 ## Architecture
 
@@ -84,7 +79,6 @@ tools float over it in glass panels.
 EmptyRoom.xcodeproj           app target (SwiftUI, macOS 27), synchronized groups
 EmptyRoomKit/                 local Swift package, no AppKit/SwiftUI: shareable with iPad later
   Settings/                  DevelopSettings (Lightroom parameter names), merge, diff, Codable
-  Presets/                   .lrtemplate (Lua table) and .xmp (crs:) parsers -> DevelopSettings
   Sidecar/                   .emptyroom file: settings, history, snapshots; versioned format
   Render/                    Core Image pipeline + Metal CI kernels
   Ingest/                    card import, send-to-server, Lightroom .xmp import
@@ -160,16 +154,9 @@ ARW ─ CIRAWFilter ─────────── exposure, white balance, n
 1. **Open and edit:** project skeleton, open a folder, filmstrip, raw render, Light and Presence
    sliders, sidecar, history and undo, Liquid Glass layout.
 2. **Full tool set:** tone curve, color mixer, color grading, calibration, detail, effects, crop.
-3. **Presets and LUTs:** both preset parsers, bundled packs, hover preview, thumbnail strip,
-   amount, save and import; `.cube` LUTs.
-4. **Workflow:** histogram, clipping, before/after, copy/paste with group choice, preset applied
-   to a selection, batch export.
+3. **LUTs:** `.cube` LUTs.
+4. **Workflow:** histogram, clipping, before/after, copy/paste with group choice, batch export.
 5. **Ingest:** Import window, Inbox, Send to Server, Lightroom `.xmp` import.
 6. **Ship:** Developer ID signing, notarization, Sparkle updates; install on her Mac.
 
 Each milestone ends with something usable on real a7 II files.
-
-## Presets shipped
-
-Only Matt's VSCO Film and SMAL packs are bundled. His girlfriend has no presets of her own; she
-uses the bundled ones and anything saved in the app.

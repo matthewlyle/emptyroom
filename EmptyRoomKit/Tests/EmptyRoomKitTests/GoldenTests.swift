@@ -16,9 +16,6 @@ struct GoldenTests {
         /// `[x, y, width, height]` in rendered pixels: only this part is stored and compared, for 1:1 cases.
         var crop: [Double]?
         var settings: DevelopSettings?
-        /// A bundled preset, path relative to the preset packs folder (`EMPTYROOM_PRESETS_DIR`, default
-        /// `~/Photos/LR Presets`). The packs are never committed, so the case is skipped where they're absent.
-        var preset: String?
         var testDescription: String { name }
     }
 
@@ -51,15 +48,7 @@ struct GoldenTests {
     func matchesGolden(fixture: URL, golden: Case) throws {
         let name = fixture.deletingPathExtension().lastPathComponent
         LUTLibrary.shared.folder = Self.goldenDir.appending(path: "LUTs", directoryHint: .isDirectory)
-        var settings = golden.settings ?? DevelopSettings()
-        if let preset = golden.preset {
-            let url = LightroomPresetTests.packsDir.appending(path: preset)
-            guard FileManager.default.fileExists(atPath: url.path) else {
-                print("golden \(name)-\(golden.name): skipped, preset packs not found")
-                return
-            }
-            settings = try LightroomPreset.parse(contentsOf: url).settings
-        }
+        let settings = golden.settings ?? DevelopSettings()
         let png = Self.goldenDir.appending(path: "\(name)-\(golden.name).png")
         var image = try #require(PhotoRenderer.shared.render(at: fixture, settings: settings, scale: golden.scale))
         if let c = golden.crop, c.count == 4 {

@@ -59,10 +59,10 @@ final class LabProbeTests: XCTestCase {
         window.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(waitGone(element(window, "lab-panel-color")), "⎋ closes it")
 
-        element(window, "lab-rail-presets").click()
-        XCTAssertTrue(element(window, "lab-panel-presets").waitForExistence(timeout: 5))
+        element(window, "lab-rail-history").click()
+        XCTAssertTrue(element(window, "lab-panel-history").waitForExistence(timeout: 5))
         sleep(1)
-        shot(window, "lab-l2-presets")
+        shot(window, "lab-l2-history")
         app.terminate()
     }
 
@@ -82,7 +82,7 @@ final class LabProbeTests: XCTestCase {
         sleep(1)
         shot(window, "lab-jump-opened")
 
-        // Presets, History and Snapshots in their own rail on the left, or in the right one.
+        // History and Snapshots in their own rail on the left, or in the right one.
         let left = element(window, "lab-rail-history")
         XCTAssertLessThan(left.frame.midX, window.frame.midX)
         toggle(window, "Panels in right rail").click()

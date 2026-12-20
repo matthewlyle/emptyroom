@@ -5,8 +5,6 @@ import Foundation
 public struct DataDirectory: Sendable {
     public let caches: URL
     public let settings: URL
-    /// The user's own presets, one Lightroom `.xmp` each.
-    public let presets: URL
     /// The default LUT folder; Settings can point elsewhere.
     public let luts: URL
 
@@ -16,7 +14,6 @@ public struct DataDirectory: Sendable {
             let root = URL(filePath: override, directoryHint: .isDirectory)
             caches = root.appending(path: "Caches", directoryHint: .isDirectory)
             settings = root.appending(path: "Settings", directoryHint: .isDirectory)
-            presets = root.appending(path: "Presets", directoryHint: .isDirectory)
             luts = root.appending(path: "LUTs", directoryHint: .isDirectory)
             return
         }
@@ -26,7 +23,6 @@ public struct DataDirectory: Sendable {
             .appending(path: "EmptyRoom", directoryHint: .isDirectory)
         settings = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appending(path: "EmptyRoom", directoryHint: .isDirectory)
-        presets = settings.appending(path: "Presets", directoryHint: .isDirectory)
         luts = settings.appending(path: "LUTs", directoryHint: .isDirectory)
     }
 

@@ -67,7 +67,7 @@ final class CopySettingsTests: XCTestCase {
     }
 
     @MainActor
-    func testPasteAndPresetReachEverySelectedPhotoAndUndoRevertsAll() throws {
+    func testPasteReachesEverySelectedPhotoAndUndoRevertsAll() throws {
         let (dir, _, b, c) = try threePhotoFolder()
         let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"Contrast2012":30,"Sharpness":40}"#], in: dir)
         let window = app.windows["EmptyRoom"]
@@ -98,17 +98,6 @@ final class CopySettingsTests: XCTestCase {
         sleep(2)
         for photo in [b, c] {
             XCTAssertNil(sidecar(dir, photo)?.current["Contrast2012"], "\(photo) must be back to unedited")
-        }
-
-        // A preset click with both selected lands on both.
-        window.radioButtons["Presets"].click()
-        let row = window.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'preset-SMAL/'")).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "no bundled presets")
-        row.click()
-        XCTAssertTrue(window.staticTexts["applied-preset"].waitForExistence(timeout: 3))
-        sleep(2)
-        for photo in [b, c] {
-            XCTAssertEqual(sidecar(dir, photo)?.labels.last?.hasPrefix("Preset:"), true, "\(photo): \(String(describing: sidecar(dir, photo)?.labels))")
         }
     }
 

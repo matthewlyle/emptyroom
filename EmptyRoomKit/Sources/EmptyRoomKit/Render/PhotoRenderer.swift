@@ -127,7 +127,7 @@ public final class PhotoRenderer: @unchecked Sendable {
             guard let developed = develop(filter, key: key) else { return nil }
             image = developed
         }
-        if let cameraCrop, !CameraCrop.addressesSensor(settings) {
+        if let cameraCrop, !CameraCrop.showsSensor(settings) {
             let rect = cameraCrop.rect(in: image.extent)
             image = image.cropped(to: rect).transformed(by: CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
         }

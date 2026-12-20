@@ -178,7 +178,7 @@ final class PhotoMetalView: MTKView {
     /// The settings Before shows: the crop and orientation only (no adjustments).
     private var beforeSettings: DevelopSettings {
         var values: [String: JSONValue] = [:]
-        for key in CropFrame.keys + [CropOrientation.key] { values[key] = settings.values[key] }
+        for key in CropFrame.keys + [CropOrientation.key, CameraCrop.key] { values[key] = settings.values[key] }
         return DevelopSettings(values)
     }
 

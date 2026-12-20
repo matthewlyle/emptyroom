@@ -162,24 +162,31 @@ namespace coreimage {
         float n = round < 0.0 ? 2.0 + (-round) * 6.0 : 2.0;
         float2 a = pow(abs(q), n);
         float d = pow(a.x + a.y, 1.0 / n) / pow(2.0, 1.0 / n);
-        float start = p1.y * 0.9;
-        float width = max(p1.z, 0.01) * (1.2 - start);
-        float m = smoothstep(start, start + width, d);
-        float4 u = unpremultiply(s);
+        // Falloff fitted to Lightroom's exports (#57): gain exp(-((d - start) / width)^1.77) at
+        // amount -100 (corners nearly black), blended linearly with no vignette below that.
+        float start = p1.y * 0.42;
+        float width = 0.12 + p1.z * 0.16;
+        float t = pow(max(d - start, 0.0) / width, 1.77);
         float amount = p1.x;
+        // Lightroom's corners keep a sliver of light even at -100.
+        float m = abs(amount) * 0.992 * (1.0 - exp(-t));
+        float g = 1.0 - m;
+        float4 u = unpremultiply(s);
         float3 c = u.rgb;
         if (p2.x < 1.5) {
-            // Highlights keep more of their brightness the higher the highlight contrast.
-            float l = clamp(erLuma(c), 0.0, 1.0);
-            float k = m * (amount < 0.0 ? 1.0 - p2.y * l : 1.0 - p2.y * (1.0 - l));
-            c = amount < 0.0 ? c * (1.0 + amount * k) : c + (1.0 - c) * amount * k;
+            // Highlight priority: Lightroom darkens before its tone curve, so bright pixels lose
+            // less than a plain multiply would take (out = g x / (1 - 0.855 x (1 - g))). The higher the
+            // highlight contrast, the more of their brightness highlights keep.
+            float3 x = amount < 0.0 ? c : 1.0 - c;
+            float3 o = g * x / (1.0 - 0.855 * x * m);
+            o = mix(o, x, p2.y * clamp(x, 0.0, 1.0));
+            c = amount < 0.0 ? o : 1.0 - o;
         } else {
             float3 e = float3(erToSRGB(c.r), erToSRGB(c.g), erToSRGB(c.b));
-            float k = m * abs(amount);
             if (p2.x < 2.5) {
-                e = amount < 0.0 ? e * (1.0 - k) : e + (1.0 - e) * k;
+                e = amount < 0.0 ? e * (1.0 - m) : e + (1.0 - e) * m;
             } else {
-                e = mix(e, float3(amount < 0.0 ? 0.0 : 1.0), k);
+                e = mix(e, float3(amount < 0.0 ? 0.0 : 1.0), m);
             }
             c = float3(erFromSRGB(e.r), erFromSRGB(e.g), erFromSRGB(e.b));
         }

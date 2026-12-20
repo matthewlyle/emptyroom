@@ -69,7 +69,7 @@ final class CopySettingsTests: XCTestCase {
 
     @MainActor
     func testPasteAndPresetReachEverySelectedPhotoAndUndoRevertsAll() throws {
-        let (dir, a, b, c) = try threePhotoFolder()
+        let (dir, _, b, c) = try threePhotoFolder()
         let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"Contrast2012":30,"Sharpness":40}"#], in: dir)
         let window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
@@ -111,7 +111,6 @@ final class CopySettingsTests: XCTestCase {
         for photo in [b, c] {
             XCTAssertEqual(sidecar(dir, photo)?.labels.last?.hasPrefix("Preset:"), true, "\(photo): \(String(describing: sidecar(dir, photo)?.labels))")
         }
-        _ = a
     }
 
     @MainActor

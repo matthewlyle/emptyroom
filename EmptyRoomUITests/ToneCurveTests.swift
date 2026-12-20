@@ -3,7 +3,7 @@ import XCTest
 final class ToneCurveTests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    /// Adds and removes curve points on the RGB and Red curves, with Parametric Shadows at +50.
+    /// Adds and removes curve points on the RGB and Red curves.
     /// Dragging points is covered by `PointCurve` unit tests: the UI test runner can't synthesize
     /// mouse drags here.
     @MainActor
@@ -43,13 +43,6 @@ final class ToneCurveTests: XCTestCase {
         window.radioButtons["RGB"].click()
         XCTAssertEqual(plot.label, "RGB curve, 4 points")
 
-        let shadows = window.textFields["value-ParametricShadows"]
-        shadows.click()
-        shadows.typeKey("a", modifierFlags: .command)
-        shadows.typeText("50\r")
-        XCTAssertEqual(shadows.value as? String, "50")
-        sleep(1)
-        shot(window, "curve-parametric")
         app.terminate()
     }
 

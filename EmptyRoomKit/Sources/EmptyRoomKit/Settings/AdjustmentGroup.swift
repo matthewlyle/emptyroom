@@ -1,6 +1,6 @@
 import CoreImage
 
-/// One slider of an adjustment group, under Lightroom's parameter name and range.
+/// One slider of an adjustment group, under its settings key.
 public struct AdjustmentParameter: Sendable, Identifiable {
     public var id: String { key }
     public let key: String
@@ -68,5 +68,5 @@ public extension AdjustmentGroup {
 
 /// Every adjustment group, in panel and render order.
 public enum AdjustmentGroups {
-    public static let all: [any AdjustmentGroup] = [CropGroup(), WhiteBalanceGroup(), LightGroup(), PresenceGroup(), CalibrationGroup(), ToneCurveGroup(), ColorMixerGroup(), ColorGradingGroup(), LUTGroup(), DetailGroup(), EffectsGroup()]
+    public static let all: [any AdjustmentGroup] = [CropGroup(), WhiteBalanceGroup(), LightGroup(), PresenceGroup(), ToneCurveGroup(), ColorMixerGroup(), ColorGradingGroup(), LUTGroup(), DetailGroup(), EffectsGroup()]
 }

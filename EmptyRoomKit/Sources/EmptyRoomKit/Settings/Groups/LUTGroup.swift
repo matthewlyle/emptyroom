@@ -3,8 +3,8 @@ import CoreImage
 /// A `.cube` LUT from the LUT folder, run after the color adjustments and blended in by opacity.
 /// The settings hold the file name (`EmptyRoomLUT`) and the opacity in percent.
 public struct LUTGroup: AdjustmentGroup {
-    public static let file = "EmptyRoomLUT"
-    public static let opacity = "EmptyRoomLUTOpacity"
+    public static let file = "lut"
+    public static let opacity = "lutOpacity"
 
     public let id = "lut"
     public let title = "LUT"

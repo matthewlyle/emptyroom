@@ -7,16 +7,16 @@ public struct EffectsGroup: AdjustmentGroup {
     public let id = "effects"
     public let title = "Effects"
     public let parameters = [
-        AdjustmentParameter("PostCropVignetteAmount", "Vignette", range: -100...100),
-        AdjustmentParameter("PostCropVignetteMidpoint", "Midpoint", range: 0...100, defaultValue: 50),
-        AdjustmentParameter("PostCropVignetteFeather", "Feather", range: 0...100, defaultValue: 50),
-        AdjustmentParameter("PostCropVignetteRoundness", "Roundness", range: -100...100),
+        AdjustmentParameter("vignetteAmount", "Vignette", range: -100...100),
+        AdjustmentParameter("vignetteMidpoint", "Midpoint", range: 0...100, defaultValue: 50),
+        AdjustmentParameter("vignetteFeather", "Feather", range: 0...100, defaultValue: 50),
+        AdjustmentParameter("vignetteRoundness", "Roundness", range: -100...100),
         /// 1 highlight priority, 2 color priority, 3 paint overlay.
-        AdjustmentParameter("PostCropVignetteStyle", "Style", range: 1...3, defaultValue: 1),
-        AdjustmentParameter("PostCropVignetteHighlightContrast", "Highlight Contrast", range: 0...100),
-        AdjustmentParameter("GrainAmount", "Grain", range: 0...100),
-        AdjustmentParameter("GrainSize", "Grain Size", range: 0...100, defaultValue: 25),
-        AdjustmentParameter("GrainFrequency", "Roughness", range: 0...100, defaultValue: 50),
+        AdjustmentParameter("vignetteStyle", "Style", range: 1...3, defaultValue: 1),
+        AdjustmentParameter("vignetteHighlightContrast", "Highlight Contrast", range: 0...100),
+        AdjustmentParameter("grainAmount", "Grain", range: 0...100),
+        AdjustmentParameter("grainSize", "Grain Size", range: 0...100, defaultValue: 25),
+        AdjustmentParameter("grainRoughness", "Roughness", range: 0...100, defaultValue: 50),
     ]
 
     public init() {}
@@ -29,26 +29,26 @@ public struct EffectsGroup: AdjustmentGroup {
         var out = image
         let e = image.extent
         let geo = CIVector(x: e.minX, y: e.minY, z: e.width, w: e.height)
-        let vignette = value("PostCropVignetteAmount", in: settings)
+        let vignette = value("vignetteAmount", in: settings)
         if vignette != 0 {
             out = MetalKernels.vignette.apply(extent: e, arguments: [
                 out, geo,
                 CIVector(
-                    x: vignette / 100, y: value("PostCropVignetteMidpoint", in: settings) / 100,
-                    z: value("PostCropVignetteFeather", in: settings) / 100,
-                    w: value("PostCropVignetteRoundness", in: settings) / 100),
+                    x: vignette / 100, y: value("vignetteMidpoint", in: settings) / 100,
+                    z: value("vignetteFeather", in: settings) / 100,
+                    w: value("vignetteRoundness", in: settings) / 100),
                 CIVector(
-                    x: value("PostCropVignetteStyle", in: settings).rounded(),
-                    y: value("PostCropVignetteHighlightContrast", in: settings) / 100, z: 0, w: 0),
+                    x: value("vignetteStyle", in: settings).rounded(),
+                    y: value("vignetteHighlightContrast", in: settings) / 100, z: 0, w: 0),
             ]) ?? out
         }
-        let grain = value("GrainAmount", in: settings)
+        let grain = value("grainAmount", in: settings)
         if grain != 0 {
-            let cell = max(Self.grainCell(size: value("GrainSize", in: settings)) * max(e.width, e.height), 0.75)
+            let cell = max(Self.grainCell(size: value("grainSize", in: settings)) * max(e.width, e.height), 0.75)
             out = MetalKernels.grain.apply(extent: e, arguments: [
                 out, geo,
                 CIVector(
-                    x: grain / 100 * 0.25, y: cell, z: value("GrainFrequency", in: settings) / 100,
+                    x: grain / 100 * 0.25, y: cell, z: value("grainRoughness", in: settings) / 100,
                     w: CGFloat(Self.grainSeed)),
             ]) ?? out
         }

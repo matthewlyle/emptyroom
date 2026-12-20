@@ -23,11 +23,11 @@ final class PanelFrameTests: XCTestCase {
         let before = XCTAttachment(screenshot: window.screenshot()); before.name = "before"; before.lifetime = .keepAlways; add(before)
         let adjustmentsFrame = adjustments.frame, histogramFrame = histogram.frame
 
-        let rowKeys = ["Temperature", "Exposure2012", "Contrast2012"]
+        let rowKeys = ["temperature", "exposure", "contrast"]
         let rowFrames = rowKeys.map { (window.sliders["slider-\($0)"].frame, window.textFields["value-\($0)"].frame) }
 
-        for key in ["Temperature", "Tint", "Exposure2012", "Contrast2012", "Highlights2012", "Shadows2012", "Whites2012",
-                    "Blacks2012", "Texture", "Clarity2012", "Dehaze", "Vibrance", "Saturation"] {
+        for key in ["temperature", "tint", "exposure", "contrast", "highlights", "shadows", "whites",
+                    "blacks", "texture", "clarity", "dehaze", "vibrance", "saturation"] {
             let slider = window.sliders["slider-\(key)"]
             guard slider.exists else { continue }
             for position in [0.1, 0.9] {

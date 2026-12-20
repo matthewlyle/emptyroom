@@ -2,5 +2,5 @@
   "name": "ToneCurve-faded",
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
-  "settings": {"ToneCurvePV2012": [[0,40],[255,255]]}
+  "settings": {"toneCurve": [[0,40],[255,255]]}
 }

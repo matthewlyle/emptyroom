@@ -4,20 +4,20 @@ public struct PresenceGroup: AdjustmentGroup {
     public let id = "presence"
     public let title = "Presence"
     public let parameters = [
-        AdjustmentParameter("Texture", "Texture", range: -100...100),
-        AdjustmentParameter("Clarity2012", "Clarity", range: -100...100),
-        AdjustmentParameter("Dehaze", "Dehaze", range: -100...100),
-        AdjustmentParameter("Vibrance", "Vibrance", range: -100...100),
-        AdjustmentParameter("Saturation", "Saturation", range: -100...100),
+        AdjustmentParameter("texture", "Texture", range: -100...100),
+        AdjustmentParameter("clarity", "Clarity", range: -100...100),
+        AdjustmentParameter("dehaze", "Dehaze", range: -100...100),
+        AdjustmentParameter("vibrance", "Vibrance", range: -100...100),
+        AdjustmentParameter("saturation", "Saturation", range: -100...100),
     ]
 
     public init() {}
 
     public func apply(to image: CIImage, settings: DevelopSettings, context: RenderContext) -> CIImage {
         var out = image
-        let texture = value("Texture", in: settings), clarity = value("Clarity2012", in: settings)
-        let dehaze = value("Dehaze", in: settings), vibrance = value("Vibrance", in: settings)
-        let saturation = value("Saturation", in: settings)
+        let texture = value("texture", in: settings), clarity = value("clarity", in: settings)
+        let dehaze = value("dehaze", in: settings), vibrance = value("vibrance", in: settings)
+        let saturation = value("saturation", in: settings)
         if dehaze != 0 {
             let d = dehaze / 100
             out = ToneCurve.apply(ToneCurve.monotonic((0..<ToneCurve.size).map { i in

@@ -1,6 +1,6 @@
 import CoreImage
 
-/// Sharpening and noise reduction under Lightroom's parameter names.
+/// Sharpening and noise reduction .
 ///
 /// Luminance and color noise reduction amounts drive `CIRAWFilter`'s own controls, which run on the
 /// raw data before demosaicing finishes (so they sit in the cached develop stage). The raw engine
@@ -11,45 +11,45 @@ import CoreImage
 /// Defaults are 0 for the amounts, not Lightroom's 40 and 25: an untouched raw renders as the raw
 /// engine decodes it, which keeps every other golden unchanged.
 public struct DetailGroup: AdjustmentGroup {
-    public static let sharpness = "Sharpness"
-    public static let edgeMasking = "SharpenEdgeMasking"
+    public static let sharpness = "sharpening"
+    public static let edgeMasking = "sharpenMasking"
     /// Transient render flag, never stored in a sidecar: draw the sharpening mask instead of the photo.
-    public static let maskPreview = "SharpenMaskPreview"
+    public static let maskPreview = "sharpenMaskPreview"
 
     public let id = "detail"
     public let title = "Detail"
     public let parameters = [
-        AdjustmentParameter("Sharpness", "Sharpening", range: 0...150),
-        AdjustmentParameter("SharpenRadius", "Radius", range: 0.5...3, defaultValue: 1, step: 0.1, bigStep: 0.5, decimals: 1),
-        AdjustmentParameter("SharpenDetail", "Detail", range: 0...100, defaultValue: 25),
-        AdjustmentParameter("SharpenEdgeMasking", "Masking", range: 0...100),
-        AdjustmentParameter("LuminanceSmoothing", "Luminance", range: 0...100),
-        AdjustmentParameter("LuminanceNoiseReductionDetail", "Lum. Detail", range: 0...100, defaultValue: 50),
-        AdjustmentParameter("LuminanceNoiseReductionContrast", "Lum. Contr.", range: 0...100),
-        AdjustmentParameter("ColorNoiseReduction", "Color", range: 0...100),
-        AdjustmentParameter("ColorNoiseReductionDetail", "Color Detail", range: 0...100, defaultValue: 50),
-        AdjustmentParameter("ColorNoiseReductionSmoothness", "Smoothness", range: 0...100, defaultValue: 50),
+        AdjustmentParameter("sharpening", "Sharpening", range: 0...150),
+        AdjustmentParameter("sharpenRadius", "Radius", range: 0.5...3, defaultValue: 1, step: 0.1, bigStep: 0.5, decimals: 1),
+        AdjustmentParameter("sharpenDetail", "Detail", range: 0...100, defaultValue: 25),
+        AdjustmentParameter("sharpenMasking", "Masking", range: 0...100),
+        AdjustmentParameter("noiseLuminance", "Luminance", range: 0...100),
+        AdjustmentParameter("noiseLuminanceDetail", "Lum. Detail", range: 0...100, defaultValue: 50),
+        AdjustmentParameter("noiseLuminanceContrast", "Lum. Contr.", range: 0...100),
+        AdjustmentParameter("noiseColor", "Color", range: 0...100),
+        AdjustmentParameter("noiseColorDetail", "Color Detail", range: 0...100, defaultValue: 50),
+        AdjustmentParameter("noiseColorSmoothness", "Smoothness", range: 0...100, defaultValue: 50),
     ]
 
     public init() {}
 
     public func configure(_ raw: CIRAWFilter, settings: DevelopSettings) {
-        if raw.isLuminanceNoiseReductionSupported, settings.number("LuminanceSmoothing") != nil {
-            raw.luminanceNoiseReductionAmount = Float(value("LuminanceSmoothing", in: settings) / 100)
+        if raw.isLuminanceNoiseReductionSupported, settings.number("noiseLuminance") != nil {
+            raw.luminanceNoiseReductionAmount = Float(value("noiseLuminance", in: settings) / 100)
         }
-        if raw.isColorNoiseReductionSupported, settings.number("ColorNoiseReduction") != nil {
-            raw.colorNoiseReductionAmount = Float(value("ColorNoiseReduction", in: settings) / 100)
+        if raw.isColorNoiseReductionSupported, settings.number("noiseColor") != nil {
+            raw.colorNoiseReductionAmount = Float(value("noiseColor", in: settings) / 100)
         }
     }
 
     public func apply(to image: CIImage, settings: DevelopSettings, context: RenderContext) -> CIImage {
-        let luminance = value("LuminanceSmoothing", in: settings) / 100
-        let color = value("ColorNoiseReduction", in: settings) / 100
+        let luminance = value("noiseLuminance", in: settings) / 100
+        let color = value("noiseColor", in: settings) / 100
         var out = image
         if luminance > 0 {
             // The raw engine smooths; Detail and Contrast give back fine and local contrast.
-            let detail = (value("LuminanceNoiseReductionDetail", in: settings) - 50) / 50
-            let contrast = value("LuminanceNoiseReductionContrast", in: settings) / 100
+            let detail = (value("noiseLuminanceDetail", in: settings) - 50) / 50
+            let contrast = value("noiseLuminanceContrast", in: settings) / 100
             if detail != 0 {
                 out = PresenceGroup.localContrast(out, radius: 1.5 * context.scale, amount: detail * 0.6 * luminance)
             }
@@ -58,12 +58,12 @@ public struct DetailGroup: AdjustmentGroup {
             }
         }
         if color > 0 {
-            let smoothness = value("ColorNoiseReductionSmoothness", in: settings) / 100
-            let detail = value("ColorNoiseReductionDetail", in: settings) / 100
+            let smoothness = value("noiseColorSmoothness", in: settings) / 100
+            let detail = value("noiseColorDetail", in: settings) / 100
             out = Self.smoothChroma(out, radius: 10 * smoothness * (1 - 0.7 * detail) * color * context.scale)
         }
-        let amount = value("Sharpness", in: settings) / 100
-        let masking = value("SharpenEdgeMasking", in: settings) / 100
+        let amount = value("sharpening", in: settings) / 100
+        let masking = value("sharpenMasking", in: settings) / 100
         let preview = settings.number(Self.maskPreview) == 1
         guard amount > 0 || preview else { return out }
         let encoded = out.applyingFilter("CILinearToSRGBToneCurve")
@@ -72,8 +72,8 @@ public struct DetailGroup: AdjustmentGroup {
             let white = CIImage(color: CIColor(red: 1, green: 1, blue: 1)).cropped(to: out.extent)
             return (mask ?? white).applyingFilter("CISRGBToneCurveToLinear")
         }
-        let radius = value("SharpenRadius", in: settings) * context.scale
-        let detail = value("SharpenDetail", in: settings) / 100
+        let radius = value("sharpenRadius", in: settings) * context.scale
+        let detail = value("sharpenDetail", in: settings) / 100
         // Low Detail leans on the wide pass (soft, few halos); high Detail adds a fine pass.
         var sharp = PresenceGroup.localContrast(encoded, radius: radius, amount: amount * (1 - 0.6 * detail))
         if detail > 0 {

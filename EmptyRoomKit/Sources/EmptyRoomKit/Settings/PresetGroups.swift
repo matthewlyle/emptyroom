@@ -11,7 +11,6 @@ public enum PresetGroups {
         case "crop": keys.formUnion(CropFrame.keys + [CropOrientation.key])
         case "whiteBalance": keys.insert(WhiteBalanceGroup.mode)
         case "colorMixer": keys.insert(ColorMixerGroup.grayscale)
-        case "calibration": keys.insert("CameraProfile")
         default: break
         }
         return keys

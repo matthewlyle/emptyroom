@@ -7,7 +7,7 @@ final class LaunchTests: XCTestCase {
 
     @MainActor
     func testOpensDarkWindowTitledEmptyRoom() {
-        let app = launchApp(arguments: ["-fixture", "ILCE-7M2", "-panel", "debug", "-settings", #"{"Exposure2012": 0.5}"#])
+        let app = launchApp(arguments: ["-fixture", "ILCE-7M2", "-panel", "debug", "-settings", #"{"exposure": 0.5}"#])
         let window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         XCTAssertTrue((app.staticTexts["launch-fixture"].value as? String ?? "").contains("ILCE-7M2"))

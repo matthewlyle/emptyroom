@@ -1,11 +1,11 @@
 import CoreImage
 
 /// `WhiteBalance` is "As Shot" (default) or "Custom". Temperature and Tint only count when it is
-/// not "As Shot" or when a preset sets them without it, as Lightroom presets do.
+/// not "As Shot" or when they are set without it.
 public struct WhiteBalanceGroup: AdjustmentGroup {
-    public static let temperature = "Temperature"
-    public static let tint = "Tint"
-    public static let mode = "WhiteBalance"
+    public static let temperature = "temperature"
+    public static let tint = "tint"
+    public static let mode = "whiteBalance"
     public static let asShot = "As Shot"
     public static let custom = "Custom"
 

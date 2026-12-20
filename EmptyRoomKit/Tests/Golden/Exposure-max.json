@@ -1,8 +1,8 @@
 {
-  "name": "Highlights2012-min",
+  "name": "Exposure-max",
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
   "settings": {
-    "Highlights2012": -100
+    "exposure": 5
   }
 }

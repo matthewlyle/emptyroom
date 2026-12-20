@@ -8,7 +8,7 @@ final class CompareTests: XCTestCase {
     @MainActor
     func testBeforeAfterAndSplit() throws {
         let (app, _) = try launchApp(
-            fixture: "ILCE-7M2", arguments: ["-settings", #"{"Exposure2012": 0.8, "Contrast2012": 40, "Saturation": -60}"#])
+            fixture: "ILCE-7M2", arguments: ["-settings", #"{"exposure": 0.8, "contrast": 40, "saturation": -60}"#])
         let window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
         sleep(3)

@@ -11,8 +11,8 @@ final class ClippingModel {
 
         init?(key: String) {
             switch key {
-            case "Exposure2012", "Whites2012", "Highlights2012": self = .highlights
-            case "Blacks2012", "Shadows2012": self = .shadows
+            case "exposure", "whites", "highlights": self = .highlights
+            case "blacks", "shadows": self = .shadows
             default: return nil
             }
         }

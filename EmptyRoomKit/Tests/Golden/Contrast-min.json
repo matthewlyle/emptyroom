@@ -1,8 +1,8 @@
 {
-  "name": "Whites2012-max",
+  "name": "Contrast-min",
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
   "settings": {
-    "Whites2012": 100
+    "contrast": -100
   }
 }

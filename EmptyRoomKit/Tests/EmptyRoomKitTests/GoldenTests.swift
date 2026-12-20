@@ -79,7 +79,7 @@ struct GoldenTests {
     /// at a fit scale and at 1:1 shrunk to its size.
     @Test(arguments: RawDecoderTests.fixtures)
     func fitScaleMatchesOneToOneShrunk(fixture: URL) throws {
-        let json = #"{"Exposure2012": 0.5, "Contrast2012": 20, "Sharpness": 80, "SharpenRadius": 1.5, "LuminanceSmoothing": 40, "ColorNoiseReduction": 40}"#
+        let json = #"{"exposure": 0.5, "contrast": 20, "sharpening": 80, "sharpenRadius": 1.5, "noiseLuminance": 40, "noiseColor": 40}"#
         let edited = try JSONDecoder().decode(DevelopSettings.self, from: Data(json.utf8))
         func render(_ settings: DevelopSettings, _ scale: Double) throws -> CGImage {
             try #require(PhotoRenderer.shared.render(at: fixture, settings: settings, scale: scale))

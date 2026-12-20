@@ -12,7 +12,7 @@ final class CopySettingsTests: XCTestCase {
         let other = "ILCE-7M2__DSC1067.ARW"
         try FileManager.default.copyItem(at: source.appending(path: "ILCE-7M2__DSC1066.ARW"), to: dir.appending(path: other))
 
-        let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"Contrast2012":30,"Sharpness":40}"#], in: dir)
+        let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"contrast":30,"sharpening":40}"#], in: dir)
         let window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
 
@@ -69,7 +69,7 @@ final class CopySettingsTests: XCTestCase {
     @MainActor
     func testPasteReachesEverySelectedPhotoAndUndoRevertsAll() throws {
         let (dir, _, b, c) = try threePhotoFolder()
-        let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"Contrast2012":30,"Sharpness":40}"#], in: dir)
+        let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"contrast":30,"sharpening":40}"#], in: dir)
         let window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
 
@@ -90,21 +90,21 @@ final class CopySettingsTests: XCTestCase {
         for photo in [b, c] {
             let s = try XCTUnwrap(sidecar(dir, photo), "\(photo) has no sidecar")
             XCTAssertEqual(s.labels.filter { $0 == "Paste Settings" }.count, 1, "\(photo): \(s.labels)")
-            XCTAssertEqual(s.current["Contrast2012"] as? Double, 30)
-            XCTAssertNil(s.current["Sharpness"], "\(photo) Detail was unticked: \(s.labels) \(s.current)")
+            XCTAssertEqual(s.current["contrast"] as? Double, 30)
+            XCTAssertNil(s.current["sharpening"], "\(photo) Detail was unticked: \(s.labels) \(s.current)")
         }
 
         app.typeKey("z", modifierFlags: .command)
         sleep(2)
         for photo in [b, c] {
-            XCTAssertNil(sidecar(dir, photo)?.current["Contrast2012"], "\(photo) must be back to unedited")
+            XCTAssertNil(sidecar(dir, photo)?.current["contrast"], "\(photo) must be back to unedited")
         }
     }
 
     @MainActor
     func testLastChoiceIsRememberedAndOptionCommandCCopiesWithoutSheet() throws {
         let (dir, _, b, _) = try threePhotoFolder()
-        let args = ["-settings", #"{"Contrast2012":30,"Sharpness":40}"#]
+        let args = ["-settings", #"{"contrast":30,"sharpening":40}"#]
         var (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: args, in: dir)
         var window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
@@ -138,8 +138,8 @@ final class CopySettingsTests: XCTestCase {
         app.typeKey("v", modifierFlags: [.command, .shift])
         sleep(2)
         let s = try XCTUnwrap(sidecar(dir, b))
-        XCTAssertEqual(s.current["Contrast2012"] as? Double, 30)
-        XCTAssertNil(s.current["Sharpness"])
+        XCTAssertEqual(s.current["contrast"] as? Double, 30)
+        XCTAssertNil(s.current["sharpening"])
     }
 
     @MainActor

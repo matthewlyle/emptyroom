@@ -1,40 +1,26 @@
 import CoreImage
 import Foundation
 
-/// Lightroom's tone curve: the parametric sliders plus point curves for RGB and each channel.
+/// The tone curve: point curves for RGB and each channel.
 /// The curves are baked into one 1D texture that `erToneCurve` reads, so a drag only rebuilds a
 /// 1024-texel strip.
 public struct ToneCurveGroup: AdjustmentGroup {
-    public static let rgb = "ToneCurvePV2012"
-    public static let red = "ToneCurvePV2012Red"
-    public static let green = "ToneCurvePV2012Green"
-    public static let blue = "ToneCurvePV2012Blue"
+    public static let rgb = "toneCurve"
+    public static let red = "toneCurveRed"
+    public static let green = "toneCurveGreen"
+    public static let blue = "toneCurveBlue"
     public static let pointKeys = [rgb, red, green, blue]
 
     public let id = "toneCurve"
     public let title = "Tone Curve"
     public var curveKeys: [String] { Self.pointKeys }
-    public let parameters = [
-        AdjustmentParameter("ParametricHighlights", "Highlights", range: -100...100),
-        AdjustmentParameter("ParametricLights", "Lights", range: -100...100),
-        AdjustmentParameter("ParametricDarks", "Darks", range: -100...100),
-        AdjustmentParameter("ParametricShadows", "Shadows", range: -100...100),
-        AdjustmentParameter("ParametricShadowSplit", "Shadow Split", range: 10...50, defaultValue: 25),
-        AdjustmentParameter("ParametricMidtoneSplit", "Midtone Split", range: 25...75, defaultValue: 50),
-        AdjustmentParameter("ParametricHighlightSplit", "Highlight Split", range: 50...90, defaultValue: 75),
-    ]
+    public let parameters: [AdjustmentParameter] = []
 
     public init() {}
 
     public func apply(to image: CIImage, settings: DevelopSettings, context: RenderContext) -> CIImage {
-        let parametric = ParametricCurve(
-            shadows: value("ParametricShadows", in: settings), darks: value("ParametricDarks", in: settings),
-            lights: value("ParametricLights", in: settings), highlights: value("ParametricHighlights", in: settings),
-            shadowSplit: value("ParametricShadowSplit", in: settings),
-            midtoneSplit: value("ParametricMidtoneSplit", in: settings),
-            highlightSplit: value("ParametricHighlightSplit", in: settings))
         let curves = Self.pointKeys.map { PointCurve(settings.values[$0]) }
-        guard let table = CurveTable.build(parametric: parametric, curves: curves) else { return image }
+        guard let table = CurveTable.build(curves: curves) else { return image }
         let lut = CIImage(
             bitmapData: table.withUnsafeBytes { Data($0) }, bytesPerRow: CurveTable.size * 16,
             size: CGSize(width: CurveTable.size, height: 1), format: .RGBAf, colorSpace: nil)
@@ -45,7 +31,7 @@ public struct ToneCurveGroup: AdjustmentGroup {
     }
 }
 
-/// A curve's control points in Lightroom's units: x and y in 0…255, sorted by x, first and last at
+/// A curve's control points in units of x and y in 0…255, sorted by x, first and last at
 /// x = 0 and x = 255. Stored in settings as an array of `[x, y]` pairs; absent means the identity.
 public struct PointCurve: Equatable, Sendable {
     public static let identity = [CGPoint(x: 0, y: 0), CGPoint(x: 255, y: 255)]
@@ -150,56 +136,19 @@ public struct PointCurve: Equatable, Sendable {
     }
 }
 
-/// The four parametric sliders (−100…100) and the three region splits (percent of the range).
-public struct ParametricCurve: Equatable, Sendable {
-    public var shadows = 0.0, darks = 0.0, lights = 0.0, highlights = 0.0
-    public var shadowSplit = 25.0, midtoneSplit = 50.0, highlightSplit = 75.0
-
-    public init(
-        shadows: Double = 0, darks: Double = 0, lights: Double = 0, highlights: Double = 0,
-        shadowSplit: Double = 25, midtoneSplit: Double = 50, highlightSplit: Double = 75
-    ) {
-        (self.shadows, self.darks, self.lights, self.highlights) = (shadows, darks, lights, highlights)
-        (self.shadowSplit, self.midtoneSplit, self.highlightSplit) = (shadowSplit, midtoneSplit, highlightSplit)
-    }
-
-    public var isIdentity: Bool { shadows == 0 && darks == 0 && lights == 0 && highlights == 0 }
-
-    /// Largest shift, as a fraction of the range, a slider at ±100 makes at the middle of its region.
-    static let amplitude = 0.25
-
-    /// The change in y (0…1) at `x` in 0…1. Each region is a smooth bump peaking at its center and
-    /// fading to nothing at its neighbors' centers; black and white stay where they are.
-    func delta(at x: Double) -> Double {
-        let s1 = shadowSplit / 100
-        let s2 = max(midtoneSplit / 100, s1 + 0.05)
-        let s3 = max(highlightSplit / 100, s2 + 0.05)
-        let centers = [0, s1 / 2, (s1 + s2) / 2, (s2 + s3) / 2, (s3 + 1) / 2, 1]
-        let amounts = [0, shadows, darks, lights, highlights, 0]
-        var total = 0.0
-        for k in 1...4 where x > centers[k - 1] && x < centers[k + 1] {
-            let (lo, mid, hi) = (centers[k - 1], centers[k], centers[k + 1])
-            let t = x <= mid ? (x - lo) / (mid - lo) : (hi - x) / (hi - mid)
-            total += amounts[k] / 100 * t * t * (3 - 2 * t)
-        }
-        return total * Self.amplitude
-    }
-}
-
 /// The 1D texture the tone curve kernel reads: RGBA float texels, one curve per channel.
 enum CurveTable {
     static let size = 1024
 
     /// `curves` is RGB master, then red, green, blue. Nil when everything is the identity.
-    static func build(parametric: ParametricCurve, curves: [PointCurve]) -> [Float]? {
-        if parametric.isIdentity && curves.allSatisfy(\.isIdentity) { return nil }
+    static func build(curves: [PointCurve]) -> [Float]? {
+        if curves.allSatisfy(\.isIdentity) { return nil }
         let master = curves[0].isIdentity ? nil : curves[0].evaluator()
         let channels = curves[1...].map { $0.isIdentity ? nil : $0.evaluator() }
         var table = [Float](repeating: 1, count: size * 4)
         for i in 0..<size {
             let x = Double(i) / Double(size - 1)
             var y = x
-            if !parametric.isIdentity { y = min(max(x + parametric.delta(at: x), 0), 1) }
             if let master { y = master(y) }
             for c in 0..<3 {
                 let out = channels[c].map { $0(y) } ?? y

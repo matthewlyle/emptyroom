@@ -22,18 +22,18 @@ struct EffectsTests {
     static func red(_ r: (px: [Float], w: Int, h: Int), _ x: Int, _ y: Int) -> Float { r.px[(y * r.w + x) * 4] }
 
     @Test func vignetteDarkensCornersNotCenter() {
-        let r = Self.render(["PostCropVignetteAmount": -50], width: 300)
+        let r = Self.render(["vignetteAmount": -50], width: 300)
         #expect(Self.red(r, 150, 100) > 0.19)
         #expect(Self.red(r, 2, 2) < 0.15)
     }
 
     @Test func positiveVignetteLightensCorners() {
-        let r = Self.render(["PostCropVignetteAmount": 50], width: 300)
+        let r = Self.render(["vignetteAmount": 50], width: 300)
         #expect(Self.red(r, 2, 2) > 0.25)
     }
 
     @Test func grainIsDeterministic() {
-        let a = Self.render(["GrainAmount": 50], width: 120), b = Self.render(["GrainAmount": 50], width: 120)
+        let a = Self.render(["grainAmount": 50], width: 120), b = Self.render(["grainAmount": 50], width: 120)
         #expect(a.px == b.px)
         #expect(Set(a.px.indices.filter { $0 % 4 == 0 }.map { a.px[$0] }).count > 50)
     }
@@ -41,7 +41,7 @@ struct EffectsTests {
     /// The same grain at 2× the pixels: its statistics match and its spatial scale matches, so
     /// the noise at half resolution is correlated with the downsampled full-size noise.
     @Test func grainScalesWithImageSize() {
-        let small = Self.render(["GrainAmount": 60], width: 300), big = Self.render(["GrainAmount": 60], width: 900)
+        let small = Self.render(["grainAmount": 60], width: 300), big = Self.render(["grainAmount": 60], width: 900)
         func stats(_ r: (px: [Float], w: Int, h: Int)) -> (mean: Double, std: Double, lag1: Double) {
             let v = stride(from: 0, to: r.px.count, by: 4).map { Double(r.px[$0]) }
             let m = v.reduce(0, +) / Double(v.count)

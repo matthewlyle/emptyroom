@@ -3,10 +3,10 @@
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
   "settings": {
-    "SplitToningShadowHue": 220,
-    "SplitToningShadowSaturation": 30,
-    "SplitToningHighlightHue": 40,
-    "SplitToningHighlightSaturation": 20,
-    "SplitToningBalance": 20
+    "gradeShadowHue": 220,
+    "gradeShadowSaturation": 30,
+    "gradeHighlightHue": 40,
+    "gradeHighlightSaturation": 20,
+    "gradeBalance": 20
   }
 }

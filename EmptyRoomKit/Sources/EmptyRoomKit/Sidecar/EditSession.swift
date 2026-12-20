@@ -5,11 +5,17 @@ import Observation
 public enum SidecarNotice: Equatable, Sendable {
     case newerFormat(Int)
     case unreadable(String)
+    /// A format 1 file held settings EmptyRoom no longer has. The photo still edits.
+    case droppedSettings
+
+    /// Whether the photo is shown read-only.
+    public var blocksEditing: Bool { self != .droppedSettings }
 
     public var message: String {
         switch self {
         case .newerFormat: "This photo was edited with a newer EmptyRoom. It's open read-only so those edits aren't overwritten."
         case .unreadable: "This photo's edit file couldn't be read. It's shown unedited and the file is left as it is."
+        case .droppedSettings: "Some older settings (calibration, the parametric curve) are no longer supported and were dropped."
         }
     }
 }
@@ -53,7 +59,9 @@ public final class EditSession {
         switch SidecarFile.load(for: photo) {
         case .none:
             sidecar = Sidecar(date: now())
-        case .loaded(let s): sidecar = s
+        case .loaded(let s):
+            sidecar = s
+            if s.droppedOlderSettings { notice = .droppedSettings }
         case .newer(let format, let current):
             sidecar = Sidecar(date: now())
             sidecar.record(current ?? .default, label: "Newer version", date: now())
@@ -64,7 +72,7 @@ public final class EditSession {
         }
     }
 
-    public var isReadOnly: Bool { notice != nil }
+    public var isReadOnly: Bool { notice?.blocksEditing ?? false }
     public var settings: DevelopSettings { sidecar.current }
     public var canUndo: Bool { !isReadOnly && sidecar.canUndo }
     public var canRedo: Bool { !isReadOnly && sidecar.canRedo }

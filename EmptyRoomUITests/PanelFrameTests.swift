@@ -23,11 +23,11 @@ final class PanelFrameTests: XCTestCase {
         let before = XCTAttachment(screenshot: window.screenshot()); before.name = "before"; before.lifetime = .keepAlways; add(before)
         let adjustmentsFrame = adjustments.frame, histogramFrame = histogram.frame
 
-        let rowKeys = ["Temperature", "Exposure2012", "Contrast2012"]
+        let rowKeys = ["temperature", "exposure", "contrast"]
         let rowFrames = rowKeys.map { (window.sliders["slider-\($0)"].frame, window.textFields["value-\($0)"].frame) }
 
-        for key in ["Temperature", "Tint", "Exposure2012", "Contrast2012", "Highlights2012", "Shadows2012", "Whites2012",
-                    "Blacks2012", "Texture", "Clarity2012", "Dehaze", "Vibrance", "Saturation"] {
+        for key in ["temperature", "tint", "exposure", "contrast", "highlights", "shadows", "whites",
+                    "blacks", "texture", "clarity", "dehaze", "vibrance", "saturation"] {
             let slider = window.sliders["slider-\(key)"]
             guard slider.exists else { continue }
             for position in [0.1, 0.9] {
@@ -51,9 +51,9 @@ final class PanelFrameTests: XCTestCase {
             }
             XCTAssertEqual(adjustments.frame, adjustmentsFrame, "adjustments moved after \(what)")
         }
-        window.sliders["slider-Exposure2012"].click()
+        window.sliders["slider-exposure"].click()
         sleep(1); checkRows("click on Exposure track")
-        window.textFields["value-Exposure2012"].click()
+        window.textFields["value-exposure"].click()
         sleep(1); checkRows("click on Exposure value")
         for _ in 0..<4 { window.typeKey(.tab, modifierFlags: []); sleep(1); checkRows("Tab") }
 

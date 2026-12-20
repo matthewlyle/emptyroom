@@ -23,14 +23,10 @@ catalog, keywords, ratings or search: folders on disk are the organization (see
 - **Light:** white balance (temperature, tint, as shot), exposure, contrast, highlights, shadows,
   whites, blacks.
 - **Presence:** clarity, texture, dehaze, vibrance, saturation.
-- **Tone curve:** RGB and per-channel point curves, plus Lightroom's parametric curve so presets
-  that use it render correctly.
+- **Tone curve:** RGB and per-channel point curves.
 - **Color mixer:** hue, saturation and luminance for 8 color bands. Also black & white with a gray
-  mixer, because presets need it.
-- **Color grading:** shadows, midtones, highlights, blending and balance. Lightroom's older split
-  toning maps onto this.
-- **Calibration:** red/green/blue primaries and shadow tint. There's no panel for it; it exists
-  because presets set it.
+  mixer.
+- **Color grading:** shadows, midtones, highlights, global, blending and balance.
 - **Detail:** sharpening (amount, radius, detail, masking), luminance and color noise reduction.
 - **Effects:** grain (amount, size, roughness), post-crop vignette (amount, midpoint, feather,
   roundness).
@@ -86,19 +82,22 @@ EmptyRoomKit/                 local Swift package, no AppKit/SwiftUI: shareable 
 
 ### Settings model
 
-`DevelopSettings` uses Lightroom's own parameter names and ranges (`Exposure2012`,
-`Contrast2012`, `HueAdjustmentRed`, `ToneCurvePV2012`, `SplitToningShadowHue`,
-`PostCropVignetteAmount`, …). A preset is a partial `DevelopSettings`. Applying one overwrites
-only the keys it sets, exactly as in Lightroom, so preset files, Lightroom `.xmp` sidecars and our
-own sidecars all use one vocabulary and need no translation tables. EmptyRoom-only keys (the LUT
-file and its opacity, the preset amount) live in a separate namespace.
+`DevelopSettings` uses EmptyRoom's own camelCase keys (`exposure`, `contrast`, `hueRed`,
+`toneCurve`, `gradeShadowHue`, `vignetteAmount`, `lut`, …). Settings are a partial dictionary:
+missing keys mean "default", and copying settings overwrites only the keys it sets.
+
+A format 1 sidecar (Lightroom's key names) is read through a key table into these names: every
+setting with a native equivalent carries over in the current settings, each history step and each
+snapshot. Calibration, the parametric curve, process-version and unknown keys are dropped, and the
+photo shows a notice that older settings were dropped. The file stays as it is until the next edit
+writes it as format 2.
 
 ### Sidecar (`*.emptyroom`, JSON)
 
 ```json
 {
-  "format": 1,
-  "current": { "Exposure2012": 0.35, "Contrast2012": 15, "...": "..." },
+  "format": 2,
+  "current": { "exposure": 0.35, "contrast": 15, "...": "..." },
   "history": [
     { "id": "…", "label": "Original", "date": "2026-01-01T10:00:00Z", "settings": {} },
     { "id": "…", "label": "Preset: S - Kodak Portra 400 +", "date": "…", "settings": { "...": "full state" } },
@@ -132,8 +131,8 @@ ARW ─ CIRAWFilter ─────────── exposure, white balance, n
    ─ crop / straighten
    ─ clarity / texture / dehaze ─ local contrast at three radii, scaled to image size
    ─ tone kernel ─────────────── contrast, highlights, shadows, whites, blacks,
-                                 parametric curve + point curves (baked into a 1D curve texture)
-   ─ color kernel ────────────── calibration, color mixer, vibrance / saturation,
+                                 point curves (baked into a 1D curve texture)
+   ─ color kernel ────────────── color mixer, vibrance / saturation,
                                  color grading, black & white mix
    ─ LUT (CIColorCubeWithColorSpace, sRGB)
    ─ sharpening ─ vignette ─ grain (sized relative to the image, so preview matches export)

@@ -7,7 +7,7 @@ final class ClippingTests: XCTestCase {
     /// and each triangle toggles its own overlay.
     @MainActor
     func testJAndTrianglesToggleOverlays() throws {
-        let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"Exposure2012": 3.0}"#])
+        let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"exposure": 3.0}"#])
         let window = app.windows["EmptyRoom"]
         let panel = window.descendants(matching: .any)["histogram-panel"]
         // showHistogram persists in the app's defaults: a run that died while it was off leaves it off.

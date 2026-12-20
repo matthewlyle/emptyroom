@@ -4,12 +4,12 @@ public struct LightGroup: AdjustmentGroup {
     public let id = "light"
     public let title = "Light"
     public let parameters = [
-        AdjustmentParameter("Exposure2012", "Exposure", range: -5...5, step: 0.05, bigStep: 0.5, decimals: 2),
-        AdjustmentParameter("Contrast2012", "Contrast", range: -100...100),
-        AdjustmentParameter("Highlights2012", "Highlights", range: -100...100),
-        AdjustmentParameter("Shadows2012", "Shadows", range: -100...100),
-        AdjustmentParameter("Whites2012", "Whites", range: -100...100),
-        AdjustmentParameter("Blacks2012", "Blacks", range: -100...100),
+        AdjustmentParameter("exposure", "Exposure", range: -5...5, step: 0.05, bigStep: 0.5, decimals: 2),
+        AdjustmentParameter("contrast", "Contrast", range: -100...100),
+        AdjustmentParameter("highlights", "Highlights", range: -100...100),
+        AdjustmentParameter("shadows", "Shadows", range: -100...100),
+        AdjustmentParameter("whites", "Whites", range: -100...100),
+        AdjustmentParameter("blacks", "Blacks", range: -100...100),
     ]
 
     public init() {}
@@ -18,12 +18,12 @@ public struct LightGroup: AdjustmentGroup {
         // Exposure is a multiply in linear light, so it stays out of the raw stage and the decoded
         // raw is reused while the slider moves.
         var image = developed
-        let ev = value("Exposure2012", in: settings)
+        let ev = value("exposure", in: settings)
         if ev != 0 { image = image.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: ev]) }
         guard let table = ToneCurve.table(
-            contrast: value("Contrast2012", in: settings), highlights: value("Highlights2012", in: settings),
-            shadows: value("Shadows2012", in: settings), whites: value("Whites2012", in: settings),
-            blacks: value("Blacks2012", in: settings))
+            contrast: value("contrast", in: settings), highlights: value("highlights", in: settings),
+            shadows: value("shadows", in: settings), whites: value("whites", in: settings),
+            blacks: value("blacks", in: settings))
         else { return image }
         return ToneCurve.apply(table, to: image)
     }

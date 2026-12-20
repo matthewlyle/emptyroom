@@ -3,8 +3,8 @@
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
   "settings": {
-    "HueAdjustmentOrange": 100,
-    "SaturationAdjustmentOrange": 100,
-    "LuminanceAdjustmentOrange": 100
+    "hueOrange": 100,
+    "saturationOrange": 100,
+    "luminanceOrange": 100
   }
 }

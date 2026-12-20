@@ -27,7 +27,7 @@ final class PanelsTests: XCTestCase {
         XCTAssertTrue(window.descendants(matching: .any)["filmstrip"].waitForExistence(timeout: 5))
 
         // Collapsing Light hides its sliders.
-        let contrast = window.sliders["slider-Contrast2012"]
+        let contrast = window.sliders["slider-contrast"]
         XCTAssertTrue(contrast.exists)
         window.buttons["Light, expanded"].click()
         XCTAssertTrue(waitGone(contrast))

@@ -36,7 +36,7 @@ struct ColorMixerTests {
 
     @Test func untouchedBandsStayPut() {
         let before = Self.render(Self.hueRamp())
-        let after = Self.apply(["SaturationAdjustmentOrange": -100, "HueAdjustmentRed": 100])
+        let after = Self.apply(["saturationOrange": -100, "hueRed": 100])
         // Hues 120°…315° (pixels 240…629) are outside Red and Orange's reach: unchanged.
         for i in 240..<630 { #expect(zip(before[i], after[i]).allSatisfy { abs($0 - $1) < 1e-4 }, "pixel \(i)") }
         // The orange center loses all saturation.
@@ -46,7 +46,7 @@ struct ColorMixerTests {
     @Test func noBandingAtBandEdges() {
         // A hue shift of a whole band moves colors by at most 30° across 0.5°-wide steps: neighbors
         // may never jump (a hard band edge would show as a step far above the ramp's own slope).
-        for values in [["HueAdjustmentYellow": 100.0, "HueAdjustmentGreen": -100], ["LuminanceAdjustmentAqua": 100, "SaturationAdjustmentBlue": -100, "HueAdjustmentPurple": 100]] {
+        for values in [["hueYellow": 100.0, "hueGreen": -100], ["luminanceAqua": 100, "saturationBlue": -100, "huePurple": 100]] {
             let out = Self.apply(values)
             var worst: Float = 0
             for i in 1..<Self.width {
@@ -64,7 +64,7 @@ struct ColorMixerTests {
             v[ColorMixerGroup.grayscale] = .bool(true)
             return Self.render(ColorMixerGroup().apply(to: Self.hueRamp(), settings: DevelopSettings(v), context: RenderContext(scale: 1)))
         }
-        let flat = gray([:]), bright = gray(["GrayMixerBlue": 100]), dark = gray(["GrayMixerBlue": -100])
+        let flat = gray([:]), bright = gray(["grayBlue": 100]), dark = gray(["grayBlue": -100])
         #expect(flat[480].allSatisfy { abs($0 - flat[480][0]) < 1e-4 })  // r = g = b
         #expect(bright[480][0] > flat[480][0] * 1.5)
         #expect(dark[480][0] < flat[480][0] * 0.7)

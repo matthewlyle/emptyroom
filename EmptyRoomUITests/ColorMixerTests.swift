@@ -20,15 +20,15 @@ final class ColorMixerTests: XCTestCase {
         XCTAssertTrue(window.buttons["Color Mixer, expanded"].waitForExistence(timeout: 5))
 
         window.radioButtons["Saturation"].click()
-        set(window, "SaturationAdjustmentOrange", "-50")
+        set(window, "saturationOrange", "-50")
         window.radioButtons["Hue"].click()
-        set(window, "HueAdjustmentRed", "30")
+        set(window, "hueRed", "30")
         sleep(1)
         shot(window, "mixer-hsl")
 
         window.checkBoxes["color-mixer-bw"].click()
         window.radioButtons["Gray"].click()
-        set(window, "GrayMixerBlue", "-60")
+        set(window, "grayBlue", "-60")
         sleep(1)
         shot(window, "mixer-bw")
         XCTAssertTrue(window.checkBoxes["targeted-tool"].exists || window.buttons["targeted-tool"].exists

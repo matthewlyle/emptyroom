@@ -4,7 +4,7 @@ import Testing
 
 struct ToneCurveTests {
     @Test func identityBuildsNoTable() {
-        #expect(CurveTable.build(parametric: ParametricCurve(), curves: Array(repeating: PointCurve(), count: 4)) == nil)
+        #expect(CurveTable.build(curves: Array(repeating: PointCurve(), count: 4)) == nil)
     }
 
     @Test func curveRoundTripsThroughSettings() {
@@ -29,17 +29,11 @@ struct ToneCurveTests {
         #expect(c.points.count == 2)
     }
 
-    @Test func tableFollowsPointsAndParametric() throws {
-        var master = PointCurve(points: [CGPoint(x: 0, y: 0), CGPoint(x: 128, y: 192), CGPoint(x: 255, y: 255)])
-        var table = try #require(CurveTable.build(parametric: ParametricCurve(), curves: [master] + Array(repeating: PointCurve(), count: 3)))
+    @Test func tableFollowsPoints() throws {
+        let master = PointCurve(points: [CGPoint(x: 0, y: 0), CGPoint(x: 128, y: 192), CGPoint(x: 255, y: 255)])
+        let table = try #require(CurveTable.build(curves: [master] + Array(repeating: PointCurve(), count: 3)))
         let mid = CurveTable.size / 2
         #expect(abs(Double(table[mid * 4]) - 0.75) < 0.01)
         #expect(table[0] == 0 && table[(CurveTable.size - 1) * 4] == 1)
-        master = PointCurve()
-        table = try #require(CurveTable.build(parametric: ParametricCurve(shadows: 100), curves: Array(repeating: master, count: 4)))
-        let quarter = CurveTable.size / 8  // x ≈ 0.125, middle of the shadows region
-        #expect(Double(table[quarter * 4]) > Double(quarter) / Double(CurveTable.size - 1) + 0.1)
-        #expect(table[0] == 0 && table[(CurveTable.size - 1) * 4] == 1)
-        #expect(abs(Double(table[mid * 4]) - 0.5) < 0.03)
     }
 }

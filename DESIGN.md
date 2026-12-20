@@ -278,7 +278,7 @@ Exposure                         +0.35   ⟲
 - **CMP-SH-4** Section reset sets every setting in the section to its default as one history
   step `<Section> reset`; it is disabled when nothing differs. (T)
 - **CMP-SH-5** Section order: White Balance, Light, Presence, Tone Curve, Color Mixer, Color
-  Grading, Detail, Effects, LUT, in that order; Calibration has no section. Default open: White
+  Grading, Detail, Effects, LUT, in that order. Default open: White
   Balance and Light. (S)
 - **CMP-SH-6** `separator` hairline between sections, inset `m`. (S)
 
@@ -432,8 +432,8 @@ Exposure                         +0.35   ⟲
   it; double-click the crop frame commits; double-click the photo toggles fit ↔ 100%. (T)
 - **BEH-3** Zoom: Space+drag or trackpad pinch zooms, ⌘0 fit, ⌘1 100%, ⌘+ / ⌘− step by ×1.5.
   Pan with drag when zoomed. (T)
-- **BEH-4** Copy/paste: ⌘⇧C opens the group sheet (all groups checked except Crop and
-  Calibration; Crop and Calibration shown unchecked); ⌘⇧V pastes the last chosen groups to the
+- **BEH-4** Copy/paste: ⌘⇧C opens the group sheet (all groups checked except Crop;
+  Crop shown unchecked); ⌘⇧V pastes the last chosen groups to the
   current photo, or the whole selection, as one step `Paste settings`. (T)
 - **BEH-5** Applying to a selection: preset click with several photos selected applies to all of
   them, with a confirmation sheet only for > 20 photos. Undo is per photo. (T)

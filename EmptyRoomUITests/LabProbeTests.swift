@@ -128,7 +128,7 @@ final class LabProbeTests: XCTestCase {
         let (app, window) = try lab()
         window.radioButtons["L1 Rail + pinned"].click()
         window.radioButtons["S2 Bar"].click()
-        let row = element(window, "lab-slider-Exposure2012")
+        let row = element(window, "lab-slider-exposure")
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         func value() -> String { row.value as? String ?? "" }
         XCTAssertEqual(value(), "0.00")

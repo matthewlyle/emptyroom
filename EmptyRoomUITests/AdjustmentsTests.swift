@@ -12,8 +12,8 @@ final class AdjustmentsTests: XCTestCase {
         sleep(2)
         attach(window, "adjustments-rest")
 
-        let value = window.textFields["value-Contrast2012"]
-        let slider = window.sliders["slider-Contrast2012"]
+        let value = window.textFields["value-contrast"]
+        let slider = window.sliders["slider-contrast"]
         XCTAssertTrue(value.exists)
         XCTAssertEqual(value.value as? String, "0")
 

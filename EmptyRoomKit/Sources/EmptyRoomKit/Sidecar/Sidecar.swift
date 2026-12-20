@@ -36,13 +36,18 @@ public struct Snapshot: Codable, Equatable, Identifiable, Sendable {
 /// The contents of a `<raw>.emptyroom` file: current settings, linear history with a cursor, and
 /// snapshots. `history[0]` is always the unedited photo, so undo has somewhere to land.
 public struct Sidecar: Codable, Equatable, Sendable {
-    public static let currentFormat = 1
+    public static let currentFormat = 2
 
     public var format: Int
     public private(set) var current: DevelopSettings
     public private(set) var history: [HistoryStep]
     public private(set) var cursor: Int
     public private(set) var snapshots: [Snapshot]
+    /// True when this was read from a format 1 file that held settings with no native equivalent.
+    /// Not stored.
+    public private(set) var droppedOlderSettings = false
+
+    private enum CodingKeys: String, CodingKey { case format, current, history, cursor, snapshots }
 
     /// A photo with no edits yet.
     public init(date: Date = Date()) {
@@ -62,6 +67,19 @@ public struct Sidecar: Codable, Equatable, Sendable {
         snapshots = try c.decodeIfPresent([Snapshot].self, forKey: .snapshots) ?? []
         guard history.indices.contains(cursor) else {
             throw DecodingError.dataCorruptedError(forKey: .cursor, in: c, debugDescription: "cursor \(cursor) outside history of \(history.count)")
+        }
+        if format < 2 {
+            var dropped = false
+            func migrate(_ settings: DevelopSettings) -> DevelopSettings {
+                let m = SidecarMigration.migrate(settings)
+                dropped = dropped || m.dropped
+                return m.settings
+            }
+            current = migrate(current)
+            for i in history.indices { history[i].settings = migrate(history[i].settings) }
+            for i in snapshots.indices { snapshots[i].settings = migrate(snapshots[i].settings) }
+            format = Self.currentFormat
+            droppedOlderSettings = dropped
         }
     }
 

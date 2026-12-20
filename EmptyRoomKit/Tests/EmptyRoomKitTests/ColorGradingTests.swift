@@ -26,33 +26,16 @@ struct ColorGradingTests {
 
     @Test func shadowsGoBlueAndHighlightsWarm() {
         let out = Self.render(ColorGradingGroup(), [
-            "SplitToningShadowHue": 220, "SplitToningShadowSaturation": 60,
-            "SplitToningHighlightHue": 40, "SplitToningHighlightSaturation": 60,
+            "gradeShadowHue": 220, "gradeShadowSaturation": 60,
+            "gradeHighlightHue": 40, "gradeHighlightSaturation": 60,
         ], [0.01, 0.9])
         #expect(out[0][2] > out[0][0])
         #expect(out[1][0] > out[1][2])
     }
 
-    @Test func untouchedGradingAndCalibrationAreIdentity() {
+    @Test func untouchedGradingIsIdentity() {
         let levels: [Float] = [0.02, 0.2, 0.8]
-        for group: any AdjustmentGroup in [ColorGradingGroup(), CalibrationGroup()] {
-            let out = Self.render(group, ["ColorGradeBlending": 80], levels)
-            for (o, l) in zip(out, levels) { #expect(o.allSatisfy { abs($0 - l) < 1e-5 }) }
-        }
-    }
-
-    @Test func calibrationKeepsNeutralsNeutralExceptShadowTint() {
-        let out = Self.render(CalibrationGroup(), ["RedHue": 100, "BlueSaturation": -80, "GreenHue": -50], [0.5])
-        #expect(out[0].allSatisfy { abs($0 - 0.5) < 1e-4 })
-        let tinted = Self.render(CalibrationGroup(), ["ShadowTint": 100], [0.01, 0.9])
-        #expect(tinted[0][0] > tinted[0][1])
-        #expect(abs(tinted[1][1] - 0.9) < 1e-4)
-    }
-
-    @Test func calibrationSaturationScalesPrimary() {
-        let m = CalibrationGroup.matrix(hue: [0, 0, 0], saturation: [-100, 0, 0])
-        // Pure red keeps less of its lead over green than the identity matrix, and white is preserved.
-        #expect(m[0][0] - m[1][0] < 0.9)
-        for row in m { #expect(abs(row.reduce(0, +) - 1) < 1e-9) }
+        let out = Self.render(ColorGradingGroup(), ["gradeBlending": 80], levels)
+        for (o, l) in zip(out, levels) { #expect(o.allSatisfy { abs($0 - l) < 1e-5 }) }
     }
 }

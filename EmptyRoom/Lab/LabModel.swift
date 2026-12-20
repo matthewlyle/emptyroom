@@ -84,15 +84,15 @@ enum LabRailItem: String, CaseIterable, Identifiable {
     var blocks: [LabBlock] {
         switch self {
         case .light:
-            [.sliders("Light", ["Exposure2012", "Contrast2012", "Highlights2012", "Shadows2012", "Whites2012", "Blacks2012"]),
+            [.sliders("Light", ["exposure", "contrast", "highlights", "shadows", "whites", "blacks"]),
              .toneCurve]
         case .color:
-            [.whiteBalance, .sliders("Saturation", ["Vibrance", "Saturation"]), .mixer, .grading]
+            [.whiteBalance, .sliders("Saturation", ["vibrance", "saturation"]), .mixer, .grading]
         case .effects:
-            [.sliders("Presence", ["Texture", "Clarity2012", "Dehaze"]),
-             .sliders("Vignette", ["PostCropVignetteAmount", "PostCropVignetteMidpoint", "PostCropVignetteFeather",
-                                   "PostCropVignetteRoundness", "PostCropVignetteStyle", "PostCropVignetteHighlightContrast"]),
-             .sliders("Grain", ["GrainAmount", "GrainSize", "GrainFrequency"])]
+            [.sliders("Presence", ["texture", "clarity", "dehaze"]),
+             .sliders("Vignette", ["vignetteAmount", "vignetteMidpoint", "vignetteFeather",
+                                   "vignetteRoundness", "vignetteStyle", "vignetteHighlightContrast"]),
+             .sliders("Grain", ["grainAmount", "grainSize", "grainRoughness"])]
         case .detail:
             [.sliders("Detail", Self.group("detail").parameters.map(\.key))]
         case .lut:

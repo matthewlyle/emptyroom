@@ -36,7 +36,7 @@ struct ExportTests {
     @Test(arguments: RawDecoderTests.fixtures)
     func exportMatchesPreview(fixture: URL) throws {
         var values: [String: JSONValue] = [:]
-        values["Exposure2012"] = .number(0.5)
+        values["exposure"] = .number(0.5)
         let settings = DevelopSettings(values)
         let out = Self.temp.appending(path: "export-\(UUID().uuidString)/\(fixture.deletingPathExtension().lastPathComponent).jpg")
         defer { try? FileManager.default.removeItem(at: out.deletingLastPathComponent()) }
@@ -123,7 +123,7 @@ struct ExportTests {
         defer { try? FileManager.default.removeItem(at: out) }
         let clock = ContinuousClock()
         let took = try clock.measure {
-            try JPEGExporter.export(photo: fixture, settings: DevelopSettings(["Exposure2012": .number(0.5)]),
+            try JPEGExporter.export(photo: fixture, settings: DevelopSettings(["exposure": .number(0.5)]),
                                     options: .init(quality: 90, longEdge: .original), to: out)
         }
         print("EXPORT-SPEED full-resolution a7 III export: \(took)")

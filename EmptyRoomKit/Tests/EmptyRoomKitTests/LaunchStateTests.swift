@@ -4,10 +4,10 @@ import Testing
 
 struct LaunchStateTests {
     @Test func parsesAllThreeArguments() {
-        let state = LaunchState(arguments: ["app", "-fixture", "ILCE-7M2", "-settings", #"{"Exposure2012": 0.5, "Name": "x"}"#, "-panel", "adjustments"])
+        let state = LaunchState(arguments: ["app", "-fixture", "ILCE-7M2", "-settings", #"{"exposure": 0.5, "Name": "x"}"#, "-panel", "adjustments"])
         #expect(state.fixture == "ILCE-7M2")
         #expect(state.panel == "adjustments")
-        #expect(state.settings == ["Exposure2012": .number(0.5), "Name": .string("x")])
+        #expect(state.settings == ["exposure": .number(0.5), "Name": .string("x")])
         #expect(state.settingsError == nil)
     }
 

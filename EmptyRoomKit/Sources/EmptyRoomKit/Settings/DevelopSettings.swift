@@ -1,6 +1,6 @@
 import Foundation
 
-/// A set of develop parameters under Lightroom's own names (`Exposure2012`, `Contrast2012`, …).
+/// A set of develop parameters under EmptyRoom's own names (`exposure`, `contrast`, …).
 /// Missing keys mean "default". The renderer reads only the keys it supports.
 public struct DevelopSettings: Codable, Equatable, Sendable {
     public var values: [String: JSONValue]
@@ -23,7 +23,7 @@ public struct DevelopSettings: Codable, Equatable, Sendable {
         return nil
     }
 
-    /// A Lightroom flag: `True` in an XMP, or 1.
+    /// A flag: `true`, or a nonzero number.
     public func flag(_ key: String) -> Bool {
         switch values[key] {
         case .bool(let b): b

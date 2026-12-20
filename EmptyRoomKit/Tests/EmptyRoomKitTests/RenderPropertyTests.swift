@@ -57,14 +57,13 @@ struct RenderPropertyTests {
 
     /// The tone tools and the value each takes at its minimum and maximum.
     static let toneTools: [(key: String, min: Double, max: Double)] = {
-        let light = LightGroup().parameters, curve = ToneCurveGroup().parameters.filter { $0.key.hasPrefix("Parametric") && !$0.key.hasSuffix("Split") }
-        return (light + curve).map { ($0.key, $0.range.lowerBound, $0.range.upperBound) }
+        LightGroup().parameters.map { ($0.key, $0.range.lowerBound, $0.range.upperBound) }
     }()
 
     // MARK: Exposure
 
     @Test func exposurePlusOneDoublesLinearValues() {
-        let out = Self.render(Self.gray(Self.ramp), DevelopSettings(["Exposure2012": .number(1)]))
+        let out = Self.render(Self.gray(Self.ramp), DevelopSettings(["exposure": .number(1)]))
         for (x, y) in zip(Self.ramp, out) where x > 0 {
             #expect(abs(Double(y.x) / Double(2 * x) - 1) < 0.005, "x=\(x) -> \(y.x)")
         }
@@ -72,7 +71,7 @@ struct RenderPropertyTests {
 
     @Test(arguments: [-5.0, -2, -1, 1, 2, 5])
     func exposureScalesByTwoToTheStops(ev: Double) {
-        let out = Self.render(Self.gray([0.18]), DevelopSettings(["Exposure2012": .number(ev)]))
+        let out = Self.render(Self.gray([0.18]), DevelopSettings(["exposure": .number(ev)]))
         #expect(abs(Double(out[0].x) / (0.18 * pow(2, ev)) - 1) < 0.005)
     }
 
@@ -89,27 +88,18 @@ struct RenderPropertyTests {
 
     @Test(arguments: [-5.0, 5])
     func exposureKeepsGrayNeutral(ev: Double) {
-        let out = Self.render(Self.gray(Self.sortedRamp), DevelopSettings(["Exposure2012": .number(ev)]))
+        let out = Self.render(Self.gray(Self.sortedRamp), DevelopSettings(["exposure": .number(ev)]))
         for y in out { let l = Self.lab(y); #expect(abs(l.y) < 0.5 && abs(l.z) < 0.5) }
     }
 
     // MARK: Monotonic
 
-    /// Known failures: the parametric tone curve's bumps fold the curve back on itself at these
-    /// extremes. Goes away when #101 removes the parametric curve, along with these entries.
-    static let nonMonotonic: Set<String> = [
-        "ParametricHighlights=-100.0", "ParametricLights=-100.0", "ParametricLights=100.0", "ParametricDarks=100.0",
-    ]
-
     @Test(arguments: toneTools.flatMap { t in [(t.key, t.min), (t.key, t.max)] })
     func toneToolIsMonotonicOverRamp(key: String, value: Double) {
         let out = Self.render(Self.gray(Self.sortedRamp), DevelopSettings([key: .number(value)]))
-        func check() {
-            for (n, pair) in zip(out, out.dropFirst()).enumerated() {
-                #expect(pair.1.y >= pair.0.y - 1e-5, "\(key)=\(value) at \(Self.sortedRamp[n]): \(pair.0.y) -> \(pair.1.y)")
-            }
+        for (n, pair) in zip(out, out.dropFirst()).enumerated() {
+            #expect(pair.1.y >= pair.0.y - 1e-5, "\(key)=\(value) at \(Self.sortedRamp[n]): \(pair.0.y) -> \(pair.1.y)")
         }
-        if Self.nonMonotonic.contains("\(key)=\(value)") { withKnownIssue("#101", check) } else { check() }
     }
 
     // MARK: ΔE2000

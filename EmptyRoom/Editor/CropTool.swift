@@ -47,7 +47,7 @@ final class CropModel {
     var showsGrid = false
 
     static let angleParameter = AdjustmentParameter(
-        "CropAngle", "Angle", range: -CropFrame.maxAngle...CropFrame.maxAngle, step: 0.1, bigStep: 1, decimals: 1)
+        "cropAngle", "Angle", range: -CropFrame.maxAngle...CropFrame.maxAngle, step: 0.1, bigStep: 1, decimals: 1)
 
     var ratio: Double? { aspect.ratio(for: frame.imageSize).map { swapped ? 1 / $0 : $0 } }
 

@@ -3,14 +3,14 @@
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
   "settings": {
-    "SplitToningShadowHue": 230,
-    "SplitToningShadowSaturation": 60,
-    "ColorGradeShadowLum": -20,
-    "ColorGradeMidtoneHue": 120,
-    "ColorGradeMidtoneSat": 40,
-    "SplitToningHighlightHue": 35,
-    "SplitToningHighlightSaturation": 60,
-    "ColorGradeHighlightLum": 20,
-    "ColorGradeBlending": 30
+    "gradeShadowHue": 230,
+    "gradeShadowSaturation": 60,
+    "gradeShadowLuminance": -20,
+    "gradeMidtoneHue": 120,
+    "gradeMidtoneSaturation": 40,
+    "gradeHighlightHue": 35,
+    "gradeHighlightSaturation": 60,
+    "gradeHighlightLuminance": 20,
+    "gradeBlending": 30
   }
 }

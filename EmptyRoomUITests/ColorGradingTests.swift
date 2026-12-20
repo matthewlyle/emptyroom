@@ -19,11 +19,11 @@ final class ColorGradingTests: XCTestCase {
         XCTAssertTrue(window.buttons["Color Grading, expanded"].waitForExistence(timeout: 5))
         XCTAssertTrue(window.descendants(matching: .any)["color-wheel"].exists)
 
-        set(window, "SplitToningShadowHue", "220")
-        set(window, "SplitToningShadowSaturation", "30")
+        set(window, "gradeShadowHue", "220")
+        set(window, "gradeShadowSaturation", "30")
         window.radioButtons["Highlights"].click()
-        set(window, "SplitToningHighlightHue", "40")
-        set(window, "SplitToningHighlightSaturation", "20")
+        set(window, "gradeHighlightHue", "40")
+        set(window, "gradeHighlightSaturation", "20")
         sleep(1)
         let attachment = XCTAttachment(screenshot: window.screenshot())
         attachment.name = "color-grading"

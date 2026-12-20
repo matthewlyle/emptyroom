@@ -8,8 +8,8 @@ final class EditorLookTests: XCTestCase {
     @MainActor
     func testPanelsOverBrightAndDarkPhotos() throws {
         for (fixture, name, changed) in [
-            ("DSC0009", "bright", #"{"Exposure2012": 0.5, "Contrast2012": -30}"#),
-            ("ILCE-7M2", "dark", #"{"Exposure2012": -3.0, "Contrast2012": -30}"#),
+            ("DSC0009", "bright", #"{"exposure": 0.5, "contrast": -30}"#),
+            ("ILCE-7M2", "dark", #"{"exposure": -3.0, "contrast": -30}"#),
         ] {
             for (state, settings) in [("rest", nil), ("changed", changed)] {
                 var args: [String] = []

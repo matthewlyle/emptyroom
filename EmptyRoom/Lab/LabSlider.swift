@@ -22,7 +22,7 @@ enum LabTracks {
             return [NSColor(red: 0.25, green: 0.5, blue: 0.95, alpha: 1), NSColor(white: 0.9, alpha: 1), NSColor(red: 0.98, green: 0.7, blue: 0.2, alpha: 1)]
         case WhiteBalanceGroup.tint:
             return [NSColor(red: 0.3, green: 0.8, blue: 0.35, alpha: 1), NSColor(white: 0.6, alpha: 1), NSColor(red: 0.9, green: 0.25, blue: 0.8, alpha: 1)]
-        case "Vibrance", "Saturation":
+        case "vibrance", "saturation":
             return [NSColor(white: 0.5, alpha: 1), NSColor(red: 0.95, green: 0.3, blue: 0.4, alpha: 1)]
         default: break
         }
@@ -34,7 +34,7 @@ enum LabTracks {
             return [NSColor(white: 0.5, alpha: 1), band.flatMap { bandColors[$0] } ?? .systemRed]
         }
         if key.hasSuffix("Hue") { return rainbow(around: nil) }
-        if key.hasSuffix("Sat") || key.hasSuffix("Saturation") { return [NSColor(white: 0.5, alpha: 1), .systemPink] }
+        if key.hasSuffix("Saturation") { return [NSColor(white: 0.5, alpha: 1), .systemPink] }
         return nil
     }
 

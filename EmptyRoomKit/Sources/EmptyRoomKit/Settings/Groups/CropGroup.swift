@@ -5,7 +5,7 @@ import ImageIO
 /// How the photo is turned and flipped before cropping: `quarterTurns` clockwise after an
 /// optional horizontal mirror. Stored as the EXIF orientation number under `Orientation`.
 public struct CropOrientation: Equatable, Sendable {
-    public static let key = "Orientation"
+    public static let key = "orientation"
     public var quarterTurns: Int
     public var mirrored: Bool
 
@@ -88,7 +88,7 @@ public struct CropFrame: Equatable, Sendable {
     // MARK: Settings
 
     /// `HasCrop` marks the keys as set (Lightroom's own flag); the corners and angle follow.
-    public static let keys = ["HasCrop", "CropLeft", "CropTop", "CropRight", "CropBottom", "CropAngle"]
+    public static let keys = ["hasCrop", "cropLeft", "cropTop", "cropRight", "cropBottom", "cropAngle"]
 
     /// Lightroom stores the window as the two diagonal corners of a rectangle in the photo, and
     /// straightening turns the photo about its centre: the window is the box those corners land on.
@@ -96,20 +96,20 @@ public struct CropFrame: Equatable, Sendable {
     /// The frame stored in `settings` for an oriented photo of `imageSize`; the whole photo when unset.
     public init(_ settings: DevelopSettings, imageSize: CGSize) {
         // Lightroom's angle turns the photo counterclockwise; `angle` here turns it clockwise.
-        let angle = -min(max(settings.number("CropAngle") ?? 0, -Self.maxAngle), Self.maxAngle)
+        let angle = -min(max(settings.number("cropAngle") ?? 0, -Self.maxAngle), Self.maxAngle)
         let w = imageSize.width, h = imageSize.height
         func f(_ key: String, _ d: Double) -> Double { settings.number(key) ?? d }
         if angle == 0 {
             func c(_ key: String, _ d: Double) -> Double { min(max(f(key, d), 0), 1) }
-            let l = c("CropLeft", 0), t = c("CropTop", 0)
-            let r = max(c("CropRight", 1), l), b = max(c("CropBottom", 1), t)
+            let l = c("cropLeft", 0), t = c("cropTop", 0)
+            let r = max(c("cropRight", 1), l), b = max(c("cropBottom", 1), t)
             self.init(
                 imageSize: imageSize,
                 center: CGPoint(x: (l + r) / 2 * w, y: (t + b) / 2 * h),
                 size: CGSize(width: (r - l) * w, height: (b - t) * h))
             return
         }
-        let (l, t, r, b) = (f("CropLeft", 0), f("CropTop", 0), f("CropRight", 1), f("CropBottom", 1))
+        let (l, t, r, b) = (f("cropLeft", 0), f("cropTop", 0), f("cropRight", 1), f("cropBottom", 1))
         let middle = Self.turn(CGPoint(x: (l + r) / 2 * w - w / 2, y: (t + b) / 2 * h - h / 2), clockwise: angle)
         let diagonal = Self.turn(CGPoint(x: (r - l) * w, y: (b - t) * h), clockwise: angle)
         self.init(
@@ -129,12 +129,12 @@ public struct CropFrame: Equatable, Sendable {
         let w = imageSize.width, h = imageSize.height
         let middle = Self.turn(CGPoint(x: center.x - w / 2, y: center.y - h / 2), clockwise: -angle)
         let diagonal = Self.turn(CGPoint(x: size.width, y: size.height), clockwise: -angle)
-        settings.values["HasCrop"] = .bool(true)
-        settings.values["CropLeft"] = .number((w / 2 + middle.x - diagonal.x / 2) / w)
-        settings.values["CropTop"] = .number((h / 2 + middle.y - diagonal.y / 2) / h)
-        settings.values["CropRight"] = .number((w / 2 + middle.x + diagonal.x / 2) / w)
-        settings.values["CropBottom"] = .number((h / 2 + middle.y + diagonal.y / 2) / h)
-        if angle != 0 { settings.values["CropAngle"] = .number(-angle) }
+        settings.values["hasCrop"] = .bool(true)
+        settings.values["cropLeft"] = .number((w / 2 + middle.x - diagonal.x / 2) / w)
+        settings.values["cropTop"] = .number((h / 2 + middle.y - diagonal.y / 2) / h)
+        settings.values["cropRight"] = .number((w / 2 + middle.x + diagonal.x / 2) / w)
+        settings.values["cropBottom"] = .number((h / 2 + middle.y + diagonal.y / 2) / h)
+        if angle != 0 { settings.values["cropAngle"] = .number(-angle) }
     }
 
     /// Pixel size of the cropped result.

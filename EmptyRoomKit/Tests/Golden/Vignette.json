@@ -2,5 +2,5 @@
   "name": "Vignette",
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
-  "settings": {"PostCropVignetteAmount": -30}
+  "settings": {"vignetteAmount": -30}
 }

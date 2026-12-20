@@ -131,17 +131,6 @@ namespace coreimage {
         return premultiply(float4(erFromSRGB(o.r), erFromSRGB(o.g), erFromSRGB(o.b), u.a));
     }
 
-    /// Calibration's shadow tint: green (negative) to magenta (positive), fading out by luma 0.35.
-    float4 erShadowTint(sample_t s, float amount) {
-        float4 u = unpremultiply(s);
-        float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
-        float y = clamp(dot(clamp(e, 0.0, 1.0), float3(0.2126, 0.7152, 0.0722)), 0.0, 1.0);
-        float w = 1.0 - smoothstep(0.0, 0.35, y);
-        float d = amount / 100.0 * 0.06 * w;
-        float3 o = float3(e.r + d * 0.5, e.g - d, e.b + d * 0.5);
-        return premultiply(float4(erFromSRGB(o.r), erFromSRGB(o.g), erFromSRGB(o.b), u.a));
-    }
-
     /// Luminance of `image`, chroma of `blurred`.
     float4 erChromaSmooth(sample_t image, sample_t blurred) {
         const float3 w = float3(0.2126, 0.7152, 0.0722);

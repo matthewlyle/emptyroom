@@ -2,5 +2,5 @@
   "name": "LUT-50",
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
-  "settings": {"EmptyRoomLUT": "Teal Orange.cube", "EmptyRoomLUTOpacity": 50}
+  "settings": {"lut": "Teal Orange.cube", "lutOpacity": 50}
 }

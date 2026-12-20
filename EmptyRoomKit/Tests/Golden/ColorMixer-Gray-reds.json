@@ -3,11 +3,11 @@
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
   "settings": {
-    "ConvertToGrayscale": true,
-    "GrayMixerRed": 100,
-    "GrayMixerOrange": 60,
-    "GrayMixerBlue": -100,
-    "GrayMixerAqua": -60,
-    "GrayMixerGreen": -40
+    "grayscale": true,
+    "grayRed": 100,
+    "grayOrange": 60,
+    "grayBlue": -100,
+    "grayAqua": -60,
+    "grayGreen": -40
   }
 }

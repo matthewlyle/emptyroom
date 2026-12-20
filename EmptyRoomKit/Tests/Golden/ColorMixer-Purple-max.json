@@ -3,8 +3,8 @@
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
   "settings": {
-    "HueAdjustmentPurple": 100,
-    "SaturationAdjustmentPurple": 100,
-    "LuminanceAdjustmentPurple": 100
+    "huePurple": 100,
+    "saturationPurple": 100,
+    "luminancePurple": 100
   }
 }

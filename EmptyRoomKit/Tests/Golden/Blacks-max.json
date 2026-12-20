@@ -1,8 +1,8 @@
 {
-  "name": "Contrast2012-min",
+  "name": "Blacks-max",
   "fixture": "ILCE-7M2__DSC1066",
   "scale": 0.125,
   "settings": {
-    "Contrast2012": -100
+    "blacks": 100
   }
 }

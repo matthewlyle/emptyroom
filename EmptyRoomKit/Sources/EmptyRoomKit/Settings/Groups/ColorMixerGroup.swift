@@ -1,17 +1,17 @@
 import CoreImage
 import Foundation
 
-/// Lightroom's color mixer: hue, saturation and luminance for 8 color bands, and black & white with
+/// The color mixer: hue, saturation and luminance for 8 color bands, and black & white with
 /// a gray mixer. One kernel pass (`erColorMixer`) does all of it.
 public struct ColorMixerGroup: AdjustmentGroup {
     public static let bands = ["Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta"]
     /// Hue in degrees at the center of each band; `erColorMixer` uses the same.
     static let centers: [Double] = [0, 30, 60, 120, 180, 240, 275, 315]
-    public static let grayscale = "ConvertToGrayscale"
+    public static let grayscale = "grayscale"
 
     public enum Channel: String, CaseIterable, Identifiable, Sendable {
-        case hue = "HueAdjustment", saturation = "SaturationAdjustment"
-        case luminance = "LuminanceAdjustment", gray = "GrayMixer"
+        case hue = "hue", saturation = "saturation"
+        case luminance = "luminance", gray = "gray"
         public var id: String { rawValue }
         public func key(_ band: String) -> String { rawValue + band }
     }

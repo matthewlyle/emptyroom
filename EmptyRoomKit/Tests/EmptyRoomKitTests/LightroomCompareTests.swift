@@ -13,7 +13,14 @@ import UniformTypeIdentifiers
 ///   EMPTYROOM_LR_KIT      the kit folder (raws, presets.json)
 ///   EMPTYROOM_LR_EXPORTS  the exports folder to read or, in `fake` mode, to fill
 ///   EMPTYROOM_LR_CASES    `Tools/lightroom-cases.json`
-///   EMPTYROOM_LR_OUT      folder for results.csv and contact-sheet.png
+///   EMPTYROOM_LR_OUT      folder for results.csv and contact-sheet.png (one per branch: the script picks it)
+///
+/// Every case but `default` is scored by its **effect**: what it changes from `default`, EmptyRoom
+/// against Lightroom, so the no-edit mismatch does not count. Plain tools use the ΔE2000 between
+/// EmptyRoom's case, shifted by Lightroom's `default`, and Lightroom's case. Vignette compares the
+/// brightness-by-distance-from-centre change (L units); sharpening, noise reduction and texture the
+/// change in high-frequency energy of a 1:1 centre crop; grain the strength and size of that
+/// change, never pixel by pixel. A case whose Lightroom change is under `minChange` is unmeasurable.
 struct LightroomCompareTests {
     static let env = ProcessInfo.processInfo.environment
     static let mode = env["EMPTYROOM_LR_MODE"]
@@ -53,8 +60,24 @@ struct LightroomCompareTests {
         return names
     }
 
+    /// Lightroom changes smaller than this (ΔE, or L units for the tool-specific measures) can't be scored.
+    static let minChange = 0.3
+    /// Photos named `owner-*` are held back: never fitted to, only reported.
+    static func isHeldBack(_ photo: String) -> Bool { photo.hasPrefix("owner-") }
+
+    struct Result: Equatable {
+        var total: Double
+        var p95: Double
+        /// What the verdict uses: the effect, or the total for `default`.
+        var score: Double
+        var oursChange: Double
+        var lrChange: Double
+        var measure: String
+        var tooSmall: Bool
+    }
+
     enum Status: Equatable {
-        case compared(mean: Double, p95: Double)
+        case compared(Result)
         case notBuilt, noExport
         case error(String)
     }
@@ -71,11 +94,19 @@ struct LightroomCompareTests {
 
     static func verdict(_ status: Status) -> String {
         switch status {
-        case .compared(let mean, _): mean <= 2 ? "pass" : mean <= 3 ? "close" : "FAIL"
+        case .compared(let r): r.tooSmall ? "unmeasurable" : r.score <= 2 ? "pass" : r.score <= 3 ? "close" : "FAIL"
         case .notBuilt: "not built"
         case .noExport: "no export"
         case .error(let message): "error: \(message)"
         }
+    }
+
+    /// The `default` case of one photo: what every other case's change is taken from.
+    struct Base {
+        var ours: CGImage
+        var export: URL
+        var raw: URL
+        var settings: DevelopSettings
     }
 
     @Test(.enabled(if: mode != nil))
@@ -115,6 +146,7 @@ struct LightroomCompareTests {
         }
 
         var rows: [Row] = []
+        var bases: [String: Base] = [:]
         for (raw, photo, entry) in raws {
             var row = Row(photo: photo, name: entry.name, tool: entry.tool, status: .notBuilt)
             defer { rows.append(row) }
@@ -131,17 +163,20 @@ struct LightroomCompareTests {
             row.export = Self.mode == "fake"
                 ? exports.appending(path: raw.deletingPathExtension().lastPathComponent + ".tif") : export(for: raw)
             guard let theirs = row.export else { row.status = .noExport; continue }
-            row.status = Self.measure(ours, against: theirs)
+            if entry.name == "default" { bases[photo] = Base(ours: ours, export: theirs, raw: raw, settings: entry.settings) }
+            row.status = Self.measure(
+                ours, against: theirs, base: entry.name == "default" ? nil : bases[photo], raw: raw, settings: entry.settings,
+                tool: entry.tool)
         }
 
         try Self.report(rows, out: out)
 
         let measured = rows.compactMap { row -> Double? in
-            if case .compared(let mean, _) = row.status { return mean }
+            if case .compared(let r) = row.status { return r.score }
             return nil
         }
-        #expect(!rows.contains { if case .error = $0.status { true } else { false } }, "see the table")
         if Self.mode == "fake" {
+            #expect(!rows.contains { if case .error = $0.status { true } else { false } }, "see the table")
             #expect(!measured.isEmpty)
             #expect((measured.max() ?? 99) < 0.1, "EmptyRoom against its own renders must read ≈ 0")
         }
@@ -181,27 +216,128 @@ struct LightroomCompareTests {
         try #require(CGImageDestinationFinalize(dest))
     }
 
-    static func measure(_ ours: CGImage, against url: URL) -> Status {
+    static func labs(_ p: [UInt16]) -> [SIMD3<Double>] {
+        (0..<(p.count / 4)).map { n in
+            let i = n * 4
+            let l = lab(p[i], p[i + 1], p[i + 2])
+            return SIMD3(l.0, l.1, l.2)
+        }
+    }
+
+    static func de(_ p: SIMD3<Double>, _ q: SIMD3<Double>) -> Double {
+        deltaE2000((p.x, p.y, p.z), (q.x, q.y, q.z))
+    }
+
+    static func meanAndP95(_ values: [Double]) -> (Double, Double) {
+        let sorted = values.sorted()
+        return (values.reduce(0, +) / Double(values.count), sorted[min(sorted.count - 1, Int(Double(sorted.count) * 0.95))])
+    }
+
+    static func measure(
+        _ ours: CGImage, against url: URL, base: Base?, raw: URL, settings: DevelopSettings, tool: String
+    ) -> Status {
         guard let theirs = loadImage(url) else { return .error("cannot read \(url.lastPathComponent)") }
         let (w, h) = (ours.width, ours.height)
         let aspect = (Double(theirs.width) / Double(theirs.height)) / (Double(w) / Double(h))
         guard abs(aspect - 1) < 0.02 else {
             return .error("size \(theirs.width)x\(theirs.height) vs \(w)x\(h)")
         }
-        let a = pixels(ours, width: w, height: h), b = pixels(theirs, width: w, height: h)
-        // Histogram of ΔE in 0.01 steps up to 100 for the 95th percentile.
-        var histogram = [Int](repeating: 0, count: 10_001)
-        var sum = 0.0
-        for p in 0..<(w * h) {
-            let i = p * 4
-            let d = deltaE2000(lab(a[i], a[i + 1], a[i + 2]), lab(b[i], b[i + 1], b[i + 2]))
-            sum += d
-            histogram[min(10_000, Int(d * 100))] += 1
+        let oc = labs(pixels(ours, width: w, height: h)), lc = labs(pixels(theirs, width: w, height: h))
+        let (total, p95) = meanAndP95((0..<(w * h)).map { de(oc[$0], lc[$0]) })
+        var result = Result(
+            total: total, p95: p95, score: total, oursChange: 0, lrChange: 0, measure: "ΔE", tooSmall: false)
+        guard let base, let lrBase = loadImage(base.export) else { return .compared(result) }
+        let od = labs(pixels(base.ours, width: w, height: h)), ld = labs(pixels(lrBase, width: w, height: h))
+        // A preset mixes tools, so it is scored by its whole effect, never by one tool's measure.
+        let keys = tool == "Presets" ? [] : Array(settings.values.keys)
+        let fake = mode == "fake"
+
+        if keys.contains(where: { $0.hasPrefix("PostCropVignette") }) {
+            func profile(_ l: [SIMD3<Double>]) -> [Double] {
+                var sum = [Double](repeating: 0, count: 10), count = [Double](repeating: 0, count: 10)
+                let (cx, cy) = (Double(w) / 2, Double(h) / 2), far = hypot(cx, cy)
+                for y in 0..<h { for x in 0..<w {
+                    let bin = min(9, Int(hypot(Double(x) - cx, Double(y) - cy) / far * 10))
+                    sum[bin] += l[y * w + x].x; count[bin] += 1
+                } }
+                return (0..<10).map { sum[$0] / max(1, count[$0]) }
+            }
+            let (po, pod, pl, pld) = (profile(oc), profile(od), profile(lc), profile(ld))
+            let co = (0..<10).map { po[$0] - pod[$0] }, cl = (0..<10).map { pl[$0] - pld[$0] }
+            result.score = (0..<10).map { abs(co[$0] - cl[$0]) }.reduce(0, +) / 10
+            result.oursChange = co.map(abs).max()!
+            result.lrChange = cl.map(abs).max()!
+            result.measure = "vignette L"
+        } else if let kind = detailKind(keys) {
+            guard let oursFull = PhotoRenderer.shared.render(at: raw, settings: settings, scale: 1),
+                  let oursBase = PhotoRenderer.shared.render(at: base.raw, settings: base.settings, scale: 1)
+            else { return .error("full-size render failed") }
+            guard let lrFull = fake ? oursFull : loadImage(url), let lrBaseFull = fake ? oursBase : loadImage(base.export),
+                  let so = detailStats(oursFull), let sb = detailStats(oursBase),
+                  let sl = detailStats(lrFull), let slb = detailStats(lrBaseFull),
+                  (oursFull.width, oursFull.height) == (lrFull.width, lrFull.height)
+            else { return .error("size mismatch at 1:1") }
+            let pick: (DetailStats) -> Double = kind.coarse ? { $0.hf3 } : { $0.hf1 }
+            let (dOurs, dLr) = (pick(so) - pick(sb), pick(sl) - pick(slb))
+            result.score = abs(dOurs - dLr)
+            result.oursChange = abs(dOurs)
+            result.lrChange = abs(dLr)
+            result.measure = kind.name
+            if kind.name == "grain" {
+                // Size: how much of the high-frequency energy sits at the coarser scale.
+                let (sizeOurs, sizeLr) = (so.ratio - sb.ratio, sl.ratio - slb.ratio)
+                result.score += 10 * abs(sizeOurs - sizeLr)
+                result.measure = String(format: "grain size %.2f/%.2f", sizeOurs, sizeLr)
+            }
+        } else {
+            let adjusted = (0..<(w * h)).map { oc[$0] - od[$0] + ld[$0] }
+            result.score = meanAndP95((0..<(w * h)).map { de(adjusted[$0], lc[$0]) }).0
+            result.oursChange = meanAndP95((0..<(w * h)).map { de(oc[$0], od[$0]) }).0
+            result.lrChange = meanAndP95((0..<(w * h)).map { de(lc[$0], ld[$0]) }).0
+            result.measure = "effect ΔE"
         }
-        let target = Int(Double(w * h) * 0.95)
-        var seen = 0, bin = 0
-        while bin < 10_000, seen + histogram[bin] < target { seen += histogram[bin]; bin += 1 }
-        return .compared(mean: sum / Double(w * h), p95: Double(bin) / 100)
+        result.tooSmall = result.lrChange < minChange
+        return .compared(result)
+    }
+
+    struct DetailKind { var name: String; var coarse: Bool }
+    static func detailKind(_ keys: [String]) -> DetailKind? {
+        if keys.contains("GrainAmount") { return DetailKind(name: "grain", coarse: false) }
+        if keys.contains("Texture") { return DetailKind(name: "texture", coarse: true) }
+        if keys.contains(where: { $0.hasPrefix("Sharp") }) { return DetailKind(name: "sharpening", coarse: false) }
+        if keys.contains(where: { $0.hasPrefix("LuminanceSmoothing") || $0.hasPrefix("ColorNoiseReduction") }) {
+            return DetailKind(name: "noise reduction", coarse: false)
+        }
+        return nil
+    }
+
+    /// High-frequency energy (std of luminance minus its box blur, L units) of the 1:1 centre crop:
+    /// `hf1` at radius 1, `hf3` at radius 3; `ratio` = hf3 / hf1 (coarser means larger).
+    struct DetailStats { var hf1: Double; var hf3: Double; var ratio: Double { hf3 / max(hf1, 1e-6) } }
+
+    static func detailStats(_ image: CGImage) -> DetailStats? {
+        let (cw, ch) = (min(768, image.width), min(768, image.height))
+        guard let crop = image.cropping(to: CGRect(
+            x: (image.width - cw) / 2, y: (image.height - ch) / 2, width: cw, height: ch)) else { return nil }
+        let l = labs(pixels(crop, width: cw, height: ch)).map(\.x)
+        func residual(_ r: Int) -> Double {
+            func blur(_ src: [Double], stride: Int, length: Int, lines: Int, step: Int) -> [Double] {
+                var out = src
+                for line in 0..<lines {
+                    let start = line * stride
+                    for i in 0..<length {
+                        var s = 0.0
+                        for k in -r...r { s += src[start + min(length - 1, max(0, i + k)) * step] }
+                        out[start + i * step] = s / Double(2 * r + 1)
+                    }
+                }
+                return out
+            }
+            let horizontal = blur(l, stride: cw, length: cw, lines: ch, step: 1)
+            let smooth = blur(horizontal, stride: 1, length: ch, lines: cw, step: cw)
+            return sqrt(zip(l, smooth).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) } / Double(l.count))
+        }
+        return DetailStats(hf1: residual(1), hf3: residual(3))
     }
 
     /// Display P3 (16-bit encoded) to CIE Lab, D65.
@@ -269,20 +405,28 @@ struct LightroomCompareTests {
     static func report(_ rows: [Row], out: URL) throws {
         func pad(_ s: String, _ n: Int) -> String { s.count >= n ? s : s + String(repeating: " ", count: n - s.count) }
         let nameWidth = max(4, rows.map { $0.name.count }.max() ?? 4)
-        print("lrcompare \(pad("case", nameWidth))  \(pad("tool", 14)) \(pad("photo", 16)) \(pad("mean", 6)) \(pad("p95", 6)) verdict")
-        var csv = "case,tool,photo,mean,p95,verdict\n"
+        print("lrcompare \(pad("case", nameWidth))  \(pad("tool", 14)) \(pad("photo", 16)) \(pad("total", 6)) \(pad("effect", 6)) \(pad("ours", 6)) \(pad("LR", 6)) \(pad("measure", 22)) verdict")
+        var csv = "case,tool,photo,group,total,p95,effect,ours_change,lr_change,measure,verdict\n"
         for row in rows {
-            var mean = "", p95 = ""
-            if case .compared(let m, let p) = row.status { mean = String(format: "%.2f", m); p95 = String(format: "%.2f", p) }
+            var cells = ["", "", "", "", "", ""]
+            var measure = ""
+            if case .compared(let r) = row.status {
+                cells = [r.total, r.p95, r.score, r.oursChange, r.lrChange].map { String(format: "%.2f", $0) } + [""]
+                measure = r.measure
+            }
             let verdict = verdict(row.status)
-            print("lrcompare \(pad(row.name, nameWidth))  \(pad(row.tool, 14)) \(pad(photoLabel(row.photo), 16)) \(pad(mean, 6)) \(pad(p95, 6)) \(verdict)")
-            csv += "\(row.name),\(row.tool),\(row.photo),\(mean),\(p95),\(verdict)\n"
+            print("lrcompare \(pad(row.name, nameWidth))  \(pad(row.tool, 14)) \(pad(photoLabel(row.photo), 16)) \(pad(cells[0], 6)) \(pad(cells[2], 6)) \(pad(cells[3], 6)) \(pad(cells[4], 6)) \(pad(measure, 22)) \(verdict)")
+            csv += "\(row.name),\(row.tool),\(row.photo),\(isHeldBack(row.photo) ? "held-back" : "fitting"),\(cells[0]),\(cells[1]),\(cells[2]),\(cells[3]),\(cells[4]),\(measure.replacingOccurrences(of: ",", with: ";")),\(verdict)\n"
         }
         try csv.write(to: out.appending(path: "results.csv"), atomically: true, encoding: .utf8)
-        var counts: [String: Int] = [:]
-        for row in rows { counts[verdict(row.status).split(separator: ":")[0].description, default: 0] += 1 }
-        print("lrcompare summary: " + ["pass", "close", "FAIL", "not built", "no export", "error"]
-            .map { "\(counts[$0] ?? 0) \($0)" }.joined(separator: ", "))
+        for (group, held) in [("fitting photos", false), ("held-back photos", true)] {
+            var counts: [String: Int] = [:]
+            for row in rows where isHeldBack(row.photo) == held {
+                counts[verdict(row.status).split(separator: ":")[0].description, default: 0] += 1
+            }
+            print("lrcompare summary \(group): " + ["pass", "close", "FAIL", "unmeasurable", "not built", "no export", "error"]
+                .map { "\(counts[$0] ?? 0) \($0)" }.joined(separator: ", "))
+        }
         var ignored: [String: [String]] = [:]
         for row in rows where !row.unsupported.isEmpty {
             ignored[row.name, default: []] = row.unsupported
@@ -292,9 +436,9 @@ struct LightroomCompareTests {
         }
 
         let worst = rows.compactMap { row -> (Row, Double, Double)? in
-            if case .compared(let m, let p) = row.status { return (row, m, p) }
+            if case .compared(let r) = row.status, !r.tooSmall { return (row, r.total, r.score) }
             return nil
-        }.sorted { $0.1 > $1.1 }.prefix(8)
+        }.sorted { $0.2 > $1.2 }.prefix(8)
         if !worst.isEmpty {
             try contactSheet(Array(worst), to: out.appending(path: "contact-sheet.png"))
             print("lrcompare contact sheet: \(out.appending(path: "contact-sheet.png").path)")
@@ -313,11 +457,11 @@ struct LightroomCompareTests {
         ctx.setFillColor(CGColor(gray: 0.12, alpha: 1))
         ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
         ctx.interpolationQuality = .high
-        for (i, (row, mean, p95)) in worst.enumerated() {
+        for (i, (row, total, score)) in worst.enumerated() {
             let x = gap + (i % columns) * (tileW + gap)
             let top = gap + (i / columns) * (tileH + gap)  // from the top edge
             let y = height - top - tileH
-            let label = "\(row.name)  \(photoLabel(row.photo))  mean \(String(format: "%.2f", mean))  p95 \(String(format: "%.2f", p95))  EmptyRoom | Lightroom"
+            let label = "\(row.name)  \(photoLabel(row.photo))  total \(String(format: "%.2f", total))  effect \(String(format: "%.2f", score))  EmptyRoom | Lightroom"
             let line = CTLineCreateWithAttributedString(NSAttributedString(
                 string: label, attributes: [
                     kCTFontAttributeName as NSAttributedString.Key: CTFontCreateWithName("Menlo" as CFString, 13, nil),

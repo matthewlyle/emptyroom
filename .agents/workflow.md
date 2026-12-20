@@ -45,7 +45,15 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
   crop, presets), once exports exist, runs the compare on `origin/main` and on the branch and puts
   both tables in the PR body (cases of its tool before: `not built`, after: a ΔE), plus the
   contact sheet from `~/EmptyRoom Lightroom Kit/compare/`. Mean ΔE2000 ≤ 2 passes, ≤ 3 is close;
-  worse is a Fix unless the issue says why. Until exports exist,
+  worse is a Fix unless the issue says why. Verdicts use each case's **effect ΔE** (what it
+  changes from `default`, EmptyRoom vs Lightroom; the total for `default`), with the tool-specific
+  measures for vignette, sharpening, noise reduction, texture and grain; results go to
+  `~/EmptyRoom Lightroom Kit/compare/<branch or sha>/`.
+  Three rules for any PR that changes renders: (1) show the per-case change against
+  `Tools/lightroom-baseline.csv` (the script prints it and exits non-zero when a case gets
+  worse by more than 0.3) and update the baseline in the PR; (2) the held-back `owner-*` photos
+  must not get worse; (3) a fix is not fitted to the held-back photos: tune on the fixtures,
+  and the owner-photo numbers are only reported. Until exports exist,
   `Tools/lightroom-compare.sh --fake` proves the compare still runs (every case reads 0.00).
   Agents read `~/EmptyRoom Lightroom Kit/` and never write to it except by those two scripts.
 - Look: `Tools/mac-probe.sh <n> <TestClass>` builds the worktree ad-hoc signed as

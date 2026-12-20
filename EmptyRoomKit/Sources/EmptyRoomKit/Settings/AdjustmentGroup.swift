@@ -43,7 +43,7 @@ public protocol AdjustmentGroup: Sendable {
     var id: String { get }
     var title: String { get }
     var parameters: [AdjustmentParameter] { get }
-    /// Settings keys that hold curve points rather than slider values.
+    /// Settings keys that hold something other than a slider value (curve points, a LUT file name).
     var curveKeys: [String] { get }
     /// False for a group a tool owns (Crop): it renders but has no section in the adjustments panel.
     var showsInPanel: Bool { get }
@@ -68,5 +68,5 @@ public extension AdjustmentGroup {
 
 /// Every adjustment group, in panel and render order.
 public enum AdjustmentGroups {
-    public static let all: [any AdjustmentGroup] = [CropGroup(), WhiteBalanceGroup(), LightGroup(), PresenceGroup(), CalibrationGroup(), ToneCurveGroup(), ColorMixerGroup(), ColorGradingGroup(), DetailGroup(), EffectsGroup()]
+    public static let all: [any AdjustmentGroup] = [CropGroup(), WhiteBalanceGroup(), LightGroup(), PresenceGroup(), CalibrationGroup(), ToneCurveGroup(), ColorMixerGroup(), ColorGradingGroup(), LUTGroup(), DetailGroup(), EffectsGroup()]
 }

@@ -15,9 +15,12 @@ final class ImportModel {
     private(set) var isImporting = false
     private(set) var summary: String?
     private(set) var inbox: URL
+    /// The folder LUTs are listed from and added to; `LUTLibrary.shared` follows it.
+    private(set) var lutFolder: URL
 
     @ObservationIgnored private var ledger: ImportLedger
     @ObservationIgnored private let inboxSetting: InboxSetting
+    @ObservationIgnored private let lutSetting: LUTFolderSetting
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var extraCards: [Card] = []
     @ObservationIgnored private let thumbnails = NSCache<NSURL, CGImage>()
@@ -28,6 +31,9 @@ final class ImportModel {
         ledger = ImportLedger(directory: dataDirectory.settings)
         inboxSetting = InboxSetting(directory: dataDirectory.settings)
         inbox = inboxSetting.url
+        lutSetting = LUTFolderSetting(directory: dataDirectory.settings, fallback: dataDirectory.luts)
+        lutFolder = lutSetting.url
+        LUTLibrary.shared.folder = lutFolder
         let center = NSWorkspace.shared.notificationCenter
         for (name, mounted) in [(NSWorkspace.didMountNotification, true), (NSWorkspace.didUnmountNotification, false)] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -151,5 +157,17 @@ final class ImportModel {
     func setInbox(_ url: URL) {
         try? inboxSetting.set(url)
         inbox = inboxSetting.url
+    }
+
+    func chooseLUTFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        try? lutSetting.set(url)
+        lutFolder = lutSetting.url
+        LUTLibrary.shared.folder = lutFolder
     }
 }

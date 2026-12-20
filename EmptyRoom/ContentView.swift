@@ -94,7 +94,9 @@ struct ContentView: View {
                         if showHistogram && session != nil {
                             HistogramPanel(model: clipping)
                         }
-                        AdjustmentsView(settings: settings, photo: browser.selectedPhoto, off: $offSections, maskPreview: $maskPreview)
+                        AdjustmentsView(
+                            settings: settings, photo: browser.selectedPhoto, off: $offSections, maskPreview: $maskPreview,
+                            preview: $presetPreview, lutFolder: importer.lutFolder)
                             .disabled(session?.isReadOnly ?? false)
                     }
                     .panelTransition(from: .trailing)

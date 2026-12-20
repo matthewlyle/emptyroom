@@ -65,7 +65,7 @@ struct EditCommands: Commands {
             }
             .keyboardShortcut(.tab, modifiers: [])
             .disabled(panelsHidden == nil)
-            Picker("Layout", selection: layout ?? .constant(.glass)) {
+            Picker("Layout", selection: layout ?? .constant(.canvas)) {
                 ForEach(EditorLayout.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.inline)

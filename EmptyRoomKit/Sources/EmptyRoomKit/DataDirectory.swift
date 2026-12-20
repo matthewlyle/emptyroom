@@ -5,6 +5,8 @@ import Foundation
 public struct DataDirectory: Sendable {
     public let caches: URL
     public let settings: URL
+    /// The user's own presets, one Lightroom `.xmp` each.
+    public let presets: URL
 
     public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
         #if DEBUG
@@ -12,6 +14,7 @@ public struct DataDirectory: Sendable {
             let root = URL(filePath: override, directoryHint: .isDirectory)
             caches = root.appending(path: "Caches", directoryHint: .isDirectory)
             settings = root.appending(path: "Settings", directoryHint: .isDirectory)
+            presets = root.appending(path: "Presets", directoryHint: .isDirectory)
             return
         }
         #endif
@@ -20,6 +23,7 @@ public struct DataDirectory: Sendable {
             .appending(path: "EmptyRoom", directoryHint: .isDirectory)
         settings = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appending(path: "EmptyRoom", directoryHint: .isDirectory)
+        presets = settings.appending(path: "Presets", directoryHint: .isDirectory)
     }
 
     /// Creates both folders if needed.

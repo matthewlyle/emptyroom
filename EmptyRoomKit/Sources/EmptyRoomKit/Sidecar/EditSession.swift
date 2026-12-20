@@ -36,6 +36,8 @@ public final class EditSession {
     public private(set) var sidecar: Sidecar
     public private(set) var notice: SidecarNotice?
     public private(set) var saveError: String?
+    /// False for a throwaway session (the Debug Design Lab): starts empty and never writes a sidecar.
+    public let persists: Bool
 
     private var applied: AppliedPreset?
 
@@ -49,12 +51,17 @@ public final class EditSession {
 
     public init(
         photo: URL, now: @escaping () -> Date = Date.init,
-        coalesceWindow: TimeInterval = 1, saveDelay: Duration = .milliseconds(500)
+        coalesceWindow: TimeInterval = 1, saveDelay: Duration = .milliseconds(500), persists: Bool = true
     ) {
         self.photo = photo
         self.now = now
         self.coalesceWindow = coalesceWindow
         self.saveDelay = saveDelay
+        self.persists = persists
+        guard persists else {
+            sidecar = Sidecar(date: now())
+            return
+        }
         switch SidecarFile.load(for: photo) {
         case .none:
             sidecar = Sidecar(date: now())
@@ -177,6 +184,7 @@ public final class EditSession {
     }
 
     private func markDirty() {
+        guard persists else { return }
         dirty = true
         guard saveTask == nil else { return }
         saveTask = Task { [weak self, saveDelay] in

@@ -25,6 +25,9 @@ struct ContentView: View {
     @AppStorage("showHistogram") private var showHistogram = true
     @AppStorage("editorLayout") private var layout = EditorLayout.canvas
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if DEBUG
+    @Environment(\.openWindow) private var openWindow
+    #endif
 
     /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.
     private var hiddenBinding: Binding<Bool> {
@@ -204,6 +207,7 @@ struct ContentView: View {
         .task {
             importer.onImported = { browser.open($0) }
             #if DEBUG
+            if launch.panel == "lab" { openWindow(id: "lab") }
             if let i = CommandLine.arguments.firstIndex(of: "-card"), i + 1 < CommandLine.arguments.count {
                 importer.addTestCard(URL(filePath: CommandLine.arguments[i + 1]))
             }

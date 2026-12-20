@@ -87,34 +87,54 @@ public struct CropFrame: Equatable, Sendable {
 
     // MARK: Settings
 
-    public static let keys = ["CropLeft", "CropTop", "CropRight", "CropBottom", "CropAngle"]
+    /// `HasCrop` marks the keys as set (Lightroom's own flag); the corners and angle follow.
+    public static let keys = ["HasCrop", "CropLeft", "CropTop", "CropRight", "CropBottom", "CropAngle"]
 
+    /// Lightroom stores the window as the two diagonal corners of a rectangle in the photo, and
+    /// straightening turns the photo about its centre: the window is the box those corners land on.
+    /// Without an angle that is the rectangle itself.
     /// The frame stored in `settings` for an oriented photo of `imageSize`; the whole photo when unset.
     public init(_ settings: DevelopSettings, imageSize: CGSize) {
-        func f(_ key: String, _ d: Double) -> Double { min(max(settings.number(key) ?? d, 0), 1) }
-        let l = f("CropLeft", 0), t = f("CropTop", 0)
-        let r = max(f("CropRight", 1), l), b = max(f("CropBottom", 1), t)
+        // Lightroom's angle turns the photo counterclockwise; `angle` here turns it clockwise.
+        let angle = -min(max(settings.number("CropAngle") ?? 0, -Self.maxAngle), Self.maxAngle)
+        let w = imageSize.width, h = imageSize.height
+        func f(_ key: String, _ d: Double) -> Double { settings.number(key) ?? d }
+        if angle == 0 {
+            func c(_ key: String, _ d: Double) -> Double { min(max(f(key, d), 0), 1) }
+            let l = c("CropLeft", 0), t = c("CropTop", 0)
+            let r = max(c("CropRight", 1), l), b = max(c("CropBottom", 1), t)
+            self.init(
+                imageSize: imageSize,
+                center: CGPoint(x: (l + r) / 2 * w, y: (t + b) / 2 * h),
+                size: CGSize(width: (r - l) * w, height: (b - t) * h))
+            return
+        }
+        let (l, t, r, b) = (f("CropLeft", 0), f("CropTop", 0), f("CropRight", 1), f("CropBottom", 1))
+        let middle = Self.turn(CGPoint(x: (l + r) / 2 * w - w / 2, y: (t + b) / 2 * h - h / 2), clockwise: angle)
+        let diagonal = Self.turn(CGPoint(x: (r - l) * w, y: (b - t) * h), clockwise: angle)
         self.init(
-            imageSize: imageSize,
-            center: CGPoint(x: (l + r) / 2 * imageSize.width, y: (t + b) / 2 * imageSize.height),
-            size: CGSize(width: (r - l) * imageSize.width, height: (b - t) * imageSize.height),
-            angle: min(max(settings.number("CropAngle") ?? 0, -Self.maxAngle), Self.maxAngle))
+            imageSize: imageSize, center: CGPoint(x: w / 2 + middle.x, y: h / 2 + middle.y),
+            size: CGSize(width: max(diagonal.x, 0), height: max(diagonal.y, 0)), angle: angle)
     }
 
     public var isFull: Bool {
         angle == 0 && size == imageSize && center == CGPoint(x: imageSize.width / 2, y: imageSize.height / 2)
     }
 
-    /// Stores the frame as Lightroom's `CropLeft/Top/Right/Bottom/Angle`, or removes the keys when it is the whole photo.
+    /// Stores the frame as Lightroom's `CropLeft/Top/Right/Bottom/Angle` (see `init(_:imageSize:)`), or
+    /// removes the keys when it is the whole photo.
     public func write(to settings: inout DevelopSettings) {
         for key in Self.keys { settings.values[key] = nil }
         guard !isFull, imageSize.width > 0, imageSize.height > 0 else { return }
         let w = imageSize.width, h = imageSize.height
-        settings.values["CropLeft"] = .number((center.x - size.width / 2) / w)
-        settings.values["CropTop"] = .number((center.y - size.height / 2) / h)
-        settings.values["CropRight"] = .number((center.x + size.width / 2) / w)
-        settings.values["CropBottom"] = .number((center.y + size.height / 2) / h)
-        if angle != 0 { settings.values["CropAngle"] = .number(angle) }
+        let middle = Self.turn(CGPoint(x: center.x - w / 2, y: center.y - h / 2), clockwise: -angle)
+        let diagonal = Self.turn(CGPoint(x: size.width, y: size.height), clockwise: -angle)
+        settings.values["HasCrop"] = .bool(true)
+        settings.values["CropLeft"] = .number((w / 2 + middle.x - diagonal.x / 2) / w)
+        settings.values["CropTop"] = .number((h / 2 + middle.y - diagonal.y / 2) / h)
+        settings.values["CropRight"] = .number((w / 2 + middle.x + diagonal.x / 2) / w)
+        settings.values["CropBottom"] = .number((h / 2 + middle.y + diagonal.y / 2) / h)
+        if angle != 0 { settings.values["CropAngle"] = .number(-angle) }
     }
 
     /// Pixel size of the cropped result.

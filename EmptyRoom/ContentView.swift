@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var session: EditSession?
     @State private var crop = CropModel()
     @State private var compare = CompareModel()
+    @State private var transfer = SettingsTransfer()
 
     @State private var panelsHidden = false
     @State private var exportModel = ExportModel.shared
@@ -154,18 +155,28 @@ struct ContentView: View {
         .background(.black)
         .environment(targeted)
         .environment(clipping)
+        .environment(transfer)
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
         .focusedSceneValue(\.showExport, exportPhotos.isEmpty ? nil : $showingExport)
         .focusedSceneValue(\.cropModel, crop)
         .focusedSceneValue(\.compareModel, compare)
+        .focusedSceneValue(\.settingsTransfer, transfer)
+        .sheet(isPresented: $transfer.showingCopySheet) {
+            if let session {
+                CopySettingsSheet(
+                    settings: session.settings, initial: transfer.lastGroups,
+                    onCopy: { transfer.copy(session, groups: $0); transfer.showingCopySheet = false },
+                    onCancel: { transfer.showingCopySheet = false })
+            }
+        }
         .sheet(isPresented: $showingExport) {
             ExportSheet(photos: exportPhotos, model: exportModel) { showingExport = false }
         }
         .sheet(isPresented: $importer.isPresented) { ImportSheet(model: importer) }
         .sheet(isPresented: $importer.settingsPresented) { SettingsSheet(model: importer) }
-        .onAppear(perform: installTabMonitor)
+        .onAppear { transfer.browser = browser; installTabMonitor() }
         .onDisappear { if let tabMonitor { NSEvent.removeMonitor(tabMonitor) }; tabMonitor = nil }
         .onChange(of: browser.selectedPhoto) { _, url in
             presetPreview = nil

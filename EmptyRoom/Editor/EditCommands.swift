@@ -11,18 +11,31 @@ extension FocusedValues {
 /// Edit > Undo / Redo (⌘Z, ⇧⌘Z) for the open photo's history.
 struct EditCommands: Commands {
     @FocusedValue(\.editSession) private var session
+    @FocusedValue(\.settingsTransfer) private var transfer
     @FocusedValue(\.panelsHidden) private var panelsHidden
     @FocusedValue(\.cropModel) private var crop
     @FocusedValue(\.compareModel) private var compare
 
     var body: some Commands {
         CommandGroup(replacing: .undoRedo) {
-            Button("Undo") { session?.undo() }
+            Button("Undo") { if let session { transfer?.undo(session) ?? session.undo() } }
                 .keyboardShortcut("z")
                 .disabled(!(session?.canUndo ?? false))
-            Button("Redo") { session?.redo() }
+            Button("Redo") { if let session { transfer?.redo(session) ?? session.redo() } }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
                 .disabled(!(session?.canRedo ?? false))
+        }
+        CommandGroup(after: .pasteboard) {
+            Divider()
+            Button("Copy Settings…") { transfer?.showingCopySheet = true }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                .disabled(session == nil || transfer == nil)
+            Button("Copy Settings") { if let session { transfer?.copyWithLastGroups(session) } }
+                .keyboardShortcut("c", modifiers: [.command, .option])
+                .disabled(session == nil || transfer == nil)
+            Button("Paste Settings") { if let session { transfer?.paste(into: session) } }
+                .keyboardShortcut("v", modifiers: [.command, .shift])
+                .disabled(session == nil || session?.isReadOnly == true || transfer?.copied == nil)
         }
         CommandMenu("Crop") {
             Button(crop?.isActive == true ? "Close Crop Tool" : "Crop") {

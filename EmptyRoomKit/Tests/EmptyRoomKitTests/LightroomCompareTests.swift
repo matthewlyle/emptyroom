@@ -333,14 +333,6 @@ struct LightroomCompareTests {
         return .compared(result)
     }
 
-<<<<<<< HEAD
-    /// Detail measures are percent changes of an energy; one percentage point of gap scores this much ΔE-like.
-    static let detailScale = 0.1
-
-    struct DetailKind { var name: String; var picks: [(DetailStats) -> Double] }
-||||||| eef1d20
-    struct DetailKind { var name: String; var coarse: Bool }
-=======
     static let ciContext = CIContext(options: [.workingColorSpace: space, .outputColorSpace: space])
 
     /// Lightroom's `default` export shrunk to `base`'s size like the renders, then cropped by `settings`: `width × height` out.
@@ -353,8 +345,10 @@ struct LightroomCompareTests {
         return ciContext.createCGImage(out, from: out.extent, format: .RGBA16, colorSpace: space)
     }
 
-    struct DetailKind { var name: String; var coarse: Bool }
->>>>>>> 557fa50c26931f2b535ed34ff322d0f0df1a0a4d
+    /// Detail measures are percent changes of an energy; one percentage point of gap scores this much ΔE-like.
+    static let detailScale = 0.1
+
+    struct DetailKind { var name: String; var picks: [(DetailStats) -> Double] }
     static func detailKind(_ keys: [String]) -> DetailKind? {
         if keys.contains("GrainAmount") { return DetailKind(name: "grain", picks: [\.hf1]) }
         if keys.contains("Texture") { return DetailKind(name: "texture", picks: [\.hf3]) }

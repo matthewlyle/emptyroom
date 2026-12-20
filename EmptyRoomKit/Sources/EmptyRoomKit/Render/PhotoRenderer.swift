@@ -21,6 +21,8 @@ public final class PhotoRenderer: @unchecked Sendable {
     /// Fitted once per photo in the background, by `asShotWhiteBalance`.
     private var whiteBalanceModels: [URL: WhiteBalanceModel] = [:]
     private var cached: (url: URL, filter: CIRAWFilter, asShot: (temperature: Float, tint: Float))?
+    /// Correction for the cached photo's camera, if the raw engine's default look needs one.
+    private var profile: CameraProfile?
     /// The raw engine's own noise reduction for the cached photo; settings override it, absent keys restore it.
     private var noiseDefaults: (luminance: Float, color: Float) = (0, 0)
 
@@ -74,6 +76,7 @@ public final class PhotoRenderer: @unchecked Sendable {
     private func decoder(for url: URL) -> (CIRAWFilter, (temperature: Float, tint: Float))? {
         if cached?.url != url {
             cached = CIRAWFilter(imageURL: url).map { (url, $0, ($0.neutralTemperature, $0.neutralTint)) }
+            profile = CameraProfile.forModel(CameraProfile.model(of: url))
             noiseDefaults = cached.map { ($0.filter.luminanceNoiseReductionAmount, $0.filter.colorNoiseReductionAmount) } ?? (0, 0)
         }
         return cached.map { ($0.filter, $0.asShot) }
@@ -125,6 +128,7 @@ public final class PhotoRenderer: @unchecked Sendable {
             guard let developed = develop(filter, key: key) else { return nil }
             image = developed
         }
+        if let profile { image = profile.apply(to: image) }
         let stage = RenderContext(scale: scale)
         for group in AdjustmentGroups.all { image = group.apply(to: image, settings: settings, context: stage) }
         return context.createCGImage(

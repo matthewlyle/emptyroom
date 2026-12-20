@@ -1,5 +1,7 @@
 import EmptyRoomKit
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The bundled preset packs: collapsible, searchable. Hover previews on the photo, click applies.
 struct PresetsView: View {
@@ -7,12 +9,26 @@ struct PresetsView: View {
     /// What the photo shows instead of the session's settings while a row is hovered; never in history.
     @Binding var preview: DevelopSettings?
 
-    @State private var packs: [PresetPack] = []
+    @State private var bundled: [PresetPack] = []
+    @State private var user: [PresetEntry] = []
+    @State private var saving = false
+    @State private var importPlan: UserPresets.ImportPlan?
+    @State private var renaming: PresetEntry?
+    @State private var newName = ""
+    @State private var deleted: UserPresets.Deleted?
+    @State private var problem: String?
+    @State private var dropTargeted = false
     @State private var loaded = false
     @State private var query = ""
     @State private var collapsed: Set<String> = []
     @State private var hovered: String?
     @FocusState private var searching: Bool
+
+    private let store = UserPresets(folder: DataDirectory().presets)
+
+    private var packs: [PresetPack] {
+        (user.isEmpty ? [] : [PresetPack(name: UserPresets.packName, presets: user)]) + bundled
+    }
 
     private static let amount = AdjustmentParameter("PresetAmount", "Amount", range: 0...150, defaultValue: 100)
 
@@ -27,11 +43,24 @@ struct PresetsView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            TextField("Search presets", text: $query)
-                .textFieldStyle(.roundedBorder)
-                .focused($searching)
-                .padding(.horizontal, 12)
-                .accessibilityIdentifier("preset-search")
+            HStack(spacing: 6) {
+                TextField("Search presets", text: $query)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($searching)
+                    .accessibilityIdentifier("preset-search")
+                Menu {
+                    Button("Save Preset…") { saving = true }
+                        .disabled(session.isReadOnly)
+                    Button("Import Presets…") { chooseFiles() }
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .help("Save or import presets")
+                .accessibilityLabel("Add preset")
+                .accessibilityIdentifier("preset-add")
+            }
+            .padding(.horizontal, 12)
             Button("") { searching = true }
                 .keyboardShortcut("f", modifiers: .command)
                 .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
@@ -47,12 +76,38 @@ struct PresetsView: View {
             }
             list
         }
+        .overlay(alignment: .bottom) { undoBar }
+        .overlay { if dropTargeted { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 2).padding(4).allowsHitTesting(false) } }
+        .dropDestination(for: URL.self) { urls, _ in
+            beginImport(urls)
+            return true
+        } isTargeted: { dropTargeted = $0 }
         .task {
             guard !loaded else { return }
+            user = store.load()
+            if let folder = PresetLibrary.bundledFolder() {
+                bundled = await Task.detached { PresetLibrary.load(from: folder) }.value
+            }
             loaded = true
-            guard let folder = PresetLibrary.bundledFolder() else { return }
-            packs = await Task.detached { PresetLibrary.load(from: folder) }.value
         }
+        .sheet(isPresented: $saving) {
+            SavePresetSheet(settings: session.settings, existingNames: user.map(\.name), onSave: save, onCancel: { saving = false })
+        }
+        .alert(duplicateTitle, isPresented: Binding(get: { importPlan?.duplicates.isEmpty == false }, set: { if !$0 { importPlan = nil } })) {
+            Button("Replace") { finishImport(.replace) }
+            Button("Keep Both") { finishImport(.keepBoth) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Replace the existing presets, or keep both? Presets with a new name are imported either way.")
+        }
+        .alert("Rename Preset", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName)
+            Button("Rename") { rename() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Presets", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+            Button("OK") {}
+        } message: { Text(problem ?? "") }
         .onDisappear { preview = nil }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("presets-panel")
@@ -86,7 +141,7 @@ struct PresetsView: View {
                     }
                 }
                 if loaded, shown.isEmpty {
-                    Text(packs.isEmpty ? "No presets bundled" : "No matches")
+                    Text(packs.isEmpty ? "No presets yet" : "No matches")
                         .font(.caption).foregroundStyle(.secondary).padding(12)
                 }
             }
@@ -124,8 +179,111 @@ struct PresetsView: View {
                 clearPreview()
             }
         }
+        .contextMenu {
+            if entry.id.hasPrefix(UserPresets.packName + "/") {
+                Button("Rename…") { newName = entry.name; renaming = entry }
+                Button("Reveal in Finder") { NSWorkspace.shared.activateFileViewerSelecting([store.url(for: entry)]) }
+                Divider()
+                Button("Delete", role: .destructive) { delete(entry) }
+            }
+        }
         .accessibilityIdentifier("preset-\(entry.id)")
         .accessibilityAddTraits(applied ? .isSelected : [])
+    }
+
+    // MARK: User presets
+
+    private var duplicateTitle: String {
+        let names = importPlan?.duplicates.map(\.preset.name) ?? []
+        return names.count == 1 ? "“\(names[0])” already exists" : "\(names.count) presets already exist"
+    }
+
+    @ViewBuilder private var undoBar: some View {
+        if let deleted {
+            HStack {
+                Text("Deleted “\(deleted.name)”").font(.caption).lineLimit(1)
+                Spacer()
+                Button("Undo") { undoDelete() }.buttonStyle(.link).font(.caption)
+                    .accessibilityIdentifier("preset-undo-delete")
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(.regularMaterial, in: .rect(cornerRadius: 10))
+            .padding(8)
+            .task(id: deleted) {
+                try? await Task.sleep(for: .seconds(10))
+                if !Task.isCancelled { self.deleted = nil }
+            }
+        }
+    }
+
+    private func save(name: String, groups: Set<String>) {
+        saving = false
+        do {
+            try store.save(name: name, settings: session.settings, groups: groups)
+            user = store.load()
+            query = ""
+            collapsed.remove(UserPresets.packName)
+        } catch { problem = "Couldn’t save the preset: \(error.localizedDescription)" }
+    }
+
+    private func chooseFiles() {
+        let panel = NSOpenPanel()
+        panel.title = "Import Presets"
+        panel.message = "Choose Lightroom .xmp or .lrtemplate presets, or folders of them."
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowedContentTypes = ["xmp", "lrtemplate"].compactMap { UTType(filenameExtension: $0) } + [.folder]
+        if panel.runModal() == .OK { beginImport(panel.urls) }
+    }
+
+    private func beginImport(_ urls: [URL]) {
+        let plan = store.plan(importing: urls)
+        if plan.fresh.isEmpty, plan.duplicates.isEmpty {
+            problem = "No Lightroom presets found in what you chose."
+            return
+        }
+        if plan.duplicates.isEmpty { importPlan = plan; finishImport(.keepBoth) } else { importPlan = plan }
+    }
+
+    private func finishImport(_ resolution: UserPresets.Resolution) {
+        guard let plan = importPlan else { return }
+        importPlan = nil
+        do {
+            try store.commit(plan, duplicates: resolution)
+            user = store.load()
+            query = ""
+            collapsed.remove(UserPresets.packName)
+        } catch { problem = "Couldn’t import: \(error.localizedDescription)" }
+        if !plan.failed.isEmpty, problem == nil {
+            problem = "\(plan.failed.count) file(s) weren’t readable presets and were skipped."
+        }
+    }
+
+    private func rename() {
+        guard let entry = renaming else { return }
+        renaming = nil
+        let name = newName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, name != entry.name else { return }
+        if user.contains(where: { $0.id != entry.id && $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+            problem = "A user preset named “\(name)” already exists."
+            return
+        }
+        do { try store.rename(entry, to: name); user = store.load() } catch { problem = "Couldn’t rename: \(error.localizedDescription)" }
+    }
+
+    private func delete(_ entry: PresetEntry) {
+        do {
+            deleted = try store.delete(entry)
+            user = store.load()
+            clearPreview()
+        } catch { problem = "Couldn’t delete: \(error.localizedDescription)" }
+    }
+
+    private func undoDelete() {
+        guard let d = deleted else { return }
+        deleted = nil
+        do { try store.restore(d); user = store.load() } catch { problem = "Couldn’t restore: \(error.localizedDescription)" }
     }
 
     private func clearPreview() {

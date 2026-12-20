@@ -56,6 +56,12 @@ public struct LightroomPreset: Equatable, Sendable {
     private static let textKeys: Set<String> = [
         "ProcessVersion", "CameraProfile", "ToneCurveName", "ToneCurveName2012", "WhiteBalance", "LookName", "Look",
     ]
+    /// Describes the preset file, not the photo: never copied onto a photo.
+    static let presetInfoKeys: Set<String> = [
+        "PresetType", "UUID", "SupportsAmount", "SupportsColor", "SupportsMonochrome", "SupportsHighDynamicRange",
+        "SupportsNormalDynamicRange", "SupportsSceneReferred", "SupportsOutputReferred", "RequiresRGBTables",
+        "ShortName", "SortName", "Group", "Cluster", "Description", "Copyright", "Version", "Name",
+    ]
     private static let curveKeys = Set(ToneCurveGroup.pointKeys)
     /// Metadata, switches and tone settings the renderer deliberately ignores; not worth counting as unknown.
     private static let metadataKeys: Set<String> = [
@@ -83,7 +89,7 @@ public struct LightroomPreset: Equatable, Sendable {
         var settings: [String: JSONValue] = [:]
         var info: [String] = []
 
-        for (key, value) in raw where key != "HasSettings" {
+        for (key, value) in raw where key != "HasSettings" && !presetInfoKeys.contains(key) {
             if curveKeys.contains(key) {
                 settings[key] = pointCurve(value)
             } else {

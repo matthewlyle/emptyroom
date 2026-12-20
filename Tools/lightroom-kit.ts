@@ -1,4 +1,5 @@
-import { copyFileSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
 const home = process.env.HOME!;
@@ -12,8 +13,32 @@ const toolsDir = import.meta.dir;
 type Value = number | string | boolean | string[];
 type Settings = Record<string, Value>;
 interface Case { name: string; tool: string; also?: string[]; settings: Settings }
+interface Sweep {
+  name: string; tool: string; also?: string[]; unipolar?: boolean; base?: Settings;
+  keys?: Record<string, number>; key?: string; values?: number[];
+}
 const spec = JSON.parse(readFileSync(join(toolsDir, "lightroom-cases.json"), "utf8")) as
-  { profile: string; processVersion: string; cases: Case[] };
+  { profile: string; processVersion: string; cases: Case[]; sweeps: Sweep[] };
+
+// ---- sweeps: one case per point ----
+const round = (v: number, max: number) => Math.abs(max) <= 10 ? Math.round(v * 100) / 100 : Math.round(v);
+function sweepCases(): Case[] {
+  const out: Case[] = [];
+  for (const s of spec.sweeps) {
+    if (s.key && s.values) {
+      for (const v of s.values) out.push({ name: `sweep-${s.name}-${v}`, tool: s.tool, also: s.also, settings: { ...s.base, [s.key]: v } });
+      continue;
+    }
+    const points = s.unipolar ? [0.1, 0.25, 0.5, 0.75, 1] : [-1, -0.5, -0.25, 0.25, 0.5, 1];
+    for (const f of points) {
+      const settings: Settings = { ...s.base };
+      for (const [k, max] of Object.entries(s.keys!)) settings[k] = round(max * f, max);
+      out.push({ name: `sweep-${s.name}-${f < 0 ? "m" : "p"}${Math.round(Math.abs(f) * 100)}`, tool: s.tool, also: s.also, settings });
+    }
+  }
+  return out;
+}
+const sweeps = sweepCases();
 
 // ---- fixtures: [set, file stem, path] ----
 const fixtures: { set: string; stem: string; path: string }[] = [];
@@ -116,22 +141,30 @@ const spread = <T,>(list: T[], n: number) => list.length <= n ? list : Array.fro
 // ---- build ----
 mkdirSync(kit, { recursive: true });
 mkdirSync(join(kit, "exports"), { recursive: true });
-for (const f of readdirSync(kit)) if (/\.(ARW|xmp)$/i.test(f) || f === "presets.json" || f === "README.txt") rmSync(join(kit, f));
 
+// Adds to the kit: a file that is already there (raw and sidecar) is never rewritten, so what the
+// owner exported once stays valid. Every new raw gets its own ImageUniqueID (md5 of its file name), or
+// Lightroom dedupes the byte-identical copies on import.
+let added = 0;
 const put = (stem: string, rawPath: string, settings: Settings) => {
-  copyFileSync(rawPath, join(kit, `${stem}.ARW`), constants.COPYFILE_FICLONE);
+  const dest = join(kit, `${stem}.ARW`);
+  if (existsSync(dest)) return;
+  copyFileSync(rawPath, dest, constants.COPYFILE_FICLONE);
+  const id = createHash("md5").update(`${stem}.ARW`).digest("hex");
+  const r = Bun.spawnSync(["exiftool", "-q", "-overwrite_original", `-ImageUniqueID=${id}`, dest]);
+  if (r.exitCode !== 0) throw new Error(`exiftool failed on ${dest}: ${r.stderr.toString()}`);
   writeFileSync(join(kit, `${stem}.xmp`), xmp(settings));
+  added++;
 };
 
-let files = 0;
 for (const fx of fixtures) {
-  for (const c of spec.cases) {
+  for (const c of [...spec.cases, ...sweeps]) {
     const on = fx.set === "a7ii" ? fx.stem === "ILCE-7M2__DSC1066" : (c.also ?? []).includes(fx.set);
     if (!on) continue;
     put(`${fx.stem}__${c.name}`, fx.path, c.settings);
-    files++;
   }
 }
+writeFileSync(join(kit, "sweeps.json"), JSON.stringify({ cases: sweeps.map(({ name, tool, settings }) => ({ name, tool, settings })) }, null, 1));
 
 // presets: 10 VSCO + 10 SMAL, evenly spread over the sorted list, on the a7 II fixture
 const warn: string[] = [];
@@ -151,16 +184,73 @@ if (existsSync(presetsDir)) {
       const name = `preset-${slug}-${String(j + 1).padStart(2, "0")}-${title.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40)}`;
       put(`ILCE-7M2__DSC1066__${name}`, fixtures[0].path, settings);
       presetCases.push({ name, tool: "Presets", pack, title, settings });
-      files++;
     });
   }
   writeFileSync(join(kit, "presets.json"), JSON.stringify({ cases: presetCases }, null, 1));
 } else console.warn(`note: ${presetsDir} not found, kit has no preset cases`);
 
-const photos = files;
+const photos = readdirSync(kit).filter(f => /\.ARW$/i.test(f)).length;
 writeFileSync(join(kit, "README.txt"), readme(photos, presetCases.length, fixtures.some(f => f.set === "owner")));
-console.log(`kit: ${kit}\n${photos} photos (${presetCases.length} presets), ${spec.cases.length} cases`);
+console.log(`kit: ${kit}\n${photos} photos (${presetCases.length} presets, ${sweeps.length} sweep cases), ${spec.cases.length} cases; ${added} new files`);
 if (warn.length) console.log(`skipped ${warn.length} non-numeric preset keys, e.g. ${warn.slice(0, 3).join("; ")}`);
+
+// Every raw must be distinct to Lightroom: no two kit files share an md5.
+const seen = new Map<string, string>();
+for (const f of readdirSync(kit).filter(f => /\.ARW$/i.test(f)).sort()) {
+  const sum = createHash("md5").update(readFileSync(join(kit, f))).digest("hex");
+  if (seen.has(sum)) throw new Error(`${f} is byte-identical to ${seen.get(sum)}`);
+  seen.set(sum, f);
+}
+console.log(`${seen.size} raws, all distinct md5`);
+
+if (args.includes("--chart-trial")) chartTrial();
+
+// ---- chart trial: two synthetic files, to see whether Lightroom (cloud) applies a sidecar to a non-raw ----
+function tiff16(w: number, h: number, pixel: (x: number, y: number) => [number, number, number]): Buffer {
+  const data = Buffer.alloc(w * h * 6);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = pixel(x, y);
+    for (let c = 0; c < 3; c++) data.writeUInt16LE(Math.round(p[c] * 65535), (y * w + x) * 6 + c * 2);
+  }
+  const entries: [number, number, number, number][] = [ // tag, type (3 SHORT, 4 LONG), count, value
+    [256, 4, 1, w], [257, 4, 1, h], [258, 3, 3, 0], [259, 3, 1, 1], [262, 3, 1, 2], [273, 4, 1, 0], [277, 3, 1, 3],
+    [278, 4, 1, h], [279, 4, 1, data.length], [284, 3, 1, 1],
+  ];
+  const ifdAt = 8 + data.length, bitsAt = ifdAt + 2 + entries.length * 12 + 4;
+  const head = Buffer.alloc(8); head.write("II"); head.writeUInt16LE(42, 2); head.writeUInt32LE(ifdAt, 4);
+  const ifd = Buffer.alloc(bitsAt - ifdAt + 6); ifd.writeUInt16LE(entries.length, 0);
+  entries.forEach(([tag, type, count, value], i) => {
+    const o = 2 + i * 12;
+    ifd.writeUInt16LE(tag, o); ifd.writeUInt16LE(type, o + 2); ifd.writeUInt32LE(count, o + 4);
+    if (type === 3 && count === 1) ifd.writeUInt16LE(value, o + 8); else ifd.writeUInt32LE(tag === 273 ? 8 : tag === 258 ? bitsAt : value, o + 8);
+  });
+  for (let c = 0; c < 3; c++) ifd.writeUInt16LE(16, bitsAt - ifdAt + c * 2);
+  return Buffer.concat([head, data, ifd]);
+}
+
+function chartTrial() {
+  const dir = join(kit, "chart-trial");
+  mkdirSync(dir, { recursive: true });
+  // Gray ramp: 17 steps 0..100%. Colour grid: 6 hues x 5 saturation/lightness rows.
+  const ramp = (x: number, _y: number): [number, number, number] => { const v = Math.min(16, Math.floor((x / 1700) * 17)) / 16; return [v, v, v]; };
+  const hsl = (h: number, s: number, l: number): [number, number, number] => {
+    const a = s * Math.min(l, 1 - l), f = (n: number) => { const k = (n + h / 30) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+    return [f(0), f(8), f(4)];
+  };
+  const grid = (x: number, y: number): [number, number, number] => {
+    const col = Math.min(11, Math.floor(x / 200)), row = Math.min(4, Math.floor(y / 200));
+    return hsl(col * 30, [0.25, 0.5, 0.75, 1, 1][row], [0.5, 0.5, 0.5, 0.5, 0.3][row]);
+  };
+  const files: [string, Buffer, Settings][] = [
+    ["chart-gray-ramp", tiff16(1700, 400, ramp), { Exposure2012: 1, Contrast2012: 50 }],
+    ["chart-color-grid", tiff16(2400, 1000, grid), { Saturation: -50, Vibrance: 50, Temperature: 4000, WhiteBalance: "Custom", Tint: 0 }],
+  ];
+  for (const [stem, data, settings] of files) {
+    writeFileSync(join(dir, `${stem}.tif`), data);
+    writeFileSync(join(dir, `${stem}.xmp`), xmp(settings));
+  }
+  console.log(`chart trial: ${dir} (${files.map(f => f[0]).join(", ")})`);
+}
 
 function readme(n: number, presets: number, owner: boolean): string {
   return `EMPTYROOM LIGHTROOM KIT
@@ -216,13 +306,15 @@ STEPS, Lightroom Classic (use this if you have it)
 STEPS, Lightroom (the cloud app, no Classic)
 --------------------------------------------
 Lightroom (cloud) has no TIFF export, so the result is a little less exact (8-bit JPEG).
+Every raw in this folder has its own ImageUniqueID, so Lightroom imports all ${n} and does not
+merge look-alike copies; the photo count after import must read ${n}.
 1. In Lightroom, Add Photos > From Folder... pick ~/EmptyRoom Lightroom Kit (not exports/).
    If asked, do not apply a preset or copyright and do not delete originals.
 2. Check as in step 6 above: __exposure-max shows Exposure +5.00 and __wb-cool Temp 3000 in
    Edit > Light / Color. If the settings did not come through, stop and tell the lead.
 3. Select all photos in the grid, then Share icon > Export... (Cmd+Shift+E).
-4. File Settings: File Type JPG, Quality 100, Color Space Display P3 (else sRGB), Size
-   Maximum Available (full size), Resolution leave, Metadata leave. Name: Filename.
+4. File Settings: File Type JPG, Quality 100, Color Space sRGB, Size Maximum Available (full
+   size), Resolution leave, Metadata leave. Name: Filename (the original file names).
 5. Export to any folder, then move all the .jpg files into
        ~/EmptyRoom Lightroom Kit/exports/
    without renaming them.

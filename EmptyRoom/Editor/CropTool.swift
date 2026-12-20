@@ -58,7 +58,7 @@ final class CropModel {
         orientation = CropOrientation(session.settings)
         cameraCrop = CameraCrop(at: session.photo)
         sensorSize = raw
-        sensorFrame = CameraCrop.showsSensor(session.settings)
+        sensorFrame = cameraCrop != nil && CameraCrop.addressesSensor(session.settings)
         frame = CropFrame(session.settings, imageSize: orientation.orientedSize(baseSize))
         aspect = frame.isFull ? .original : .free
         swapped = false
@@ -77,9 +77,15 @@ final class CropModel {
     /// Writes the draft to the photo as one history step.
     func commit(_ session: EditSession, label: String = "Crop") {
         var settings = session.settings
-        frame.write(to: &settings)
         orientation.write(to: &settings)
-        settings.values[CameraCrop.key] = sensorFrame && cameraCrop != nil ? .number(1) : nil
+        // Corners are fractions of the whole sensor: a frame drawn on the camera's frame moves onto it.
+        if let cameraCrop, !sensorFrame, !frame.isFull {
+            let sensor = orientation.orientedSize(sensorSize)
+            let camera = orientation.orientedSize(cameraCrop.size(of: sensorSize, settings: .default))
+            frame.placed(in: sensor, at: CameraCrop.origin(of: camera, in: sensor)).write(to: &settings)
+        } else {
+            frame.write(to: &settings, force: sensorFrame)
+        }
         session.edit(settings, label: label)
         cancel()
     }
@@ -93,7 +99,7 @@ final class CropModel {
         var s = settings
         for key in CropFrame.keys { s.values[key] = nil }
         orientation.write(to: &s)
-        s.values[CameraCrop.key] = sensorFrame && cameraCrop != nil ? .number(1) : nil
+        if sensorFrame { s.values["HasCrop"] = .bool(true) }
         return s
     }
 
@@ -103,7 +109,7 @@ final class CropModel {
 
     /// Back to the whole sensor: no crop, no angle, no turn, and the camera's aspect crop undone.
     func reset() {
-        sensorFrame = true
+        sensorFrame = cameraCrop != nil
         orientation = CropOrientation()
         frame = .full(baseSize)
         aspect = .original

@@ -122,11 +122,10 @@ public struct CropFrame: Equatable, Sendable {
     }
 
     /// Stores the frame as Lightroom's `CropLeft/Top/Right/Bottom/Angle` (see `init(_:imageSize:)`), or
-    /// removes the keys when it is the whole photo. `force` writes them even then: the whole photo
-    /// is a crop when the photo opens cropped by the camera.
-    public func write(to settings: inout DevelopSettings, force: Bool = false) {
+    /// removes the keys when it is the whole photo.
+    public func write(to settings: inout DevelopSettings) {
         for key in Self.keys { settings.values[key] = nil }
-        guard force || !isFull, imageSize.width > 0, imageSize.height > 0 else { return }
+        guard !isFull, imageSize.width > 0, imageSize.height > 0 else { return }
         let w = imageSize.width, h = imageSize.height
         let middle = Self.turn(CGPoint(x: center.x - w / 2, y: center.y - h / 2), clockwise: -angle)
         let diagonal = Self.turn(CGPoint(x: size.width, y: size.height), clockwise: -angle)
@@ -136,13 +135,6 @@ public struct CropFrame: Equatable, Sendable {
         settings.values["CropRight"] = .number((w / 2 + middle.x + diagonal.x / 2) / w)
         settings.values["CropBottom"] = .number((h / 2 + middle.y + diagonal.y / 2) / h)
         if angle != 0 { settings.values["CropAngle"] = .number(-angle) }
-    }
-
-    /// This frame in a larger photo whose top left lies `origin` pixels from the frame's own.
-    public func placed(in imageSize: CGSize, at origin: CGPoint) -> CropFrame {
-        CropFrame(
-            imageSize: imageSize, center: CGPoint(x: center.x + origin.x, y: center.y + origin.y), size: size,
-            angle: angle)
     }
 
     /// Pixel size of the cropped result.

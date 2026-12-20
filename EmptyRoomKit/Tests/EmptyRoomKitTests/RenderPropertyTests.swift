@@ -145,9 +145,9 @@ struct RenderPropertyTests {
     @Test func deltaE2000ReproducesSharmaTestData() {
         #expect(Self.sharma.count == 34)
         for (n, r) in Self.sharma.enumerated() {
-            let got = LightroomCompareTests.deltaE2000((r.0, r.1, r.2), (r.3, r.4, r.5))
+            let got = ColorDifference.deltaE2000((r.0, r.1, r.2), (r.3, r.4, r.5))
             #expect(abs(got - r.6) < 0.00005, "pair \(n + 1): \(got) vs \(r.6)")
-            let back = LightroomCompareTests.deltaE2000((r.3, r.4, r.5), (r.0, r.1, r.2))
+            let back = ColorDifference.deltaE2000((r.3, r.4, r.5), (r.0, r.1, r.2))
             #expect(abs(back - r.6) < 0.00005, "pair \(n + 1) reversed: \(back) vs \(r.6)")
         }
     }

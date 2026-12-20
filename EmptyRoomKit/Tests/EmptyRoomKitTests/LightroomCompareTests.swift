@@ -20,8 +20,10 @@ import UniformTypeIdentifiers
 /// against Lightroom, so the no-edit mismatch does not count. Plain tools use the ΔE2000 between
 /// EmptyRoom's case, shifted by Lightroom's `default`, and Lightroom's case. Vignette compares the
 /// brightness-by-distance-from-centre change (L units); sharpening, noise reduction and texture the
-/// change in high-frequency energy of a 1:1 centre crop; grain the strength and size of that
-/// change, never pixel by pixel. A case whose Lightroom change is under `minChange` is unmeasurable.
+/// percent change in a 1:1 centre crop's high-frequency energy (noise reduction: of the noise in its
+/// flat areas); grain the strength and size of that change, never pixel by pixel. A case whose
+/// Lightroom change is under `minChange` is unmeasurable, except the detail measures, which score the
+/// gap between the two percent changes.
 struct LightroomCompareTests {
     static let env = ProcessInfo.processInfo.environment
     static let mode = env["EMPTYROOM_LR_MODE"]
@@ -292,22 +294,29 @@ struct LightroomCompareTests {
                   let oursBase = PhotoRenderer.shared.render(at: base.raw, settings: base.settings, scale: 1)
             else { return .error("full-size render failed") }
             guard let lrFull = fake ? oursFull : loadImage(url), let lrBaseFull = fake ? oursBase : loadImage(base.export),
-                  let so = detailStats(oursFull), let sb = detailStats(oursBase),
-                  let sl = detailStats(lrFull), let slb = detailStats(lrBaseFull),
+                  let so = detailStats(oursFull, base: oursBase), let sb = detailStats(oursBase, base: oursBase),
+                  let sl = detailStats(lrFull, base: lrBaseFull), let slb = detailStats(lrBaseFull, base: lrBaseFull),
                   (oursFull.width, oursFull.height) == (lrFull.width, lrFull.height)
             else { return .error("size mismatch at 1:1") }
-            let pick: (DetailStats) -> Double = kind.coarse ? { $0.hf3 } : { $0.hf1 }
-            let (dOurs, dLr) = (pick(so) - pick(sb), pick(sl) - pick(slb))
-            result.score = abs(dOurs - dLr)
+            // Percent change of the measured energy from `default`: the same slider is a few percent
+            // of a busy photo's energy and most of a flat one's, so absolute units hide small tools.
+            func change(_ now: DetailStats, _ was: DetailStats) -> Double {
+                kind.picks.map { 100 * (($0(now) - $0(was)) / max($0(was), 1e-6)) }.reduce(0, +) / Double(kind.picks.count)
+            }
+            let (dOurs, dLr) = (change(so, sb), change(sl, slb))
+            result.score = abs(dOurs - dLr) * detailScale
             result.oursChange = abs(dOurs)
             result.lrChange = abs(dLr)
-            result.measure = kind.name
+            result.measure = kind.name + " %"
             if kind.name == "grain" {
                 // Size: how much of the high-frequency energy sits at the coarser scale.
                 let (sizeOurs, sizeLr) = (so.ratio - sb.ratio, sl.ratio - slb.ratio)
                 result.score += 10 * abs(sizeOurs - sizeLr)
-                result.measure = String(format: "grain size %.2f/%.2f", sizeOurs, sizeLr)
+                result.measure = String(format: "grain %% size %.2f/%.2f", sizeOurs, sizeLr)
             }
+            // A percent change is scored as the gap between the two sides, so a tool Lightroom leaves
+            // unchanged still scores (EmptyRoom changing it is the gap): never unmeasurable.
+            return .compared(result)
         } else {
             // A gray render has no chroma to carry the default's color error, so only lightness is
             // moved by the effect; a and b are compared as rendered (both should be zero).
@@ -338,44 +347,86 @@ struct LightroomCompareTests {
         return ciContext.createCGImage(out, from: out.extent, format: .RGBA16, colorSpace: space)
     }
 
-    struct DetailKind { var name: String; var coarse: Bool }
+    /// Detail measures are percent changes of an energy; one percentage point of gap scores this much ΔE-like.
+    static let detailScale = 0.1
+
+    struct DetailKind { var name: String; var picks: [(DetailStats) -> Double] }
     static func detailKind(_ keys: [String]) -> DetailKind? {
-        if keys.contains("GrainAmount") { return DetailKind(name: "grain", coarse: false) }
-        if keys.contains("Texture") { return DetailKind(name: "texture", coarse: true) }
-        if keys.contains(where: { $0.hasPrefix("Sharp") }) { return DetailKind(name: "sharpening", coarse: false) }
-        if keys.contains(where: { $0.hasPrefix("LuminanceSmoothing") || $0.hasPrefix("ColorNoiseReduction") }) {
-            return DetailKind(name: "noise reduction", coarse: false)
-        }
-        return nil
+        if keys.contains("GrainAmount") { return DetailKind(name: "grain", picks: [\.hf1]) }
+        if keys.contains("Texture") { return DetailKind(name: "texture", picks: [\.hf3]) }
+        if keys.contains(where: { $0.hasPrefix("Sharp") }) { return DetailKind(name: "sharpening", picks: [\.hf1]) }
+        var noise: [(DetailStats) -> Double] = []
+        if keys.contains("LuminanceSmoothing") { noise.append(\.flatL) }
+        if keys.contains("ColorNoiseReduction") { noise.append(\.flatC) }
+        return noise.isEmpty ? nil : DetailKind(name: "noise reduction", picks: noise)
     }
 
-    /// High-frequency energy (std of luminance minus its box blur, L units) of the 1:1 centre crop:
-    /// `hf1` at radius 1, `hf3` at radius 3; `ratio` = hf3 / hf1 (coarser means larger).
-    struct DetailStats { var hf1: Double; var hf3: Double; var ratio: Double { hf3 / max(hf1, 1e-6) } }
+    /// What the 1:1 centre crop says about detail, in L units (a, b for chroma):
+    /// `hf1`, `hf3` the std of luminance minus its box blur at radius 1 and 3 (all structure and noise);
+    /// `ratio` = hf3 / hf1 (coarser means larger); `flatL`, `flatC` the same radius-1 residual of
+    /// luminance and of chroma, over the flat pixels only, where it is noise and nothing else.
+    struct DetailStats {
+        var hf1: Double, hf3: Double, flatL: Double, flatC: Double
+        var ratio: Double { hf3 / max(hf1, 1e-6) }
+    }
 
-    static func detailStats(_ image: CGImage) -> DetailStats? {
+    /// Box blur of radius `r` over a `w × h` plane, edges clamped.
+    static func boxBlur(_ src: [Double], w: Int, h: Int, r: Int) -> [Double] {
+        func pass(_ src: [Double], stride: Int, length: Int, lines: Int, step: Int) -> [Double] {
+            var out = src
+            for line in 0..<lines {
+                let start = line * stride
+                for i in 0..<length {
+                    var s = 0.0
+                    for k in -r...r { s += src[start + min(length - 1, max(0, i + k)) * step] }
+                    out[start + i * step] = s / Double(2 * r + 1)
+                }
+            }
+            return out
+        }
+        return pass(pass(src, stride: w, length: w, lines: h, step: 1), stride: 1, length: h, lines: w, step: w)
+    }
+
+    /// The flat pixels of a plane: where its radius-2 blur differs by under `flatLimit` L units
+    /// from the blur 4 px to either side, across and down. Edges and texture leave out; noise stays.
+    static let flatLimit = 1.5
+    static func flatMask(_ l: [Double], w: Int, h: Int) -> [Bool] {
+        let s = boxBlur(l, w: w, h: h, r: 2)
+        var mask = [Bool](repeating: false, count: w * h)
+        for y in 4..<(h - 4) { for x in 4..<(w - 4) {
+            let i = y * w + x
+            mask[i] = abs(s[i + 4] - s[i - 4]) + abs(s[i + 4 * w] - s[i - 4 * w]) < flatLimit
+        } }
+        return mask
+    }
+
+    /// The 1:1 centre crop's Lab pixels.
+    static func detailPlanes(_ image: CGImage) -> (w: Int, h: Int, lab: [SIMD3<Double>])? {
         let (cw, ch) = (min(768, image.width), min(768, image.height))
         guard let crop = image.cropping(to: CGRect(
             x: (image.width - cw) / 2, y: (image.height - ch) / 2, width: cw, height: ch)) else { return nil }
-        let l = labs(pixels(crop, width: cw, height: ch)).map(\.x)
-        func residual(_ r: Int) -> Double {
-            func blur(_ src: [Double], stride: Int, length: Int, lines: Int, step: Int) -> [Double] {
-                var out = src
-                for line in 0..<lines {
-                    let start = line * stride
-                    for i in 0..<length {
-                        var s = 0.0
-                        for k in -r...r { s += src[start + min(length - 1, max(0, i + k)) * step] }
-                        out[start + i * step] = s / Double(2 * r + 1)
-                    }
-                }
-                return out
+        return (cw, ch, labs(pixels(crop, width: cw, height: ch)))
+    }
+
+    /// `base` is the same side's `default` render: its flat pixels are the ones measured in both images,
+    /// so the noise level is read where the picture has no structure, whatever the case does to it.
+    static func detailStats(_ image: CGImage, base: CGImage) -> DetailStats? {
+        guard let (w, h, lab) = detailPlanes(image), let (bw, bh, baseLab) = detailPlanes(base),
+              (w, h) == (bw, bh) else { return nil }
+        let mask = flatMask(baseLab.map(\.x), w: w, h: h)
+        func rms(_ plane: [Double], r: Int, only: [Bool]? = nil) -> Double {
+            let smooth = boxBlur(plane, w: w, h: h, r: r)
+            var sum = 0.0, n = 0.0
+            for i in 0..<plane.count where only?[i] ?? true {
+                sum += (plane[i] - smooth[i]) * (plane[i] - smooth[i]); n += 1
             }
-            let horizontal = blur(l, stride: cw, length: cw, lines: ch, step: 1)
-            let smooth = blur(horizontal, stride: 1, length: ch, lines: cw, step: cw)
-            return sqrt(zip(l, smooth).reduce(0) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) } / Double(l.count))
+            return sqrt(sum / max(n, 1))
         }
-        return DetailStats(hf1: residual(1), hf3: residual(3))
+        let l = lab.map(\.x)
+        let chroma = (lab.map(\.y), lab.map(\.z))
+        return DetailStats(
+            hf1: rms(l, r: 1), hf3: rms(l, r: 3), flatL: rms(l, r: 1, only: mask),
+            flatC: (rms(chroma.0, r: 1, only: mask) + rms(chroma.1, r: 1, only: mask)) / 2)
     }
 
     /// Display P3 (16-bit encoded) to CIE Lab, D65.

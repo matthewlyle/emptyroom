@@ -50,6 +50,7 @@ struct GoldenTests {
     @Test(arguments: pairs)
     func matchesGolden(fixture: URL, golden: Case) throws {
         let name = fixture.deletingPathExtension().lastPathComponent
+        LUTLibrary.shared.folder = Self.goldenDir.appending(path: "LUTs", directoryHint: .isDirectory)
         var settings = golden.settings ?? DevelopSettings()
         if let preset = golden.preset {
             let url = LightroomPresetTests.packsDir.appending(path: preset)

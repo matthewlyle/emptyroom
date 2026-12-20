@@ -4,6 +4,9 @@ import Foundation
 public enum HistoryLabel {
     public static func describe(from old: DevelopSettings, to new: DevelopSettings) -> String {
         let keys = changedKeys(from: old, to: new)
+        if keys.contains(LUTGroup.file) {
+            return new.string(LUTGroup.file).map { "LUT: \(LUTLibrary.displayName($0))" } ?? "LUT Off"
+        }
         let groups = AdjustmentGroups.all
         let params = groups.flatMap { g in g.parameters.filter { keys.contains($0.key) }.map { (g, $0) } }
         guard !params.isEmpty else {

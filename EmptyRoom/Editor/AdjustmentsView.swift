@@ -10,6 +10,10 @@ struct AdjustmentsView: View {
     @Binding var off: Set<String>
     /// True while ⌥-dragging Masking: the render shows the sharpening mask.
     @Binding var maskPreview: Bool
+    /// What the photo shows instead of the settings while a LUT name is hovered; never in history.
+    @Binding var preview: DevelopSettings?
+    /// The LUT folder, so the list reloads when Settings changes it.
+    let lutFolder: URL
 
     @Environment(ClippingModel.self) private var clipping
     @State private var asShot: (temperature: Double, tint: Double)?
@@ -63,12 +67,17 @@ struct AdjustmentsView: View {
                         .opacity(off.contains(group.id) ? 0.4 : 1)
                         .disabled(off.contains(group.id))
                 }
+                if group.id == "lut" {
+                    LUTPicker(settings: $settings, preview: $preview, folder: lutFolder)
+                        .opacity(off.contains(group.id) ? 0.4 : 1)
+                        .disabled(off.contains(group.id))
+                }
                 if group.id == "colorGrading" {
                     ColorGradingEditor(settings: $settings)
                         .opacity(off.contains(group.id) ? 0.4 : 1)
                         .disabled(off.contains(group.id))
                 }
-                ForEach(["colorMixer", "colorGrading"].contains(group.id) ? [] : group.parameters) { p in
+                ForEach(hiddenSliders(of: group) ? [] : group.parameters) { p in
                     SliderRow(
                         parameter: p, value: value(p), defaultValue: defaultValue(p), isSet: settings.values[p.key] != nil,
                         onChange: { set(p, $0) }, onReset: { reset(p) },
@@ -81,6 +90,11 @@ struct AdjustmentsView: View {
                 .disabled(off.contains(group.id))
             }
         }
+    }
+
+    /// Color Mixer and Color Grading draw their own sliders; LUT Opacity waits for a LUT.
+    private func hiddenSliders(of group: any AdjustmentGroup) -> Bool {
+        ["colorMixer", "colorGrading"].contains(group.id) || (group.id == "lut" && settings.string(LUTGroup.file) == nil)
     }
 
     private func header(_ group: any AdjustmentGroup) -> some View {

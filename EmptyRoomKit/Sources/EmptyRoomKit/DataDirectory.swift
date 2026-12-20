@@ -7,6 +7,8 @@ public struct DataDirectory: Sendable {
     public let settings: URL
     /// The user's own presets, one Lightroom `.xmp` each.
     public let presets: URL
+    /// The default LUT folder; Settings can point elsewhere.
+    public let luts: URL
 
     public init(environment: [String: String] = ProcessInfo.processInfo.environment) {
         #if DEBUG
@@ -15,6 +17,7 @@ public struct DataDirectory: Sendable {
             caches = root.appending(path: "Caches", directoryHint: .isDirectory)
             settings = root.appending(path: "Settings", directoryHint: .isDirectory)
             presets = root.appending(path: "Presets", directoryHint: .isDirectory)
+            luts = root.appending(path: "LUTs", directoryHint: .isDirectory)
             return
         }
         #endif
@@ -24,6 +27,7 @@ public struct DataDirectory: Sendable {
         settings = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appending(path: "EmptyRoom", directoryHint: .isDirectory)
         presets = settings.appending(path: "Presets", directoryHint: .isDirectory)
+        luts = settings.appending(path: "LUTs", directoryHint: .isDirectory)
     }
 
     /// Creates both folders if needed.

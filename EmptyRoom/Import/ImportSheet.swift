@@ -91,6 +91,14 @@ struct SettingsSheet: View {
                         Button("Choose…", action: model.chooseInbox).buttonStyle(.bordered)
                     }
                 }
+                LabeledContent("LUT folder") {
+                    HStack(spacing: Spacing.s) {
+                        Text(model.lutFolder.path).font(.callout).lineLimit(1).truncationMode(.middle)
+                            .accessibilityIdentifier("settings-lut-folder")
+                        Button("Choose…", action: model.chooseLUTFolder).buttonStyle(.bordered)
+                            .accessibilityIdentifier("settings-lut-choose")
+                    }
+                }
             }
             .formStyle(.grouped)
         }

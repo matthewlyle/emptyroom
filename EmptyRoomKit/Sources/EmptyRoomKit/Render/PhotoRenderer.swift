@@ -62,7 +62,7 @@ public final class PhotoRenderer: @unchecked Sendable {
         let decoded = decoder(for: url)
         let hasModel = whiteBalanceModels[url] != nil
         lock.unlock()
-        guard let (_, asShot) = decoded else { return nil }
+        guard let (filter, asShot) = decoded else { return nil }
         if !hasModel,
            let model = WhiteBalanceModel.build(
             url: url, context: context, space: Self.workingColorSpace, asShot: asShot) {
@@ -70,7 +70,9 @@ public final class PhotoRenderer: @unchecked Sendable {
             whiteBalanceModels[url] = model
             lock.unlock()
         }
-        return (Double(asShot.temperature), Double(asShot.tint))
+        return (
+            WhiteBalanceGroup.lightroomTemperature(Double(asShot.temperature)),
+            WhiteBalanceGroup.lightroomTint(Double(asShot.tint), offset: WhiteBalanceGroup.tintOffset(of: filter)))
     }
 
     /// Caller holds `lock`.

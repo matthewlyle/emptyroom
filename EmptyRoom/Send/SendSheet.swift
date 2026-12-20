@@ -8,7 +8,7 @@ struct SendSheet: View {
         SheetScaffold(
             title: "Send to Server", width: 420,
             primary: "Done", reason: model.isSending ? "Sending \(min(model.done + 1, model.total)) of \(model.total)…" : nil,
-            onPrimary: model.dismiss,
+            showsCancel: model.isSending, onPrimary: model.dismiss,
             onCancel: { model.isSending ? model.cancel() : model.dismiss() }
         ) {
             VStack(alignment: .leading, spacing: Spacing.s) {

@@ -89,6 +89,22 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: photo.url.path))
     }
 
+    @Test func rerunAfterSidecarWasRemovedDoesNotCopyRawAgain() throws {
+        let photo = try inboxPhoto(), library = try temp()
+        let day = Importer.dayFolder(photo.captureDate)
+        let folder = library.appending(path: "\(day.prefix(4))/\(day)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let there = folder.appending(path: photo.url.lastPathComponent)
+        try FileManager.default.copyItem(at: photo.url, to: there)
+        try FileManager.default.copyItem(at: SidecarFile.url(for: photo.url), to: SidecarFile.url(for: there))
+        // The earlier send died after removing the local sidecar, before the raw.
+        try FileManager.default.removeItem(at: SidecarFile.url(for: photo.url))
+        guard case .sent(let url) = ServerSender.run([photo], to: library)[0] else { Issue.record("not sent"); return }
+        #expect(url == there)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == [there.lastPathComponent, SidecarFile.url(for: there).lastPathComponent])
+        #expect(!FileManager.default.fileExists(atPath: photo.url.path))
+    }
+
     @Test func unmountedLibraryIsAClearError() {
         #expect(ServerSender.problem(library: nil) != nil)
         #expect(ServerSender.problem(library: URL(filePath: "/Volumes/nope-\(UUID().uuidString)"))?.contains("mounted") == true)

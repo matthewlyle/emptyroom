@@ -94,7 +94,9 @@ public enum ServerSender {
             if rawTaken, try Importer.hash(of: rawDestination) == rawHash {
                 if let sidecarHash {
                     if sidecarTaken, try Importer.hash(of: sidecarDestination) == sidecarHash { alreadyThere = true; break }
-                } else if !sidecarTaken {
+                } else {
+                    // No local sidecar: an earlier send got as far as removing it, so the raw
+                    // already on the server is this photo.
                     alreadyThere = true; break
                 }
             }

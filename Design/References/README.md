@@ -13,11 +13,8 @@ folder once the app exists (`Tools/mac-probe.sh` output), named `NN-what.png`.
 | 5 | [HIG: Sliders](https://developer.apple.com/design/human-interface-guidelines/sliders) | Value display and min/max communication | CMP-SL-1, CMP-SL-10 |
 | 6 | [Photomator interface overview](https://support.pixelmator.com/photomator-user-guide/get-started/interface-overview) | Photo centred, tools beside it, one dense adjustment column | LAY-1, LAY-5 |
 | 7 | [Photomator tools and features](https://support.pixelmator.com/photomator-user-guide/get-started/photomator-tools-and-features) | Tool grouping and order in the adjustment list | CMP-SH-5 |
-| 8 | [Lightroom Classic Develop module](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/develop-module-tools.html) | Left: Presets, Snapshots, History; right: ordered panels with on/off switches and resets | CMP-SH-1, CMP-HI-*, §6 |
-| 9 | [Lightroom Classic: Basic adjustments](https://helpx.adobe.com/lightroom-classic/desktop/help/applying-adjustments-develop-module-basic.html) | Slider scales, signed values, double-click reset | CMP-SL-6, CMP-SL-10 |
-| 10 | [Lightroom Classic shortcuts](https://helpx.adobe.com/lightroom-classic/desktop/introduction-to-lightroom-classic/keyboard-shortcuts.html) | Tab / ⇧Tab panel hiding, `\`, R, J | §6.1, LAY-6 |
-| 11 | [Capture One features](https://www.captureone.com/en/features) | Tool tabs, typed values beside sliders, crop tool with aspect presets | CMP-SL-5, CMP-CR-3 |
-| 12 | [Adopting Liquid Glass](https://developer.apple.com/documentation/TechnologyOverviews/adopting-liquid-glass) | Reduce Transparency / Motion behaviour of the system glass | §8, MOT-4 |
+| 8 | [Capture One features](https://www.captureone.com/en/features) | Tool tabs, typed values beside sliders, crop tool with aspect presets | CMP-SL-5, CMP-CR-3 |
+| 9 | [Adopting Liquid Glass](https://developer.apple.com/documentation/TechnologyOverviews/adopting-liquid-glass) | Reduce Transparency / Motion behaviour of the system glass | §8, MOT-4 |
 
 ## How to add screenshots
 

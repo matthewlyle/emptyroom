@@ -62,12 +62,12 @@ struct LightroomCompareTests {
 
     /// Lightroom changes smaller than this (ΔE, or L units for the tool-specific measures) can't be scored.
     static let minChange = 0.3
-    /// Photos named `owner-*` are held back: never fitted to, only reported.
     static func isGrayscale(_ settings: DevelopSettings) -> Bool {
         if case .bool(true)? = settings.values[ColorMixerGroup.grayscale] { return true }
         return false
     }
 
+    /// Photos named `owner-*` are held back: never fitted to, only reported.
     static func isHeldBack(_ photo: String) -> Bool { photo.hasPrefix("owner-") }
 
     struct Result: Equatable {

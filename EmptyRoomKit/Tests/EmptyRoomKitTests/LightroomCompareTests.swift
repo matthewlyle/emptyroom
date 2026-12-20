@@ -20,8 +20,10 @@ import UniformTypeIdentifiers
 /// against Lightroom, so the no-edit mismatch does not count. Plain tools use the ΔE2000 between
 /// EmptyRoom's case, shifted by Lightroom's `default`, and Lightroom's case. Vignette compares the
 /// brightness-by-distance-from-centre change (L units); sharpening, noise reduction and texture the
-/// percent change in a 1:1 centre crop's high-frequency energy (noise reduction: of the noise in its flat areas); grain the strength and size of that
-/// change, never pixel by pixel. A case whose Lightroom change is under `minChange` (not the detail measures, which score the gap between the two percent changes) is unmeasurable.
+/// percent change in a 1:1 centre crop's high-frequency energy (noise reduction: of the noise in its
+/// flat areas); grain the strength and size of that change, never pixel by pixel. A case whose
+/// Lightroom change is under `minChange` is unmeasurable, except the detail measures, which score the
+/// gap between the two percent changes.
 struct LightroomCompareTests {
     static let env = ProcessInfo.processInfo.environment
     static let mode = env["EMPTYROOM_LR_MODE"]

@@ -84,6 +84,19 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
   `0. open <worktree>/EmptyRoom.xcodeproj, quit any running EmptyRoom, ⌘R`.
 - Checks line: `EmptyRoomKit tests, app tests, render check, snapshots, accessibility audit, speed, Mac probe` (drop what didn't run).
 
+## Render properties
+
+- `EmptyRoomKit/Tests/EmptyRoomKitTests/RenderPropertyTests.swift` states what render operations
+  must do, independent of any reference app. It runs synthetic linear-light patches (a gray ramp
+  from 0 to 16×, mid-gray 0.18) through the real adjustment groups and asserts: Exposure +1
+  doubles linear values within 0.5% before the output transform; R = G = B stays neutral
+  (CIELAB |a*|, |b*| < 0.5) through every tone tool at its minimum and maximum; every tone
+  tool is monotonic over the ramp; the ΔE2000 helper reproduces Sharma, Wu and Dalal's 34 test
+  pairs to 4 decimals. It runs with `swift test --package-path EmptyRoomKit`.
+- A render PR keeps these green and adds the properties of the tool it touches (for example,
+  Contrast leaves 0.18 unchanged). A property the pipeline fails today is wrapped in
+  `withKnownIssue("#<n>")` naming the issue that fixes it, and the fixing PR removes the wrapper.
+
 ## Milestone tour
 
 - When a milestone's last issue merges, the lead makes one tour for the owner: a contact sheet

@@ -46,10 +46,10 @@ mixer-sat-max,ILCE-7M2__DSC1066,3.16
 mixer-sat-max,owner-a7ii-DSC08355,2.34
 mixer-sat-max,owner-a7ii-DSC08488,2.40
 mixer-lum-min,ILCE-7M2__DSC1066,1.83
-bw-default,ILCE-7M2__DSC1066,1.73
-bw-default,owner-a7ii-DSC08355,1.26
-bw-default,owner-a7ii-DSC08488,5.55
-bw-red-filter,ILCE-7M2__DSC1066,1.89
+bw-default,ILCE-7M2__DSC1066,0.54
+bw-default,owner-a7ii-DSC08355,0.32
+bw-default,owner-a7ii-DSC08488,0.65
+bw-red-filter,ILCE-7M2__DSC1066,0.92
 grade-split-balance-min,ILCE-7M2__DSC1066,16.20
 grade-split-balance-min,owner-a7ii-DSC08355,14.05
 grade-split-balance-min,owner-a7ii-DSC08488,17.86

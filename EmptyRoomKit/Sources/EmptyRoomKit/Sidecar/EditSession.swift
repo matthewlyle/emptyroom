@@ -14,17 +14,6 @@ public enum SidecarNotice: Equatable, Sendable {
     }
 }
 
-/// A preset applied as the latest history step, kept so Amount can rescale it.
-public struct AppliedPreset: Equatable, Sendable {
-    public let id: String
-    public let name: String
-    public let preset: DevelopSettings
-    /// The settings before the preset.
-    public let base: DevelopSettings
-    public var amount: Double
-    public let result: DevelopSettings
-}
-
 /// One open photo's edits: the sidecar on disk, undo/redo, snapshots and saving.
 ///
 /// Edits arrive through `edit(_:)`. Changes to the same sliders less than `coalesceWindow` apart
@@ -39,7 +28,6 @@ public final class EditSession {
     /// False for a throwaway session (the Debug Design Lab): starts empty and never writes a sidecar.
     public let persists: Bool
 
-    private var applied: AppliedPreset?
 
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let coalesceWindow: TimeInterval
@@ -103,37 +91,9 @@ public final class EditSession {
         markDirty()
     }
 
-    /// The preset whose step is the current one and whose result is still showing; any other edit, undo or jump ends it.
-    public var appliedPreset: AppliedPreset? {
-        guard let a = applied, !isReadOnly, a.result == sidecar.current, sidecar.cursor == sidecar.history.count - 1 else { return nil }
-        return a
-    }
-
-    /// Applies a preset on top of the current settings as one step, `Preset: <name>`. `amount` is 1 for 100%.
-    public func applyPreset(id: String, name: String, settings preset: DevelopSettings, amount: Double = 1) {
-        guard !isReadOnly else { return }
-        let base = sidecar.current
-        let result = PresetBlend.apply(preset, to: base, amount: amount)
-        guard result != base else { return }
-        drag = nil
-        sidecar.record(result, label: "Preset: \(name)", date: now())
-        applied = AppliedPreset(id: id, name: name, preset: preset, base: base, amount: amount, result: result)
-        markDirty()
-    }
-
     /// Pastes the chosen groups of copied settings as one step, `Paste Settings`.
     public func pasteSettings(_ copied: DevelopSettings, groups: Set<String>) {
         edit(PresetGroups.paste(copied, groups: groups, onto: sidecar.current), label: "Paste Settings")
-    }
-
-    /// Rescales the applied preset, updating its step instead of adding one.
-    public func setPresetAmount(_ amount: Double) {
-        guard let a = appliedPreset else { return }
-        let result = PresetBlend.apply(a.preset, to: a.base, amount: amount)
-        applied = AppliedPreset(id: a.id, name: a.name, preset: a.preset, base: a.base, amount: amount, result: result)
-        guard result != sidecar.current else { return }
-        sidecar.record(result, label: "Preset: \(a.name)", date: now(), replacingCurrent: true)
-        markDirty()
     }
 
     public func undo() { move { $0.undo() } }

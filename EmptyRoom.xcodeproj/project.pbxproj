@@ -124,7 +124,6 @@
 				0000000000000000D0000016 /* Sources */,
 				0000000000000000D0000011 /* Frameworks */,
 				0000000000000000D0000017 /* Resources */,
-				0000000000000000D0000018 /* Copy bundled presets */,
 			);
 			buildRules = (
 			);
@@ -254,28 +253,6 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
-
-/* Begin PBXShellScriptBuildPhase section */
-		0000000000000000D0000018 /* Copy bundled presets */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Copy bundled presets";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/bash;
-			shellScript = "\"$SRCROOT/Tools/copy-presets.sh\"\n";
-		};
-/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		0000000000000000D0000016 /* Sources */ = {

@@ -96,13 +96,13 @@ struct LabRail: View {
 }
 
 /// One section opened beside a rail: an adjustment section sized to its content, or today's
-/// Presets, History or Snapshots view.
+/// History or Snapshots view.
 struct LabPanel: View {
     let item: LabRailItem
     let width: CGFloat
     let maxHeight: CGFloat
     let session: EditSession
-    @Binding var presetPreview: DevelopSettings?
+    @Binding var lutPreview: DevelopSettings?
     let model: LabModel
     let photo: URL?
     let lutFolder: URL
@@ -118,7 +118,6 @@ struct LabPanel: View {
     var body: some View {
         Group {
             switch item {
-            case .presets: panelView(PresetsView(session: session, preview: $presetPreview))
             case .history: panelView(HistoryView(session: session))
             case .snapshots: panelView(SnapshotsView(session: session).padding(8))
             default: adjustments
@@ -188,7 +187,7 @@ struct LabPanel: View {
         case .grading:
             grading(edit)
         case .lut:
-            LUTPicker(settings: settings, preview: $presetPreview, folder: lutFolder)
+            LUTPicker(settings: settings, preview: $lutPreview, folder: lutFolder)
             if settings.wrappedValue.string(LUTGroup.file) != nil {
                 ForEach(LabRailItem.group("lut").parameters) { edit.row($0) }
             }

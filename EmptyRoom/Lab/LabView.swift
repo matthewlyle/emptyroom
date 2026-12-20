@@ -13,7 +13,7 @@ struct LabView: View {
 
     @State private var model = LabModel()
     @State private var sessions: [URL: EditSession] = [:]
-    @State private var presetPreview: DevelopSettings?
+    @State private var lutPreview: DevelopSettings?
     @State private var transfer = SettingsTransfer()
     @State private var targeted = TargetedAdjustment()
     @State private var clipping = ClippingModel()
@@ -37,7 +37,7 @@ struct LabView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             PhotoView(
-                url: browser.selectedPhoto, settings: presetPreview ?? settings, targeted: targeted, clipping: clipping, compare: .off,
+                url: browser.selectedPhoto, settings: lutPreview ?? settings, targeted: targeted, clipping: clipping, compare: .off,
                 onTargetedChange: { key, value in
                     guard let session else { return }
                     var next = session.settings
@@ -67,7 +67,7 @@ struct LabView: View {
         .frame(minWidth: 1000, minHeight: 640)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { windowSize = $0 }
         .onAppear { transfer.browser = browser; model.normalize(); openSession(browser.selectedPhoto) }
-        .onChange(of: browser.selectedPhoto) { _, url in presetPreview = nil; openSession(url) }
+        .onChange(of: browser.selectedPhoto) { _, url in lutPreview = nil; openSession(url) }
         .task {
             guard let size = LabBench.launchStyle else { return }
             // `-labBench S0|S1|S2`: one drag-speed run, then quit.
@@ -134,7 +134,7 @@ struct LabView: View {
             if let open, let session {
                 LabPanel(
                     item: open, width: left ? Self.leftPanelWidth : Self.panelWidth, maxHeight: maxHeight, session: session,
-                    presetPreview: $presetPreview, model: model, photo: browser.selectedPhoto, lutFolder: importer.lutFolder)
+                    lutPreview: $lutPreview, model: model, photo: browser.selectedPhoto, lutFolder: importer.lutFolder)
                     .transition(.opacity.combined(with: .offset(x: left ? -10 : 10)))
             }
             if !left { rail(items, open, left: false) }

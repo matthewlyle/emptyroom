@@ -48,12 +48,11 @@ enum LabFilmstrip: String, CaseIterable, Identifiable {
 
 /// One icon of a rail. Lightroom's grouping: Light, Color, Effects, Detail, with the panels around them.
 enum LabRailItem: String, CaseIterable, Identifiable {
-    case presets, light, color, effects, detail, lut, history, snapshots
+    case light, color, effects, detail, lut, history, snapshots
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .presets: "Presets"
         case .light: "Light"
         case .color: "Color"
         case .effects: "Effects"
@@ -66,7 +65,6 @@ enum LabRailItem: String, CaseIterable, Identifiable {
 
     var symbol: String {
         switch self {
-        case .presets: "wand.and.stars"
         case .light: "sun.max"
         case .color: "paintpalette"
         case .effects: "sparkles"
@@ -77,8 +75,8 @@ enum LabRailItem: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Presets, History and Snapshots reuse today's views; the rest are adjustment sections.
-    var isAdjustment: Bool { ![.presets, .history, .snapshots].contains(self) }
+    /// History and Snapshots reuse today's views; the rest are adjustment sections.
+    var isAdjustment: Bool { ![.history, .snapshots].contains(self) }
 
     static let adjustments = allCases.filter(\.isAdjustment)
     static let panels = allCases.filter { !$0.isAdjustment }
@@ -99,7 +97,7 @@ enum LabRailItem: String, CaseIterable, Identifiable {
             [.sliders("Detail", Self.group("detail").parameters.map(\.key))]
         case .lut:
             [.lut]
-        case .presets, .history, .snapshots:
+        case .history, .snapshots:
             []
         }
     }
@@ -203,7 +201,7 @@ final class LabModel {
     var haptic = LabModel.bool("haptic", true) { didSet { Self.store("haptic", haptic) } }
     var hidePointer = LabModel.bool("hidePointer", false) { didSet { Self.store("hidePointer", hidePointer) } }
     var effectTracks = LabModel.bool("effectTracks", true) { didSet { Self.store("effectTracks", effectTracks) } }
-    /// Presets, History and Snapshots in the right rail with the adjustments; off: their own rail on the left.
+    /// History and Snapshots in the right rail with the adjustments; off: their own rail on the left.
     var panelsInRail = LabModel.bool("panelsInRail", false) { didSet { Self.store("panelsInRail", panelsInRail); normalize() } }
 
     var openRight: LabRailItem? = .light

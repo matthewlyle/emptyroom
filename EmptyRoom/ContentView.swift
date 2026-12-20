@@ -20,7 +20,7 @@ struct ContentView: View {
     @State private var offSections: Set<String> = []
     @State private var targeted = TargetedAdjustment()
     @State private var maskPreview = false
-    @State private var presetPreview: DevelopSettings?
+    @State private var lutPreview: DevelopSettings?
     @State private var clipping = ClippingModel()
     @AppStorage("showHistogram") private var showHistogram = true
     @AppStorage("editorLayout") private var layout = EditorLayout.canvas
@@ -38,7 +38,7 @@ struct ContentView: View {
 
     /// The session's settings without the sections that are switched off.
     private var renderSettings: DevelopSettings {
-        var values = (presetPreview ?? session?.settings ?? .default).values
+        var values = (lutPreview ?? session?.settings ?? .default).values
         for group in AdjustmentGroups.all where offSections.contains(group.id) {
             for p in group.parameters { values[p.key] = nil }
             for key in group.curveKeys { values[key] = nil }
@@ -92,7 +92,7 @@ struct ContentView: View {
             if !panelsHidden {
                 HStack(alignment: .top) {
                     if let session {
-                        LeftPanel(session: session, presetPreview: $presetPreview)
+                        LeftPanel(session: session)
                             .panelTransition(from: .leading)
                     }
                     Spacer()
@@ -102,7 +102,7 @@ struct ContentView: View {
                         }
                         AdjustmentsView(
                             settings: settings, photo: browser.selectedPhoto, off: $offSections, maskPreview: $maskPreview,
-                            preview: $presetPreview, lutFolder: importer.lutFolder)
+                            preview: $lutPreview, lutFolder: importer.lutFolder)
                             .disabled(session?.isReadOnly ?? false)
                     }
                     .panelTransition(from: .trailing)
@@ -195,7 +195,7 @@ struct ContentView: View {
         .onAppear { transfer.browser = browser; installTabMonitor() }
         .onDisappear { if let tabMonitor { NSEvent.removeMonitor(tabMonitor) }; tabMonitor = nil }
         .onChange(of: browser.selectedPhoto) { _, url in
-            presetPreview = nil
+            lutPreview = nil
             openSession(for: url, seed: false)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in

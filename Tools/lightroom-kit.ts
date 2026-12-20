@@ -60,7 +60,7 @@ for (const [flag, label] of [["--owner-a7ii", "owner-a7ii"]] as const) {
 // ---- XMP ----
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 function xmp(settings: Settings): string {
-  const full: Settings = { Version: "15.0", ProcessVersion: spec.processVersion, HasSettings: true, CameraProfile: spec.profile, ...settings };
+  const full: Settings = { Version: "15.0", HasSettings: true, CameraProfile: spec.profile, ...settings, ProcessVersion: spec.processVersion };  // a preset's own (older) process version would make Lightroom ignore its PV2012 curves
   const attrs: string[] = [], elems: string[] = [];
   for (const [k, v] of Object.entries(full)) {
     if (Array.isArray(v)) elems.push(`   <crs:${k}><rdf:Seq>${v.map(p => `<rdf:li>${esc(p)}</rdf:li>`).join("")}</rdf:Seq></crs:${k}>`);

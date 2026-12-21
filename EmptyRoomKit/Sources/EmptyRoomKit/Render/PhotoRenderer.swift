@@ -6,7 +6,7 @@ import ImageIO
 /// Renders a raw to a Display P3 bitmap. The view only displays what this returns.
 public final class PhotoRenderer: @unchecked Sendable {
     public static let shared = PhotoRenderer()
-    static let workingColorSpace = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!
+    public static let workingColorSpace = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!
     public static let displayColorSpace = CGColorSpace(name: CGColorSpace.displayP3)!
 
     /// Render scales the editor asks for, as fractions of full resolution. 1 is only used at 1:1.
@@ -91,7 +91,16 @@ public final class PhotoRenderer: @unchecked Sendable {
         return cached.map { ($0.filter, $0.asShot) }
     }
 
-    /// Renders the raw at `scale` (1 = full resolution) with `settings`.
+    /// Content headroom (multiples of SDR white) at HDR 100: what the decode keeps plus Exposure room.
+    public static let contentHeadroom = 4.0
+
+    /// The headroom the HDR slider asks for in `settings`: 1 (SDR) at 0, up to `contentHeadroom`.
+    public static func headroom(of settings: DevelopSettings) -> Double {
+        1 + (contentHeadroom - 1) * (settings.number("hdr") ?? 0) / 100
+    }
+
+    /// Renders the raw at `scale` (1 = full resolution) with `settings`, as an SDR bitmap in `output`.
+    /// With HDR above 0 the range above white is tone-mapped into SDR, not clipped.
     public func render(
         at url: URL, settings: DevelopSettings, scale: Double, output: OutputGamut = .displayP3
     ) -> CGImage? {
@@ -107,6 +116,57 @@ public final class PhotoRenderer: @unchecked Sendable {
     ) -> (image: CGImage, isDraft: Bool)? {
         lock.lock()
         defer { lock.unlock() }
+        guard let (staged, isDraft) = stage(at: url, settings: settings, scale: scale, draft: draft) else { return nil }
+        var image = staged
+        let headroom = Self.headroom(of: settings)
+        if headroom > 1 { image = Self.toneMapped(image, from: headroom, to: 1) }
+        return context.createCGImage(
+            output.mapped(image), from: image.extent, format: .RGBA8, colorSpace: output.colorSpace)
+            .map { ($0, isDraft) }
+    }
+
+    /// Like `render(…draft:)` for an EDR display: half-float extended linear Display P3 that keeps
+    /// the light above SDR white, up to `headroom(of: settings)`. The view maps it to the screen.
+    public func renderExtended(
+        at url: URL, settings: DevelopSettings, scale: Double, draft: Bool
+    ) -> (image: CGImage, histogram: Histogram?, isDraft: Bool)? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let (image, isDraft) = stage(at: url, settings: settings, scale: scale, draft: draft) else { return nil }
+        // The gamut map reads 1.0 as the gamut's edge: map relative to the headroom, then scale back.
+        let h = CGFloat(Self.headroom(of: settings))
+        let scaled = image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: 1 / h, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 1 / h, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: 1 / h, w: 0),
+        ])
+        let mapped = OutputGamut.displayP3.mapped(scaled).applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: h, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: h, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: h, w: 0),
+        ])
+        guard let bitmap = context.createCGImage(
+            mapped, from: image.extent, format: .RGBAh, colorSpace: Self.workingColorSpace)
+        else { return nil }
+        // The histogram reads what an SDR screen shows (tone-mapped, then clamped), from a small copy.
+        let side = Double(max(bitmap.width, bitmap.height))
+        let small = Self.toneMapped(CIImage(cgImage: bitmap, options: [.colorSpace: Self.workingColorSpace]), from: h, to: 1)
+            .transformed(by: CGAffineTransform(scaleX: min(1, 256 / side), y: min(1, 256 / side)))
+        let histogram = context.createCGImage(small, from: small.extent, format: .RGBA8, colorSpace: Self.displayColorSpace)
+            .flatMap { Histogram($0) }
+        return (bitmap, histogram, isDraft)
+    }
+
+    /// Compresses `image`, whose brightest light is `source` times SDR white, to `target` times.
+    public static func toneMapped(_ image: CIImage, from source: Double, to target: Double) -> CIImage {
+        guard target < source else { return image }
+        return image.applyingFilter("CIToneMapHeadroom", parameters: [
+            "inputSourceHeadroom": source, "inputTargetHeadroom": target,
+        ])
+    }
+
+    /// The edited image in extended linear Display P3, light above 1.0 scaled by the HDR slider.
+    private func stage(
+        at url: URL, settings: DevelopSettings, scale: Double, draft: Bool
+    ) -> (CIImage, Bool)? {
         guard let (filter, asShot) = decoder(for: url) else { return nil }
         filter.scaleFactor = Float(scale)
         // Keep what the raw holds above SDR white; Highlights and Whites work on it.
@@ -150,11 +210,12 @@ public final class PhotoRenderer: @unchecked Sendable {
             let rect = cameraCrop.rect(in: image.extent)
             image = image.cropped(to: rect).transformed(by: CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
         }
-        let stage = RenderContext(scale: scale)
-        for group in AdjustmentGroups.all { image = group.apply(to: image, settings: settings, context: stage) }
-        return context.createCGImage(
-            output.mapped(image), from: image.extent, format: .RGBA8, colorSpace: output.colorSpace)
-            .map { ($0, isDraft) }
+        let renderContext = RenderContext(scale: scale)
+        for group in AdjustmentGroups.all { image = group.apply(to: image, settings: settings, context: renderContext) }
+        if let hdr = settings.number("hdr"), hdr > 0 {
+            image = MetalKernels.headroomAmount.apply(extent: image.extent, arguments: [image, Float(hdr / 100)]) ?? image
+        }
+        return (image, isDraft)
     }
 
     /// The developed raw for `key`, from the cache or decoded now. Caller holds `lock`.

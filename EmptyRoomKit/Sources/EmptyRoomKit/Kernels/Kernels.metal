@@ -230,6 +230,17 @@ namespace coreimage {
 
 extern "C" {
 namespace coreimage {
+    /// HDR slider: light above SDR white (1.0) scaled by `amount`; at or below 1.0 untouched.
+    float4 erHeadroomAmount(sample_t s, float amount) {
+        float3 c = unpremultiply(s).rgb;
+        float3 o = select(1.0 + (c - 1.0) * amount, c, c <= 1.0);
+        return premultiply(float4(o, s.a));
+    }
+}
+}
+
+extern "C" {
+namespace coreimage {
     static float3 erMul(float3 r0, float3 r1, float3 r2, float3 v) { return float3(dot(r0, v), dot(r1, v), dot(r2, v)); }
     static float erSRGBEncode(float x) {
         float a = abs(x);

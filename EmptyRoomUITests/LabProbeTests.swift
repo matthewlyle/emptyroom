@@ -121,6 +121,15 @@ final class LabProbeTests: XCTestCase {
         }
     }
 
+    /// The drag at HDR 100: the photo is rendered as extended half-float and tone-mapped on draw.
+    @MainActor
+    func testDragSpeedHDR() throws {
+        let (app, _) = try launchApp(
+            fixture: "ILCE-7M2",
+            arguments: ["-ApplePersistenceIgnoreState", "YES", "-panel", "lab", "-labBench", "S0", "-settings", #"{"hdr": 100}"#])
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 60), "the run quits when done")
+    }
+
     /// The same run on Detail sliders, which re-decode the raw and render a draft while dragged.
     @MainActor
     func testDetailDragSpeed() throws {

@@ -10,6 +10,7 @@ public struct LightGroup: AdjustmentGroup {
         AdjustmentParameter("shadows", "Shadows", range: -100...100),
         AdjustmentParameter("whites", "Whites", range: -100...100),
         AdjustmentParameter("blacks", "Blacks", range: -100...100),
+        AdjustmentParameter("hdr", "HDR", range: 0...100),
     ]
 
     public init() {}
@@ -21,6 +22,9 @@ public struct LightGroup: AdjustmentGroup {
     /// - Exposure multiplies scene-linear light after the decode, so a drag reuses the cached decode.
     /// - Contrast, Highlights, Shadows, Whites and Blacks are one curve in scene-linear light (the
     ///   shaper axis), 0…64×, so Highlights and Whites reach the range the decode kept.
+    /// - HDR scales the light above SDR white at the end of the render (`PhotoRenderer`); at 0 the
+    ///   photo is SDR and unchanged. The editor shows it above SDR white on an EDR display; export and
+    ///   SDR displays tone-map it.
     /// - Not driven by a slider: `contrastAmount` (a fixed pivot we can't hold at 0.18),
     ///   `boostAmount` / `boostShadowAmount` / `shadowBias` (the decoder's own base tone curve;
     ///   changing them re-decodes the raw on every drag tick and moves the default look),

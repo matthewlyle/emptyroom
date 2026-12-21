@@ -7,10 +7,11 @@ import Testing
 struct LayoutSnapshotTests {
     private func panel(_ layout: EditorLayout) -> some View {
         AdjustmentsView(
-            settings: .constant(.default), photo: nil, off: .constant([]), maskPreview: .constant(false),
+            settings: .constant(.default), photo: nil, off: .constant([]),
             preview: .constant(nil), lutFolder: URL(filePath: "/nonexistent"))
             .environment(ClippingModel())
             .environment(TargetedAdjustment())
+            .environment(WhiteBalancePicker())
             .environment(\.editorLayout, layout)
             .padding(16)
             .background(Color.black)
@@ -24,6 +25,25 @@ struct LayoutSnapshotTests {
 
     @Test func canvasPanel() throws {
         try assertSnapshot(of: panel(.canvas), named: "layout-canvas-panel", size: CGSize(width: 332, height: 500))
+    }
+
+    /// The Detail section alone: every other section is collapsed through the persisted state the panel reads.
+    @Test func detailSection() throws {
+        let key = "collapsedSections"
+        let saved = UserDefaults.standard.string(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        UserDefaults.standard.set(
+            AdjustmentGroups.all.map(\.id).filter { $0 != "detail" }.joined(separator: ","), forKey: key)
+        let view = AdjustmentsView(
+            settings: .constant(DevelopSettings(["sharpening": .number(120), "noiseLuminance": .number(30)])),
+            photo: nil, off: .constant([]), preview: .constant(nil), lutFolder: URL(filePath: "/nonexistent"))
+            .environment(ClippingModel())
+            .environment(WhiteBalancePicker())
+            .environment(TargetedAdjustment())
+            .environment(\.editorLayout, .canvas)
+            .padding(16)
+            .background(Color.black)
+        try assertSnapshot(of: view, named: "detail-section", size: CGSize(width: 332, height: 580))
     }
 
     @Test func photoInsets() {

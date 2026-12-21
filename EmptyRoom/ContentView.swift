@@ -20,7 +20,6 @@ struct ContentView: View {
     @State private var offSections: Set<String> = []
     @State private var targeted = TargetedAdjustment()
     @State private var picker = WhiteBalancePicker()
-    @State private var maskPreview = false
     @State private var lutPreview: DevelopSettings?
     @State private var clipping = ClippingModel()
     @AppStorage("showHistogram") private var showHistogram = true
@@ -44,7 +43,6 @@ struct ContentView: View {
             for p in group.parameters { values[p.key] = nil }
             for key in group.curveKeys { values[key] = nil }
         }
-        if maskPreview { values[DetailGroup.maskPreview] = .number(1) }
         let shown = DevelopSettings(values)
         return crop.isActive ? crop.previewing(shown) : shown
     }
@@ -128,7 +126,7 @@ struct ContentView: View {
                             HistogramPanel(model: clipping)
                         }
                         AdjustmentsView(
-                            settings: settings, photo: browser.selectedPhoto, off: $offSections, maskPreview: $maskPreview,
+                            settings: settings, photo: browser.selectedPhoto, off: $offSections,
                             preview: $lutPreview, lutFolder: importer.lutFolder)
                             .disabled(session?.isReadOnly ?? false)
                     }

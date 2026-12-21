@@ -75,7 +75,7 @@ struct LabView: View {
             try? await Task.sleep(for: .seconds(4))
             model.slider = LabSliderStyle(rawValue: size.lowercased()) ?? .s1
             model.layout = .l1
-            model.openRight = .light
+            model.openRight = DetailGroup.keys.contains(LabBench.key) ? .detail : .light
             try? await Task.sleep(for: .seconds(1))
             await LabBench.run(model: model, window: NSApp.keyWindow ?? NSApp.windows.first { $0.title == "Design Lab" })
             exit(0)

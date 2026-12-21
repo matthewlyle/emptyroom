@@ -19,10 +19,33 @@ namespace coreimage {
     constant float kD = 11.5275;
     static float erShape(float x) { return copysign(log2(1.0 + abs(x) / kA) / kD, x); }
     static float erUnshape(float s) { return copysign(kA * (exp2(abs(s) * kD) - 1.0), s); }
-    /// The color mixer's hue wheel is defined on a gamma 2.2 power axis of the linear light, the one
-    /// the band picker reads hues on. It is local to the mixer: values come in and go out linear.
-    static float erHueAxis(float x) { return copysign(pow(abs(x), 1.0 / 2.2), x); }
-    static float erFromHueAxis(float e) { return copysign(pow(abs(e), 2.2), e); }
+    /// Oklab (Björn Ottosson, 2020) of linear working-space light: the mixer, vibrance, saturation
+    /// and grading edit in it so a hue or chroma move leaves L alone. The matrices are Oklab's M1
+    /// composed with the Display P3 to XYZ matrix (rows normalized so white is exactly L = 1, a = b = 0)
+    /// and Oklab's M2. Keep them in step with `WorkingSpace.oklab` in Swift. Extended range: the cube
+    /// root is odd, so values above 1 and below 0 round-trip.
+    static float erCbrt(float x) { return copysign(pow(abs(x), 1.0 / 3.0), x); }
+    static float3 erToOklab(float3 c) {
+        float3 l = float3(
+            erCbrt(dot(c, float3(0.481379855, 0.462118372, 0.056501773))),
+            erCbrt(dot(c, float3(0.228831942, 0.653216819, 0.117951239))),
+            erCbrt(dot(c, float3(0.083945754, 0.224165269, 0.691888977))));
+        return float3(
+            dot(l, float3(0.210454255, 0.793617785, -0.004072047)),
+            dot(l, float3(1.977998495, -2.428592205, 0.450593710)),
+            dot(l, float3(0.025904037, 0.782771766, -0.808675766)));
+    }
+    static float3 erFromOklab(float3 o) {
+        float3 l = float3(
+            o.x + 0.396337792 * o.y + 0.215803758 * o.z,
+            o.x - 0.105561342 * o.y - 0.063854175 * o.z,
+            o.x - 0.089484182 * o.y - 1.291485538 * o.z);
+        l = l * l * l;
+        return float3(
+            dot(l, float3(3.127768957, -2.257135766, 0.129366809)),
+            dot(l, float3(-1.091009016, 2.413331714, -0.322322698)),
+            dot(l, float3(-0.026010809, -0.508041322, 1.534052131)));
+    }
     /// One channel through its row of the 1D curve texture (`n` texels wide, 3 channels in RGB,
     /// spanning 0…`top` on the shaped axis), linearly interpolated; outside it the curve continues
     /// with slope 1.
@@ -44,11 +67,13 @@ namespace coreimage {
 
 extern "C" {
 namespace coreimage {
-    /// Band centers in degrees of hue: red, orange, yellow, green, aqua, blue, purple, magenta.
+    /// Band centers in degrees of OkLCh hue: red, orange, yellow, green, aqua, blue, purple, magenta
+    /// (red, yellow, green, aqua, blue and magenta are the Display P3 primaries and secondaries).
     /// A pixel belongs to the two bands around its hue, by a smoothstep, so the weights sum to 1
-    /// and change smoothly across every band edge.
+    /// and change smoothly across every band edge. Keep in step with `ColorMixerGroup.centers`.
     static void erBandWeights(float h, thread float *w) {
-        const float c[9] = {0.0, 30.0, 60.0, 120.0, 180.0, 240.0, 275.0, 315.0, 360.0};
+        const float c[9] = {29.0, 65.0, 110.0, 146.0, 193.0, 264.0, 298.0, 331.0, 389.0};
+        if (h < c[0]) h += 360.0;
         for (int i = 0; i < 8; i++) w[i] = 0.0;
         for (int i = 0; i < 8; i++) {
             if (h >= c[i] && h < c[i + 1]) {
@@ -59,33 +84,21 @@ namespace coreimage {
             }
         }
     }
-    static float3 erHSVToRGB(float h, float s, float v) {
-        float hh = h / 60.0;
-        float3 k = float3(5.0, 3.0, 1.0) + hh;
-        k = k - 6.0 * floor(k / 6.0);
-        return v - v * s * clamp(min(k, 4.0 - k), 0.0, 1.0);
-    }
-    /// Color mixer on shaped values, working space in and out. `hue*`, `sat*`, `lum*`, `gray*`
-    /// hold the 8 band amounts (−100…100) as two float4 each. Hue ±100 moves a band ±30°, saturation
-    /// scales by 1 + amount, luminance (±0.6 stop) and gray weights are stops weighted by the pixel's saturation.
+    /// Color mixer on linear working-space light, in OkLCh. `hue*`, `sat*`, `lum*`, `gray*` hold the
+    /// 8 band amounts (−100…100) as two float4 each. Hue ±100 moves a band's h ±30°, saturation
+    /// scales C by 1 + amount, luminance moves L by up to ±0.6 stop's worth (a factor exp2(0.2) on L),
+    /// and gray weights are stops; both are weighted by the pixel's chroma so grays stay put.
     /// `grayscale` > 0.5 converts to black and white with the gray weights.
     float4 erColorMixer(
         sample_t s, float4 hueA, float4 hueB, float4 satA, float4 satB, float4 lumA, float4 lumB,
         float4 grayA, float4 grayB, float grayscale, float3 lumaW
     ) {
         float4 u = unpremultiply(s);
-        float3 e = float3(erHueAxis(u.r), erHueAxis(u.g), erHueAxis(u.b));
-        float3 c = clamp(e, 0.0, 1.0);
-        float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
-        float sat = mx > 0.0 ? d / mx : 0.0;
-        float h = 0.0;
-        if (d > 0.0) {
-            if (mx == c.r) h = (c.g - c.b) / d;
-            else if (mx == c.g) h = 2.0 + (c.b - c.r) / d;
-            else h = 4.0 + (c.r - c.g) / d;
-            h = h * 60.0;
-            if (h < 0.0) h += 360.0;
-        }
+        float3 lab = erToOklab(u.rgb);
+        float chroma = length(lab.yz);
+        float h = atan2(lab.z, lab.y) * 57.29577951;
+        if (h < 0.0) h += 360.0;
+        float weight = clamp(chroma / 0.12, 0.0, 1.0);
         float w[8];
         erBandWeights(h, w);
         float hue[8] = {hueA.x, hueA.y, hueA.z, hueA.w, hueB.x, hueB.y, hueB.z, hueB.w};
@@ -96,35 +109,41 @@ namespace coreimage {
         for (int i = 0; i < 8; i++) {
             dh += w[i] * hue[i]; ds += w[i] * sa[i]; dl += w[i] * lu[i]; dg += w[i] * gr[i];
         }
-        float3 o;
         if (grayscale > 0.5) {
             // Gray is the working space's luminance of the linear light; the gray weights are stops.
             float y = max(dot(u.rgb, lumaW), 0.0);
-            return premultiply(float4(float3(y * exp2(dg / 100.0 * sat * 1.5)), u.a));
-        } else {
-            float nh = h + dh / 100.0 * 30.0;
-            nh = nh - 360.0 * floor(nh / 360.0);
-            float ns = clamp(sat * (1.0 + ds / 100.0), 0.0, 1.0);
-            float3 rgb = erHSVToRGB(nh, ns, mx);
-            o = e + (rgb - c);
-            // Luminance is a gain in stops, applied to the linear light.
-            float3 lin = float3(erFromHueAxis(o.r), erFromHueAxis(o.g), erFromHueAxis(o.b)) * exp2(dl / 100.0 * 0.6 * ns);
-            return premultiply(float4(lin, u.a));
+            return premultiply(float4(float3(y * exp2(dg / 100.0 * weight * 1.5)), u.a));
         }
+        float nh = (h + dh / 100.0 * 30.0) * 0.017453293;
+        float nc = chroma * max(1.0 + ds / 100.0, 0.0);
+        float nl = lab.x * exp2(dl / 100.0 * 0.2 * weight);
+        return premultiply(float4(erFromOklab(float3(nl, nc * cos(nh), nc * sin(nh))), u.a));
+    }
+
+    /// Vibrance and saturation on linear working-space light, in Oklab: saturation scales C by
+    /// 1 + amount (−1 is gray at the input's L); vibrance scales it by 1 + amount × (1 − C / 0.25)³,
+    /// so low-chroma colors move most and saturated ones barely.
+    float4 erPresenceColor(sample_t s, float vibrance, float saturation) {
+        float4 u = unpremultiply(s);
+        float3 lab = erToOklab(u.rgb);
+        float chroma = length(lab.yz);
+        float k = 1.0 - clamp(chroma / 0.25, 0.0, 1.0);
+        float scale = max(1.0 + vibrance * k * k * k, 0.0) * max(1.0 + saturation, 0.0);
+        return premultiply(float4(erFromOklab(float3(lab.x, lab.y * scale, lab.z * scale)), u.a));
     }
 }
 }
 
 extern "C" {
 namespace coreimage {
-    /// Color grading on shaped values. Each tint is float4(red, green, blue offset, luminance
-    /// offset), precomputed from hue/saturation/luminance. Shadows, midtones and highlights weigh
-    /// in by luma around `pivot` (balance); `k` (0.05…0.5, blending) sets how wide they overlap.
+    /// Color grading in Oklab on linear working-space light. Each tint is float4(a offset, b offset,
+    /// 0, L offset), precomputed from hue/saturation/luminance. Shadows, midtones and highlights weigh
+    /// in by Oklab L around `pivot` (balance); `k` (0.05…0.5, blending) sets how wide they overlap.
     /// The weights sum to 1; `globalT` applies everywhere.
-    float4 erColorGrade(sample_t s, float4 shadowT, float4 midT, float4 highT, float4 globalT, float pivot, float k, float3 lumaW) {
+    float4 erColorGrade(sample_t s, float4 shadowT, float4 midT, float4 highT, float4 globalT, float pivot, float k) {
         float4 u = unpremultiply(s);
-        float3 e = float3(erShape(u.r), erShape(u.g), erShape(u.b));
-        float y = clamp(erShape(dot(max(u.rgb, 0.0), lumaW)), 0.0, 1.0);
+        float3 lab = erToOklab(u.rgb);
+        float y = clamp(lab.x, 0.0, 1.0);
         float ws, wm, wh;
         if (y < pivot) {
             float f = smoothstep(0.5 - k, 0.5 + k, y / pivot);
@@ -134,14 +153,7 @@ namespace coreimage {
             ws = 0.0; wm = 1.0 - f; wh = f;
         }
         float4 t = shadowT * ws + midT * wm + highT * wh + globalT;
-        float3 o = e + t.rgb + t.a;
-        return premultiply(float4(erUnshape(o.r), erUnshape(o.g), erUnshape(o.b), u.a));
-    }
-
-    /// Luminance of `image`, chroma of `blurred`.
-    float4 erChromaSmooth(sample_t image, sample_t blurred, float3 w) {
-        float3 a = image.rgb, b = blurred.rgb;
-        return float4(b + (dot(a, w) - dot(b, w)), image.a);
+        return premultiply(float4(erFromOklab(lab + float3(t.w, t.x, t.y)), u.a));
     }
 
     /// Post-crop vignette. `geo` = image x, y, width, height in pixels. `p1` = amount (−1…1),
@@ -223,6 +235,55 @@ namespace coreimage {
         float3 c = unpremultiply(s).rgb;
         float3 o = select(1.0 + (c - 1.0) * amount, c, c <= 1.0);
         return premultiply(float4(o, s.a));
+    }
+}
+}
+
+extern "C" {
+namespace coreimage {
+    static float3 erMul(float3 r0, float3 r1, float3 r2, float3 v) { return float3(dot(r0, v), dot(r1, v), dot(r2, v)); }
+    static float erSRGBEncode(float x) {
+        float a = abs(x);
+        return copysign(a <= 0.0031308 ? 12.92 * a : 1.055 * pow(a, 1.0 / 2.4) - 0.055, x);
+    }
+    static float erSRGBDecode(float e) {
+        float a = abs(e);
+        return copysign(a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4), e);
+    }
+    /// Linear light in the LUT's input space to the encoding its file expects: 0 sRGB, 1 S-Log3, 2 ACEScct.
+    static float erLutEncode(float x, int transfer) {
+        if (transfer == 1) {
+            return x >= 0.01125 ? (420.0 + log10((x + 0.01) / 0.19) * 261.5) / 1023.0
+                                : (x * (171.2102946929 - 95.0) / 0.01125 + 95.0) / 1023.0;
+        }
+        if (transfer == 2) {
+            return x <= 0.0078125 ? 10.5402377416545 * x + 0.0729055341958355 : (log2(x) + 9.72) / 17.52;
+        }
+        return erSRGBEncode(x);
+    }
+    /// Working space to the LUT's lattice coordinates: the input encoding scaled so the file's
+    /// DOMAIN_MIN…DOMAIN_MAX is 0…1 (the cube filter clamps to it).
+    float4 erLutIn(sample_t s, float transfer, float3 m0, float3 m1, float3 m2, float3 dmin, float3 dmax) {
+        float3 v = erMul(m0, m1, m2, s.rgb);
+        float3 e = float3(erLutEncode(v.r, int(transfer)), erLutEncode(v.g, int(transfer)), erLutEncode(v.b, int(transfer)));
+        return float4(clamp((e - dmin) / (dmax - dmin), 0.0, 1.0), s.a);
+    }
+    /// The LUT's result back to the working space, blended `k` of the way from the unchanged photo,
+    /// both in the output space's encoding. Display-encoded inputs carry what the cube clamped
+    /// away (out-of-domain color) through unchanged; log inputs have no such residual.
+    float4 erLutOut(sample_t original, sample_t result, float transfer, float carry, float k, float outMin, float outScale,
+                    float3 i0, float3 i1, float3 i2, float3 t0, float3 t1, float3 t2, float3 f0, float3 f1, float3 f2,
+                    float3 dmin, float3 dmax) {
+        int tf = int(transfer);
+        float3 v = erMul(i0, i1, i2, original.rgb);
+        float3 e = float3(erLutEncode(v.r, tf), erLutEncode(v.g, tf), erLutEncode(v.b, tf));
+        float3 over = carry > 0.5 ? e - clamp(e, dmin, dmax) : float3(0.0);
+        float3 lut = result.rgb * outScale + outMin + over;
+        float3 o = erMul(t0, t1, t2, original.rgb);
+        float3 base = float3(erSRGBEncode(o.r), erSRGBEncode(o.g), erSRGBEncode(o.b));
+        float3 mixed = base + (lut - base) * k;
+        float3 lin = float3(erSRGBDecode(mixed.r), erSRGBDecode(mixed.g), erSRGBDecode(mixed.b));
+        return float4(erMul(f0, f1, f2, lin), original.a);
     }
 }
 }

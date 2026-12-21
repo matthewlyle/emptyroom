@@ -34,6 +34,7 @@ final class ImportModel {
         lutSetting = LUTFolderSetting(directory: dataDirectory.settings, fallback: dataDirectory.luts)
         lutFolder = lutSetting.url
         LUTLibrary.shared.folder = lutFolder
+        LUTLibrary.shared.inputMemoryFile = dataDirectory.settings.appending(path: "lut-inputs.json")
         let center = NSWorkspace.shared.notificationCenter
         for (name, mounted) in [(NSWorkspace.didMountNotification, true), (NSWorkspace.didUnmountNotification, false)] {
             observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in

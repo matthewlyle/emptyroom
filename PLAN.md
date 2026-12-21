@@ -27,11 +27,11 @@ catalog, keywords, ratings or search: folders on disk are the organization (see
 - **Color mixer:** hue, saturation and luminance for 8 color bands. Also black & white with a gray
   mixer.
 - **Color grading:** shadows, midtones, highlights, global, blending and balance.
-- **Detail:** sharpening (amount, radius, detail, masking), luminance and color noise reduction.
+- **Detail:** the raw decoder's own sharpening, detail, noise reduction, color noise and moiré reduction. Defaults are the decoder's values for each photo.
 - **Effects:** grain (amount, size, roughness), post-crop vignette (amount, midpoint, feather,
   roundness).
 - **Crop:** free or fixed aspect ratio, straighten, rotate 90°, flip.
-- **LUTs:** `.cube` files, with an opacity slider.
+- **LUTs:** `.cube` files (any DOMAIN_MIN/MAX), an input space per LUT (sRGB / Rec.709 default, Display P3, S-Log3 / S-Gamut3.Cine, ACEScct; remembered per file), and an opacity slider.
 - **Lens corrections:** Sony's lens correction is on by default in the raw engine. There are no
   controls for it.
 
@@ -139,7 +139,7 @@ ARW ─ CIRAWFilter ─────────── white balance, noise reduc
                                  point curves (baked into a 1D curve texture)
    ─ color kernel ────────────── color mixer, vibrance / saturation,
                                  color grading, black & white mix
-   ─ LUT (CIColorCubeWithColorSpace, sRGB)
+   ─ LUT (CIColorCube, in the input space chosen per LUT: sRGB, Display P3, S-Log3, ACEScct)
    ─ sharpening ─ vignette ─ grain (sized relative to the image, so preview matches export)
    ─ output transform ────────── the one step from scene-linear to a display or file space:
                                  display (Metal view, P3) / export (sRGB or P3 JPEG + source metadata);

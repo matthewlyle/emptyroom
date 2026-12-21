@@ -50,6 +50,37 @@ enum WorkingSpace {
         let a = abs(e)
         return copysign(a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4), e)
     }
+    /// Oklab (Ottosson 2020) of linear working-space light, as (L, a, b): Oklab's M1 composed with
+    /// the Display P3 to XYZ matrix, rows normalized so white is exactly L = 1, a = b = 0. Keep the
+    /// constants in step with `erToOklab` in `Kernels.metal`. L of a gray is the cube root of its value.
+    static func oklab(_ c: SIMD3<Double>) -> SIMD3<Double> {
+        let l = SIMD3(
+            cbrt(0.481379855 * c.x + 0.462118372 * c.y + 0.056501773 * c.z),
+            cbrt(0.228831942 * c.x + 0.653216819 * c.y + 0.117951239 * c.z),
+            cbrt(0.083945754 * c.x + 0.224165269 * c.y + 0.691888977 * c.z))
+        return SIMD3(
+            0.210454255 * l.x + 0.793617785 * l.y - 0.004072047 * l.z,
+            1.977998495 * l.x - 2.428592205 * l.y + 0.450593710 * l.z,
+            0.025904037 * l.x + 0.782771766 * l.y - 0.808675766 * l.z)
+    }
+    /// Inverse of `oklab`.
+    static func fromOklab(_ o: SIMD3<Double>) -> SIMD3<Double> {
+        var l = SIMD3(
+            o.x + 0.396337792 * o.y + 0.215803758 * o.z,
+            o.x - 0.105561342 * o.y - 0.063854175 * o.z,
+            o.x - 0.089484182 * o.y - 1.291485538 * o.z)
+        l = l * l * l
+        return SIMD3(
+            3.127768957 * l.x - 2.257135766 * l.y + 0.129366809 * l.z,
+            -1.091009016 * l.x + 2.413331714 * l.y - 0.322322698 * l.z,
+            -0.026010809 * l.x - 0.508041322 * l.y + 1.534052131 * l.z)
+    }
+    /// OkLCh hue in degrees, 0..<360.
+    static func oklchHue(_ o: SIMD3<Double>) -> Double {
+        let h = atan2(o.z, o.y) * 180 / .pi
+        return h < 0 ? h + 360 : h
+    }
+
     /// Inverse of `shaper`.
     static func unshaper(_ s: Double) -> Double { copysign(toe * (pow(2, abs(s) * stops) - 1), s) }
 }

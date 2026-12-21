@@ -50,31 +50,23 @@ public struct ColorGradingGroup: AdjustmentGroup {
 
     public init() {}
 
-    /// Display-encoded RGB of a fully saturated color at this hue in degrees.
-    static func hueRGB(_ hue: Double) -> (r: Double, g: Double, b: Double) {
-        let h = (hue - 360 * floor(hue / 360)) / 60
-        let x = 1 - abs(h.truncatingRemainder(dividingBy: 2) - 1)
-        switch Int(h) {
-        case 0: return (1, x, 0)
-        case 1: return (x, 1, 0)
-        case 2: return (0, 1, x)
-        case 3: return (0, x, 1)
-        case 4: return (x, 0, 1)
-        default: return (1, 0, x)
-        }
+    /// Display-encoded Display P3 RGB (0…1) of a mid-light, moderately chromatic color at this OkLCh
+    /// hue in degrees, gamut-clamped: what a hue slider's track shows.
+    public static func hueSwatch(_ hue: Double) -> (r: Double, g: Double, b: Double) {
+        let rad = hue * .pi / 180
+        let c = WorkingSpace.fromOklab(SIMD3(0.75, 0.12 * cos(rad), 0.12 * sin(rad)))
+        func enc(_ x: Double) -> Double { WorkingSpace.displayEncode(min(max(x, 0), 1)) }
+        return (enc(c.x), enc(c.y), enc(c.z))
     }
 
-    /// The kernel's tint for one region: a chroma offset (the hue color minus its own luma, scaled by
-    /// saturation, so the tint doesn't change brightness) and a luminance offset.
+    /// The kernel's tint for one region: an Oklab a, b offset (chroma 0.08 × saturation at the OkLCh
+    /// hue, so it doesn't change lightness) and an L offset.
     func tint(_ region: Region, in settings: DevelopSettings) -> CIVector {
-        let hue = value(region.hueKey, in: settings)
+        let hue = value(region.hueKey, in: settings) * .pi / 180
         let sat = value(region.saturationKey, in: settings) / 100
         let lum = value(region.luminanceKey, in: settings) / 100
-        let c = Self.hueRGB(hue)
-        let w = WorkingSpace.luminanceWeights
-        let y = w.x * c.r + w.y * c.g + w.z * c.b
-        let k = sat * 0.18
-        return CIVector(x: (c.r - y) * k, y: (c.g - y) * k, z: (c.b - y) * k, w: lum * 0.07)
+        let k = sat * 0.08
+        return CIVector(x: k * cos(hue), y: k * sin(hue), z: 0, w: lum * 0.07)
     }
 
     public func apply(to image: CIImage, settings: DevelopSettings, context: RenderContext) -> CIImage {
@@ -85,6 +77,6 @@ public struct ColorGradingGroup: AdjustmentGroup {
         return MetalKernels.colorGrade.apply(
             extent: image.extent,
             arguments: [image] + Region.allCases.map { tint($0, in: settings) }
-                + [WorkingSpace.shapedMidGray + 0.04 - 0.3 * balance, 0.05 + 0.45 * blend, WorkingSpace.luminanceVector]) ?? image
+                + [cbrt(WorkingSpace.midGray) + 0.04 - 0.3 * balance, 0.05 + 0.45 * blend]) ?? image
     }
 }

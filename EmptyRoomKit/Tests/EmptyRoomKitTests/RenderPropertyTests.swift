@@ -75,6 +75,18 @@ struct RenderPropertyTests {
         #expect(abs(Double(out[0].x) / (0.18 * pow(2, ev)) - 1) < 0.005)
     }
 
+    // MARK: Highlights
+
+    /// Light the decoder keeps above white (up to 16× here) comes back under 1.0 at Highlights −100,
+    /// and the tool leaves everything below its knee alone.
+    @Test func highlightsMinusHundredPullsHeadroomBelowWhite() {
+        let out = Self.render(Self.gray(Self.ramp), DevelopSettings(["highlights": .number(-100)]))
+        for (x, y) in zip(Self.ramp, out) {
+            #expect(y.x < 1, "x=\(x) -> \(y.x)")
+            if x <= 0.18 { #expect(abs(Double(y.x) / Double(x) - 1) < 0.005 || x == 0, "x=\(x) -> \(y.x)") }
+        }
+    }
+
     // MARK: Contrast
 
     @Test(arguments: [-100.0, -50, 50, 100])

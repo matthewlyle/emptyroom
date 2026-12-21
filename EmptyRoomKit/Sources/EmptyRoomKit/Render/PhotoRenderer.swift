@@ -99,6 +99,8 @@ public final class PhotoRenderer: @unchecked Sendable {
         defer { lock.unlock() }
         guard let (filter, asShot) = decoder(for: url) else { return nil }
         filter.scaleFactor = Float(scale)
+        // Keep what the raw holds above SDR white; Highlights and Whites work on it.
+        filter.extendedDynamicRangeAmount = 2
         // Every stage owns the keys it reads; reset the raw stage's before applying.
         filter.neutralTemperature = asShot.temperature
         filter.neutralTint = asShot.tint

@@ -86,14 +86,12 @@ public struct DetailGroup: AdjustmentGroup {
         return sharp.applyingFilter("CISRGBToneCurveToLinear")
     }
 
-    private static let luma = (r: 0.2126, g: 0.7152, b: 0.0722)
-
     /// 1 on edges, 0 on flat areas; `masking` raises the edge strength a pixel needs to count.
     static func edgeMask(_ encoded: CIImage, masking: Double, scale: Double) -> CIImage {
         let extent = encoded.extent
         let gain = 40.0, threshold = masking * 4
-        let w = luma
-        let row = { (s: Double) in CIVector(x: w.r * s, y: w.g * s, z: w.b * s, w: 0) }
+        let w = WorkingSpace.luminanceWeights
+        let row = { (s: Double) in CIVector(x: w.x * s, y: w.y * s, z: w.z * s, w: 0) }
         return encoded.clampedToExtent()
             .applyingFilter("CIEdges", parameters: [kCIInputIntensityKey: 1])
             .applyingFilter("CIColorMatrix", parameters: [
@@ -115,6 +113,6 @@ public struct DetailGroup: AdjustmentGroup {
         let blur = image.clampedToExtent()
             .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: radius])
             .cropped(to: image.extent)
-        return MetalKernels.chromaSmooth.apply(extent: image.extent, arguments: [image, blur]) ?? image
+        return MetalKernels.chromaSmooth.apply(extent: image.extent, arguments: [image, blur, WorkingSpace.luminanceVector]) ?? image
     }
 }

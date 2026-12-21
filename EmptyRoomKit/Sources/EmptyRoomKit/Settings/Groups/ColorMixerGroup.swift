@@ -57,6 +57,6 @@ public struct ColorMixerGroup: AdjustmentGroup {
         guard isGray || touched else { return image }
         return MetalKernels.colorMixer.apply(
             extent: image.extent,
-            arguments: [image] + hue + sat + lum + gray + [isGray ? 1.0 : 0.0]) ?? image
+            arguments: [image] + hue + sat + lum + gray + [isGray ? 1.0 : 0.0, WorkingSpace.luminanceVector]) ?? image
     }
 }

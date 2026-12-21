@@ -82,8 +82,10 @@ public final class PhotoRenderer: @unchecked Sendable {
     }
 
     /// Renders the raw at `scale` (1 = full resolution) with `settings`.
-    public func render(at url: URL, settings: DevelopSettings, scale: Double) -> CGImage? {
-        render(at: url, settings: settings, scale: scale, draft: false)?.image
+    public func render(
+        at url: URL, settings: DevelopSettings, scale: Double, output: OutputGamut = .displayP3
+    ) -> CGImage? {
+        render(at: url, settings: settings, scale: scale, draft: false, output: output)?.image
     }
 
     /// Like `render`, but when white balance changed and the raw would have to be decoded again,
@@ -91,7 +93,7 @@ public final class PhotoRenderer: @unchecked Sendable {
     /// frame. `isDraft` says the result is that approximation: the caller refines it once the
     /// drag settles. Falls back to the real decode while the approximation is still being built.
     public func render(
-        at url: URL, settings: DevelopSettings, scale: Double, draft: Bool
+        at url: URL, settings: DevelopSettings, scale: Double, draft: Bool, output: OutputGamut = .displayP3
     ) -> (image: CGImage, isDraft: Bool)? {
         lock.lock()
         defer { lock.unlock() }
@@ -134,7 +136,7 @@ public final class PhotoRenderer: @unchecked Sendable {
         let stage = RenderContext(scale: scale)
         for group in AdjustmentGroups.all { image = group.apply(to: image, settings: settings, context: stage) }
         return context.createCGImage(
-            image, from: image.extent, format: .RGBA8, colorSpace: Self.displayColorSpace)
+            output.mapped(image), from: image.extent, format: .RGBA8, colorSpace: output.colorSpace)
             .map { ($0, isDraft) }
     }
 

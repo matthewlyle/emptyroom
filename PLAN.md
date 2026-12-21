@@ -68,7 +68,7 @@ tools float over it in glass panels.
   the Inbox under `YYYY-MM-DD/`. Each copy is checked against the original, and photos already
   imported are skipped.
 - **Export sheet:** folder (defaults to the server's `photos/Albums/`, then remembers your last
-  choice), album subfolder, JPEG quality, long edge (original / 4096 / 2048 / custom), sRGB. EXIF
+  choice), album subfolder, JPEG quality, long edge (original / 4096 / 2048 / custom), color space (sRGB or Display P3, remembered, profile embedded). EXIF
   capture date and GPS are kept so Plex sorts the photos correctly.
 - **Settings:** server Library and Albums paths, Inbox path and LUT folder.
 
@@ -140,7 +140,8 @@ ARW ─ CIRAWFilter ─────────── exposure, white balance, n
    ─ LUT (CIColorCubeWithColorSpace, sRGB)
    ─ sharpening ─ vignette ─ grain (sized relative to the image, so preview matches export)
    ─ output transform ────────── the one step from scene-linear to a display or file space:
-                                 display (Metal view, P3) / export (sRGB JPEG + source metadata)
+                                 display (Metal view, P3) / export (sRGB or P3 JPEG + source metadata);
+                                 both gamut-map (CSS Color 4, OkLCh chroma) instead of clipping
 ```
 
 - Every stage up to the output transform works on scene-linear light in the working space

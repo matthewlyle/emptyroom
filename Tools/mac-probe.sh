@@ -2,7 +2,8 @@
 # Usage: Tools/mac-probe.sh <n> <TestClass>
 # Builds this worktree ad-hoc signed as gg.mld.emptyroom.agent, runs one UI test class, and exports
 # the test's screenshots to /tmp/<n>-mac-shots. Runs take turns on the Mac's one screen through a
-# lock, so several agents can call it at once.
+# lock, so several agents can call it at once. The build (~300 MB) is deleted when the run ends; a
+# failed run keeps its log and result bundle in /tmp/emptyroom-probe-<n>.
 set -euo pipefail
 
 [ $# -eq 2 ] || { echo "usage: $0 <n> <TestClass>" >&2; exit 2; }
@@ -40,6 +41,7 @@ xcodebuild test \
   -only-testing:"EmptyRoomUITests/$class" \
   PRODUCT_BUNDLE_IDENTIFIER=gg.mld.emptyroom.agent CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual \
   DEVELOPMENT_TEAM= > "$work/xcodebuild.log" 2>&1 || {
+    rm -rf "$work/DerivedData"
     tail -40 "$work/xcodebuild.log" >&2; echo "mac-probe: test run failed, log $work/xcodebuild.log" >&2; exit 1; }
 
 xcrun xcresulttool export attachments --path "$work/result.xcresult" --output-path "$out" >/dev/null
@@ -58,5 +60,6 @@ for t in m:
         if os.path.exists(src): os.rename(src, dst)
 os.remove(os.path.join(d, "manifest.json"))
 PY
+rm -rf "$work"
 echo "mac-probe: screenshots in $out"
 ls "$out"

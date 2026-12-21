@@ -198,7 +198,7 @@ opens a flyout beside its rail.
 ┌───────────────────────────────────────────────────────────────┐
 │  ┌─┐┌────────┐        (toolbar, top centre)        ┌────────┐┌─┐│
 │  │▢││ flyout │                                     │histogram││▢││
-│  │▢││ 280 pt │        photo, whole window          │ flyout  ││▢││
+│  │▢││ 280 pt │        photo, whole window          │ section ││▢││
 │  │▢││        │                                     │ 240 pt  ││▢││
 │  └─┘└────────┘                                     └────────┘│▢││
 │                                                              └─┘│
@@ -422,10 +422,10 @@ A flyout shows its sections one under the other. They do not collapse.
 
 ### 4.10 Histogram and clipping
 
-- **CMP-HG-1** Histogram is its own Panel, 240 pt wide and 80 pt tall, when on (toolbar
-  button), left of the right rail at the rail's top (72 pt from the window top), whether or not a
-  flyout is open; an open right flyout sits 4 pt below it. Plot only, no axes; R, G, B at 60%
-  opacity with screen-like additive blend, luminance outline in white. (S)
+- **CMP-HG-1** When the histogram is on (toolbar button) it sits at the top of whichever right
+  flyout is open, 80 pt tall, above that flyout's first section; with no right flyout open it is
+  not shown. Plot only, no axes; R, G, B at 60% opacity with screen-like additive blend,
+  luminance outline in white. (S)
 - **CMP-HG-2** J shows the clipping overlay (`clipShadow`, `clipHighlight`) on the photo and
   triangles at the histogram's corners lit in the same colors when clipped, `textTertiary`
   when not. Holding ⌥ while dragging an Exposure/Whites/Blacks/Highlights/Shadows slider shows

@@ -10,6 +10,7 @@ final class ImportTests: XCTestCase {
         let root = URL(filePath: NSTemporaryDirectory()).appending(path: "emptyroom-card-\(UUID().uuidString)")
         let shots = root.appending(path: "CARD/DCIM/100MSDCF")
         try FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         for name in ["ILCE-7M2__DSC1066.ARW", "ILCE-7M2__DSC1067.ARW"] {
             try FileManager.default.copyItem(
                 at: source.appending(path: "ILCE-7M2__DSC1066.ARW"), to: shots.appending(path: name))

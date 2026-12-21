@@ -9,16 +9,20 @@ namespace coreimage {
 
 extern "C" {
 namespace coreimage {
-    static float erToSRGB(float c) {
-        float a = abs(c);
-        float v = a <= 0.0031308 ? 12.92 * a : 1.055 * pow(a, 1.0 / 2.4) - 0.055;
-        return copysign(v, c);
-    }
-    static float erFromSRGB(float c) {
-        float a = abs(c);
-        float v = a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4);
-        return copysign(v, c);
-    }
+    /// The scene-referred shaper every tone and color kernel edits through, defined once:
+    /// log2(1 + x / a) / D on linear working-space light x, odd in x. It is a log around mid-gray
+    /// (about 11.5 stops from 0 to 5 stops over 0.18, one stop is about 1/11.5 of the axis, and
+    /// 0.18 lands near 0.57 whatever the edit) with a linear toe so 0 maps to 0. It is not a display
+    /// encoding: the one step to the display or export space is the output transform, after every
+    /// edit. Keep the constants in step with `WorkingSpace.shaper` in Swift.
+    constant float kA = 0.001953125;
+    constant float kD = 11.5275;
+    static float erShape(float x) { return copysign(log2(1.0 + abs(x) / kA) / kD, x); }
+    static float erUnshape(float s) { return copysign(kA * (exp2(abs(s) * kD) - 1.0), s); }
+    /// The color mixer's hue wheel is defined on a gamma 2.2 power axis of the linear light, the one
+    /// the band picker reads hues on. It is local to the mixer: values come in and go out linear.
+    static float erHueAxis(float x) { return copysign(pow(abs(x), 1.0 / 2.2), x); }
+    static float erFromHueAxis(float e) { return copysign(pow(abs(e), 2.2), e); }
     /// One channel through its row of the 1D curve texture (`n` texels wide, 3 channels in RGB),
     /// linearly interpolated; outside 0…1 the curve continues with slope 1.
     static float erCurve(sampler lut, float n, float c, int channel) {
@@ -27,12 +31,12 @@ namespace coreimage {
         float y = t[channel];
         return c < 0.0 ? y + c : (c > 1.0 ? y + (c - 1.0) : y);
     }
-    /// Tone curve on sRGB-encoded values, working space in and out.
+    /// Tone curve on shaped values, working space in and out.
     float4 erToneCurve(sampler image, sampler lut, float n) {
         float4 s = unpremultiply(image.sample(image.coord()));
-        float3 e = float3(erToSRGB(s.r), erToSRGB(s.g), erToSRGB(s.b));
+        float3 e = float3(erShape(s.r), erShape(s.g), erShape(s.b));
         float3 o = float3(erCurve(lut, n, e.r, 0), erCurve(lut, n, e.g, 1), erCurve(lut, n, e.b, 2));
-        return premultiply(float4(erFromSRGB(o.r), erFromSRGB(o.g), erFromSRGB(o.b), s.a));
+        return premultiply(float4(erUnshape(o.r), erUnshape(o.g), erUnshape(o.b), s.a));
     }
 }
 }
@@ -60,7 +64,7 @@ namespace coreimage {
         k = k - 6.0 * floor(k / 6.0);
         return v - v * s * clamp(min(k, 4.0 - k), 0.0, 1.0);
     }
-    /// Color mixer on sRGB-encoded values, working space in and out. `hue*`, `sat*`, `lum*`, `gray*`
+    /// Color mixer on shaped values, working space in and out. `hue*`, `sat*`, `lum*`, `gray*`
     /// hold the 8 band amounts (−100…100) as two float4 each. Hue ±100 moves a band ±30°, saturation
     /// scales by 1 + amount, luminance (±0.6 stop) and gray weights are stops weighted by the pixel's saturation.
     /// `grayscale` > 0.5 converts to black and white with the gray weights.
@@ -69,7 +73,7 @@ namespace coreimage {
         float4 grayA, float4 grayB, float grayscale, float3 lumaW
     ) {
         float4 u = unpremultiply(s);
-        float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
+        float3 e = float3(erHueAxis(u.r), erHueAxis(u.g), erHueAxis(u.b));
         float3 c = clamp(e, 0.0, 1.0);
         float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
         float sat = mx > 0.0 ? d / mx : 0.0;
@@ -93,31 +97,33 @@ namespace coreimage {
         }
         float3 o;
         if (grayscale > 0.5) {
-            // Gray is the working space's luminance of the linear light, then sRGB-encoded.
-            float y = erToSRGB(max(dot(u.rgb, lumaW), 0.0));
-            o = float3(y * exp2(dg / 100.0 * sat * 1.5));
+            // Gray is the working space's luminance of the linear light; the gray weights are stops.
+            float y = max(dot(u.rgb, lumaW), 0.0);
+            return premultiply(float4(float3(y * exp2(dg / 100.0 * sat * 1.5)), u.a));
         } else {
             float nh = h + dh / 100.0 * 30.0;
             nh = nh - 360.0 * floor(nh / 360.0);
             float ns = clamp(sat * (1.0 + ds / 100.0), 0.0, 1.0);
-            float3 rgb = erHSVToRGB(nh, ns, mx) * exp2(dl / 100.0 * 0.6 * ns);
+            float3 rgb = erHSVToRGB(nh, ns, mx);
             o = e + (rgb - c);
+            // Luminance is a gain in stops, applied to the linear light.
+            float3 lin = float3(erFromHueAxis(o.r), erFromHueAxis(o.g), erFromHueAxis(o.b)) * exp2(dl / 100.0 * 0.6 * ns);
+            return premultiply(float4(lin, u.a));
         }
-        return premultiply(float4(erFromSRGB(o.r), erFromSRGB(o.g), erFromSRGB(o.b), u.a));
     }
 }
 }
 
 extern "C" {
 namespace coreimage {
-    /// Color grading on sRGB-encoded values. Each tint is float4(red, green, blue offset, luminance
+    /// Color grading on shaped values. Each tint is float4(red, green, blue offset, luminance
     /// offset), precomputed from hue/saturation/luminance. Shadows, midtones and highlights weigh
     /// in by luma around `pivot` (balance); `k` (0.05…0.5, blending) sets how wide they overlap.
     /// The weights sum to 1; `globalT` applies everywhere.
     float4 erColorGrade(sample_t s, float4 shadowT, float4 midT, float4 highT, float4 globalT, float pivot, float k, float3 lumaW) {
         float4 u = unpremultiply(s);
-        float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
-        float y = clamp(erToSRGB(dot(max(u.rgb, 0.0), lumaW)), 0.0, 1.0);
+        float3 e = float3(erShape(u.r), erShape(u.g), erShape(u.b));
+        float y = clamp(erShape(dot(max(u.rgb, 0.0), lumaW)), 0.0, 1.0);
         float ws, wm, wh;
         if (y < pivot) {
             float f = smoothstep(0.5 - k, 0.5 + k, y / pivot);
@@ -128,7 +134,7 @@ namespace coreimage {
         }
         float4 t = shadowT * ws + midT * wm + highT * wh + globalT;
         float3 o = e + t.rgb + t.a;
-        return premultiply(float4(erFromSRGB(o.r), erFromSRGB(o.g), erFromSRGB(o.b), u.a));
+        return premultiply(float4(erUnshape(o.r), erUnshape(o.g), erUnshape(o.b), u.a));
     }
 
     /// Luminance of `image`, chroma of `blurred`.
@@ -169,13 +175,11 @@ namespace coreimage {
             o = mix(o, x, p2.y * clamp(x, 0.0, 1.0));
             c = amount < 0.0 ? o : 1.0 - o;
         } else {
-            float3 e = float3(erToSRGB(c.r), erToSRGB(c.g), erToSRGB(c.b));
-            if (p2.x < 2.5) {
-                e = amount < 0.0 ? e * (1.0 - m) : e + (1.0 - e) * m;
-            } else {
-                e = mix(e, float3(amount < 0.0 ? 0.0 : 1.0), m);
-            }
-            c = float3(erFromSRGB(e.r), erFromSRGB(e.g), erFromSRGB(e.b));
+            float3 e = float3(erShape(c.r), erShape(c.g), erShape(c.b));
+            // Toward black (the shaper's bottom stop) or white (1.0 linear), in stops.
+            float3 target = float3(amount < 0.0 ? 0.0 : erShape(1.0));
+            e = mix(e, target, m);
+            c = float3(erUnshape(e.r), erUnshape(e.g), erUnshape(e.b));
         }
         return premultiply(float4(c, u.a));
     }
@@ -202,11 +206,11 @@ namespace coreimage {
         float rough = erHash(floor(pos * 1.7), p.w + 11.0);
         float noise = mix(smooth * 1.6, mix(fine * 1.6, rough, 0.5), p.z);
         float4 u = unpremultiply(s);
-        float3 e = float3(erToSRGB(u.r), erToSRGB(u.g), erToSRGB(u.b));
-        float l = clamp(erToSRGB(dot(max(u.rgb, 0.0), lumaW)), 0.0, 1.0);
+        float3 e = float3(erShape(u.r), erShape(u.g), erShape(u.b));
+        float l = clamp(erShape(dot(max(u.rgb, 0.0), lumaW)), 0.0, 1.0);
         float weight = 0.35 + 0.65 * 4.0 * l * (1.0 - l);
         e += noise * p.x * weight;
-        return premultiply(float4(erFromSRGB(e.r), erFromSRGB(e.g), erFromSRGB(e.b), u.a));
+        return premultiply(float4(erUnshape(e.r), erUnshape(e.g), erUnshape(e.b), u.a));
     }
 }
 }

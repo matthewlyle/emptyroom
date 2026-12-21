@@ -29,22 +29,25 @@ public struct LightGroup: AdjustmentGroup {
     }
 }
 
-/// The tone sliders as one curve on display-encoded values (0…1). Slider values are −100…100.
+/// The tone sliders as one curve on the scene-referred shaper axis (0…1). Slider values are −100…100.
 public enum ToneCurve {
     public static let size = 1024
-    /// Mid-gray 0.18 in the curve's sRGB-encoded domain.
-    static let pivot = 1.055 * pow(WorkingSpace.midGray, 1 / 2.4) - 0.055
+    /// Mid-gray 0.18 on the shaper axis (5 stops over mid-gray is 1).
+    static let pivot = WorkingSpace.shapedMidGray
 
     public static func value(
         _ x: Double, contrast: Double, highlights: Double, shadows: Double, whites: Double, blacks: Double
     ) -> Double {
-        func bump(_ center: Double) -> Double { exp(-pow((x - center) / 0.2, 2)) }
+        // Each tool acts at a fixed number of stops from mid-gray (1 stop = 1/12 of the axis).
+        func bump(_ stopsFromMid: Double) -> Double {
+            exp(-pow((x - pivot - stopsFromMid / WorkingSpace.stops) / 0.12, 2))
+        }
         // Contrast is a cubic through 0, 1 and mid-gray, so 0.18 linear never moves.
-        var y = x + contrast / 100 * 1.8 * x * (1 - x) * (x - pivot)
-        y += highlights / 100 * 0.25 * bump(0.75)
-        y += shadows / 100 * 0.25 * bump(0.25)
-        y += whites / 100 * 0.15 * pow(x, 4)
-        y += blacks / 100 * 0.15 * pow(1 - x, 4)
+        var y = x + contrast / 100 * 1.6 * x * (1 - x) * (x - pivot)
+        y += highlights / 100 * 0.15 * bump(2)
+        y += shadows / 100 * 0.15 * bump(-2.5)
+        y += whites / 100 * 0.09 * pow(x, 4)
+        y += blacks / 100 * 0.09 * pow(1 - x, 4)
         return y
     }
 
@@ -68,7 +71,7 @@ public enum ToneCurve {
         }
     }
 
-    /// Maps each channel through `table`, in sRGB encoding, with the tone curve kernel.
+    /// Maps each channel through `table`, on the shaper axis, with the tone curve kernel.
     public static func apply(_ table: [Float], to image: CIImage) -> CIImage {
         var rgba = [Float]()
         rgba.reserveCapacity(table.count * 4)

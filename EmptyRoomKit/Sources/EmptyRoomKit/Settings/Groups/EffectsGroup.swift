@@ -48,7 +48,7 @@ public struct EffectsGroup: AdjustmentGroup {
             out = MetalKernels.grain.apply(extent: e, arguments: [
                 out, geo,
                 CIVector(
-                    x: grain / 100 * 0.25, y: cell, z: value("grainRoughness", in: settings) / 100,
+                    x: grain / 100 * 0.15, y: cell, z: value("grainRoughness", in: settings) / 100,
                     w: CGFloat(Self.grainSeed)),
                 WorkingSpace.luminanceVector,
             ]) ?? out

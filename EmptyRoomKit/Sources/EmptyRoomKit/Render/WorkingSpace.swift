@@ -30,4 +30,12 @@ enum WorkingSpace {
 
     /// Linear-light mid-gray (18% reflectance): the pivot of every tone tool.
     static let midGray = 0.18
+
+    /// The scene-referred axis the tone and color kernels edit on (`erShape` in `Kernels.metal`):
+    /// log2(1 + x / a) / D, odd in x, normalized so 5 stops over mid-gray is 1. One stop is about
+    /// 1/`stops` of the axis; mid-gray lands on `shapedMidGray` whatever the edit.
+    static let toe = 1.0 / 512
+    static let stops = log2(1 + midGray * 32 / toe)
+    static func shaper(_ x: Double) -> Double { copysign(log2(1 + abs(x) / toe) / stops, x) }
+    static var shapedMidGray: Double { shaper(midGray) }
 }

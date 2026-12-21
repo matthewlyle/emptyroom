@@ -116,6 +116,45 @@ struct RenderPropertyTests {
         }
     }
 
+    // MARK: Color tools
+
+    /// Every color tool that must leave a gray ramp gray and in order: each mixer band's hue,
+    /// saturation, luminance and gray amount (with and without black & white), each grading
+    /// region's luminance, and grain.
+    static let colorToolSettings: [(name: String, settings: [String: JSONValue])] = {
+        var cases: [(String, [String: JSONValue])] = []
+        for p in ColorMixerGroup().parameters {
+            for v in [p.range.lowerBound, p.range.upperBound] {
+                cases.append(("\(p.key)=\(v)", [p.key: .number(v)]))
+                cases.append(("\(p.key)=\(v) bw", [p.key: .number(v), ColorMixerGroup.grayscale: .bool(true)]))
+            }
+        }
+        for r in ColorGradingGroup.Region.allCases {
+            for v in [-100.0, 100] { cases.append(("\(r.luminanceKey)=\(v)", [r.luminanceKey: .number(v)])) }
+        }
+        for v in [-100.0, 100] { cases.append(("grainAmount=\(v)", ["grainAmount": .number(v)])) }
+        return cases
+    }()
+
+    @Test(arguments: colorToolSettings.map(\.name))
+    func colorToolKeepsGrayNeutral(name: String) {
+        let values = Self.colorToolSettings.first { $0.name == name }!.settings
+        let out = Self.render(Self.gray(Self.sortedRamp), DevelopSettings(values))
+        for (x, y) in zip(Self.sortedRamp, out) {
+            let l = Self.lab(y)
+            #expect(abs(l.y) < 0.5 && abs(l.z) < 0.5, "\(name) x=\(x): a*=\(l.y) b*=\(l.z)")
+        }
+    }
+
+    @Test(arguments: colorToolSettings.map(\.name).filter { !$0.hasPrefix("grain") })
+    func colorToolIsMonotonicOverRamp(name: String) {
+        let values = Self.colorToolSettings.first { $0.name == name }!.settings
+        let out = Self.render(Self.gray(Self.sortedRamp), DevelopSettings(values))
+        for (n, pair) in zip(out, out.dropFirst()).enumerated() {
+            #expect(pair.1.y >= pair.0.y - 1e-5, "\(name) at \(Self.sortedRamp[n]): \(pair.0.y) -> \(pair.1.y)")
+        }
+    }
+
     // MARK: ΔE2000
 
     /// Sharma, Wu and Dalal (2005), Table 1: pairs (L1 a1 b1, L2 a2 b2) and their ΔE00.

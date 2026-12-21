@@ -73,8 +73,8 @@ public struct ColorGradingGroup: AdjustmentGroup {
         let c = Self.hueRGB(hue)
         let w = WorkingSpace.luminanceWeights
         let y = w.x * c.r + w.y * c.g + w.z * c.b
-        let k = sat * 0.3
-        return CIVector(x: (c.r - y) * k, y: (c.g - y) * k, z: (c.b - y) * k, w: lum * 0.115)
+        let k = sat * 0.18
+        return CIVector(x: (c.r - y) * k, y: (c.g - y) * k, z: (c.b - y) * k, w: lum * 0.07)
     }
 
     public func apply(to image: CIImage, settings: DevelopSettings, context: RenderContext) -> CIImage {
@@ -85,6 +85,6 @@ public struct ColorGradingGroup: AdjustmentGroup {
         return MetalKernels.colorGrade.apply(
             extent: image.extent,
             arguments: [image] + Region.allCases.map { tint($0, in: settings) }
-                + [0.5 - 0.4 * balance, 0.05 + 0.45 * blend, WorkingSpace.luminanceVector]) ?? image
+                + [WorkingSpace.shapedMidGray + 0.04 - 0.3 * balance, 0.05 + 0.45 * blend, WorkingSpace.luminanceVector]) ?? image
     }
 }

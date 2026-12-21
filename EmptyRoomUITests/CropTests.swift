@@ -19,7 +19,7 @@ final class CropTests: XCTestCase {
         window.descendants(matching: .any)["crop-aspect"].click()
         window.menuItems["4:5"].click()
         XCTAssertEqual(window.descendants(matching: .any)["crop-aspect"].value as? String, "4:5")
-        let angle = window.textFields["value-CropAngle"]
+        let angle = window.textFields["value-cropAngle"]
         angle.click()
         angle.typeKey("a", modifierFlags: .command)
         angle.typeText("2\r")

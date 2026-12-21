@@ -1,8 +1,9 @@
+#if DEBUG
 import EmptyRoomKit
 import SwiftUI
 
-/// A labeled slider with an editable value. Double-click resets; ↑/↓ nudge by `step`, ⇧ by `bigStep`.
-struct SliderRow: View {
+/// The editor's old slider, kept as the Lab's S0 baseline until the Lab goes (#129). A labeled slider with an editable value. Double-click resets; ↑/↓ nudge by `step`, ⇧ by `bigStep`.
+struct LabLegacySliderRow: View {
     let parameter: AdjustmentParameter
     let value: Double
     let defaultValue: Double
@@ -99,3 +100,4 @@ struct SliderRow: View {
     }
 }
 
+#endif

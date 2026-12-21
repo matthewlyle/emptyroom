@@ -9,49 +9,6 @@ struct LabSliderOptions: Equatable {
 
 enum LabSliderKind { case line, bar }
 
-/// What a track shows for the keys whose effect is a color: temperature, tint, hue and saturation.
-enum LabTracks {
-    private static let bandColors: [String: NSColor] = [
-        "Red": .systemRed, "Orange": .systemOrange, "Yellow": .systemYellow, "Green": .systemGreen,
-        "Aqua": .systemTeal, "Blue": .systemBlue, "Purple": .systemPurple, "Magenta": NSColor(red: 0.9, green: 0.2, blue: 0.75, alpha: 1),
-    ]
-
-    static func colors(for key: String) -> [NSColor]? {
-        switch key {
-        case WhiteBalanceGroup.temperature:
-            return [NSColor(red: 0.25, green: 0.5, blue: 0.95, alpha: 1), NSColor(white: 0.9, alpha: 1), NSColor(red: 0.98, green: 0.7, blue: 0.2, alpha: 1)]
-        case WhiteBalanceGroup.tint:
-            return [NSColor(red: 0.3, green: 0.8, blue: 0.35, alpha: 1), NSColor(white: 0.6, alpha: 1), NSColor(red: 0.9, green: 0.25, blue: 0.8, alpha: 1)]
-        case "vibrance", "saturation":
-            return [NSColor(white: 0.5, alpha: 1), NSColor(red: 0.95, green: 0.3, blue: 0.4, alpha: 1)]
-        default: break
-        }
-        let band = ColorMixerGroup.bands.first { key.hasSuffix($0) }
-        if key.hasPrefix(ColorMixerGroup.Channel.hue.rawValue) {
-            return rainbow(around: band)
-        }
-        if key.hasPrefix(ColorMixerGroup.Channel.saturation.rawValue) {
-            return [NSColor(white: 0.5, alpha: 1), band.flatMap { bandColors[$0] } ?? .systemRed]
-        }
-        if key.hasSuffix("Hue") { return rainbow(around: nil) }
-        if key.hasSuffix("Saturation") { return [NSColor(white: 0.5, alpha: 1), .systemPink] }
-        return nil
-    }
-
-    private static func rainbow(around band: String?) -> [NSColor] {
-        // Grading hue runs 0…360°; a mixer band's hue slider shifts toward its neighbours.
-        guard band == nil else {
-            let i = ColorMixerGroup.bands.firstIndex(of: band!)!
-            let n = ColorMixerGroup.bands.count
-            return [ColorMixerGroup.bands[(i + n - 1) % n], band!, ColorMixerGroup.bands[(i + 1) % n]].compactMap { bandColors[$0] }
-        }
-        return stride(from: 0.0, through: 360.0, by: 60).map {
-            let c = ColorGradingGroup.hueSwatch($0)
-            return NSColor(displayP3Red: c.r, green: c.g, blue: c.b, alpha: 1)
-        }
-    }
-}
-
 /// A number the pointer can scrub. Click edits; with scrubbing on, a drag changes the value instead.
 final class LabValueField: NSTextField {
     var scrubEnabled = false
@@ -237,7 +194,7 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
             NSColor.white.withAlphaComponent(focused ? 0.09 : 0.07).setFill()
             NSBezierPath(roundedRect: hi, xRadius: 6, yRadius: 6).fill()
         }
-        let gradient = options.effectTracks ? LabTracks.colors(for: parameter.key).flatMap { NSGradient(colors: $0) } : nil
+        let gradient = options.effectTracks ? SliderTracks.colors(for: parameter.key).flatMap { NSGradient(colors: $0) } : nil
         let font = NSFont.systemFont(ofSize: 11)
         let labelColor: NSColor = isSet ? .labelColor : .secondaryLabelColor
         let truncate = NSMutableParagraphStyle()

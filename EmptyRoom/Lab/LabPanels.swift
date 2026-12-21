@@ -44,7 +44,7 @@ struct LabEdit {
     @ViewBuilder func row(_ p: AdjustmentParameter) -> some View {
         Group {
             if model.slider == .s0 {
-                SliderRow(
+                LabLegacySliderRow(
                     parameter: p, value: value(p), defaultValue: defaultValue(p), isSet: settings.values[p.key] != nil,
                     onChange: { set(p, $0) }, onReset: { reset(p) })
             } else {

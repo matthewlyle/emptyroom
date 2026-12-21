@@ -63,7 +63,7 @@ struct AdjustmentsView: View {
                 ColorGradingEditor(settings: $settings).opacity(dim ? 0.4 : 1).disabled(dim)
             }
             ForEach(hiddenSliders(of: section) ? [] : section.parameters) { p in
-                SliderRow(
+                ParameterSlider(
                     parameter: p, value: value(p), defaultValue: defaultValue(p), isSet: settings.values[p.key] != nil,
                     onChange: { set(p, $0) }, onReset: { reset(p) },
                     onDrag: { active, option in

@@ -65,7 +65,7 @@ one place later. Keep it to what's below; no theming system.
   `Glass` (the four levels of §2.5 as view modifiers) and `Motion` (§7). Nothing else defines a
   color, size, font, radius, glass or animation.
 - **Components:** one file each in `EmptyRoom/Design/Components/`, one per §4 entry:
-  `SliderRow` (the AppKit control of §4.1), `SectionHeader`, `FloatingPanel`, `Rail`, `Flyout`,
+  `ParameterSlider` (the AppKit control of §4.1), `SectionHeader`, `FloatingPanel`, `Rail`, `Flyout`,
   `JumpField`, `ToolbarCapsule` +
   `ToolbarButton`, `FilmstripCell`, `SheetScaffold`, `PresetRow`, `HistoryRow`, `Pill`. Each
   takes data and actions, never reads app state, and has a `#Preview` showing every §5 state.

@@ -354,7 +354,7 @@ struct CropOverlay: View {
                     .accessibilityIdentifier("crop-apply")
                     .help("Apply (⏎)")
             }
-            SliderRow(
+            ParameterSlider(
                 parameter: CropModel.angleParameter, value: model.frame.angle, defaultValue: 0, isSet: model.frame.angle != 0,
                 onChange: { model.slideAngle($0) }, onReset: { model.setAngle(0) })
                 .frame(width: 300)

@@ -49,7 +49,7 @@ struct ColorGradingEditor: View {
     }
 
     private func slider(_ p: AdjustmentParameter) -> some View {
-        SliderRow(
+        ParameterSlider(
             parameter: p, value: settings.number(p.key).map(p.clamped) ?? p.defaultValue, defaultValue: p.defaultValue,
             isSet: settings.values[p.key] != nil,
             onChange: { set(p.key, $0, p.defaultValue) }, onReset: { settings.values[p.key] = nil })

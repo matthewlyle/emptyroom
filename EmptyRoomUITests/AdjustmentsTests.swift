@@ -22,16 +22,18 @@ final class AdjustmentsTests: XCTestCase {
         value.typeText("40\r")
         XCTAssertEqual(value.value as? String, "40")
 
-        slider.click()
+        slider.click()  // a click changes nothing: the drag is relative
         slider.typeKey(.upArrow, modifierFlags: [])
-        XCTAssertEqual(value.value as? String, "1")
+        XCTAssertEqual(value.value as? String, "41")
         slider.typeKey(.downArrow, modifierFlags: .shift)
-        XCTAssertEqual(value.value as? String, "-9")
+        XCTAssertEqual(value.value as? String, "31")
 
         slider.doubleClick()
         XCTAssertEqual(value.value as? String, "0")
 
-        slider.adjust(toNormalizedSliderPosition: 0.9)
+        // A drag is relative: from the track's centre to the number moves the value up, wherever it was.
+        slider.click(forDuration: 0.3, thenDragTo: value)
+        XCTAssertGreaterThan(Double(value.value as? String ?? "") ?? 0, 30)
         sleep(2)
         attach(window, "adjustments-dragged")
         app.terminate()

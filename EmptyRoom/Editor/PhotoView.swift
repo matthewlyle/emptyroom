@@ -44,6 +44,8 @@ final class PhotoMetalView: MTKView {
     /// What is on screen: a bitmap and the factor from its pixels to full-resolution photo pixels.
     private var image: CIImage?
     private var imageToPhoto = 1.0
+    /// Multiples of SDR white the on-screen bitmap can hold: 1 for an SDR bitmap, more for an extended one (HDR above 0).
+    private var imageHeadroom = 1.0
     private var renderedScale = 0.0
     private var task: Task<Void, Never>?
     private var debounce: Task<Void, Never>?
@@ -151,11 +153,14 @@ final class PhotoMetalView: MTKView {
             let scale = PhotoRenderer.scale(forZoom: viewport.zoom)
             let renderer = renderer, settings = settings
             let interval = signposter.beginInterval("render")
+            let wantsHDR = PhotoRenderer.headroom(of: settings) > 1
             let (result, histogram) = await Task.detached { () -> ((image: CGImage, isDraft: Bool)?, Histogram?) in
                 #if DEBUG
                 let began = CACurrentMediaTime()
                 #endif
-                let result = renderer.render(at: url, settings: settings, scale: scale, draft: draft)
+                let result = wantsHDR
+                    ? renderer.renderExtended(at: url, settings: settings, scale: scale, draft: draft)
+                    : renderer.render(at: url, settings: settings, scale: scale, draft: draft)
                 #if DEBUG
                 DragProfile.record(.render, CACurrentMediaTime() - began)
                 #endif
@@ -165,8 +170,9 @@ final class PhotoMetalView: MTKView {
             // Newer settings arrived while rendering: skip showing this one.
             guard !rerender, !Task.isCancelled, let result, self.url == url else { continue }
             renderedScale = result.isDraft ? 0 : scale
-            set(CIImage(cgImage: result.image), photoWidth: Double(self.viewport?.imageSize.width ?? viewport.imageSize.width))
-            mask = CIImage(cgImage: result.image, options: [.colorSpace: NSNull()])
+            set(CIImage(cgImage: result.image), photoWidth: Double(self.viewport?.imageSize.width ?? viewport.imageSize.width),
+                headroom: wantsHDR ? PhotoRenderer.headroom(of: settings) : 1)
+            if !wantsHDR { mask = CIImage(cgImage: result.image, options: [.colorSpace: NSNull()]) }
             onHistogram(histogram)
             needsDisplay = true
             if result.isDraft { scheduleRefine() }
@@ -223,8 +229,9 @@ final class PhotoMetalView: MTKView {
         }
     }
 
-    private func set(_ ci: CIImage, photoWidth: Double) {
+    private func set(_ ci: CIImage, photoWidth: Double, headroom: Double = 1) {
         image = ci
+        imageHeadroom = headroom
         mask = nil
         imageToPhoto = photoWidth / ci.extent.width
         needsDisplay = true
@@ -239,6 +246,14 @@ final class PhotoMetalView: MTKView {
         let began = CACurrentMediaTime()
         defer { DragProfile.record(.draw, CACurrentMediaTime() - began) }
         #endif
+        // An extended bitmap on a screen with headroom draws as EDR; otherwise it is tone-mapped to what the screen can show.
+        let screenHeadroom = Double(window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1)
+        let edr = imageHeadroom > 1 && screenHeadroom > 1
+        let space = edr ? PhotoRenderer.workingColorSpace : PhotoRenderer.displayColorSpace
+        let format: MTLPixelFormat = edr ? .rgba16Float : .bgr10a2Unorm
+        if colorPixelFormat != format { colorPixelFormat = format }
+        colorspace = space
+        (layer as? CAMetalLayer)?.wantsExtendedDynamicRangeContent = edr
         guard let drawable = currentDrawable, let buffer = queue.makeCommandBuffer() else { return }
         let size = CGSize(width: drawable.texture.width, height: drawable.texture.height)
         if viewport?.viewSize != size { viewport?.resize(to: size) }
@@ -252,7 +267,10 @@ final class PhotoMetalView: MTKView {
                     .concatenating(CGAffineTransform(translationX: size.width / 2, y: size.height / 2))
                 return ci.transformed(by: t)
             }
-            let after = shownImage.map { placed($0, imageToPhoto) }
+            let target = min(imageHeadroom, edr ? screenHeadroom : 1)
+            let after = shownImage.map { shown in
+                placed(target < imageHeadroom ? PhotoRenderer.toneMapped(shown, from: imageHeadroom, to: target) : shown, imageToPhoto)
+            }
             let before = beforeImage.map { placed($0, beforeToPhoto) }
             var shown = after
             switch compare {
@@ -270,7 +288,7 @@ final class PhotoMetalView: MTKView {
             if let shown { out = shown.composited(over: background).cropped(to: CGRect(origin: .zero, size: size)) }
         }
         let dest = CIRenderDestination(mtlTexture: drawable.texture, commandBuffer: buffer)
-        dest.colorSpace = PhotoRenderer.displayColorSpace
+        dest.colorSpace = space
         _ = try? ciContext.startTask(toRender: out, to: dest)
         buffer.present(drawable)
         buffer.commit()
@@ -287,6 +305,11 @@ final class PhotoMetalView: MTKView {
     /// The photo, or its threshold view, with the clipping overlays on top.
     private var shownImage: CIImage? {
         guard let image else { return nil }
+        if mask == nil, imageHeadroom > 1, showHighlights || showShadows || threshold != nil {
+            // An extended bitmap has no 8-bit values: clipping is read from its SDR clamp.
+            mask = ciContext.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: PhotoRenderer.displayColorSpace)
+                .map { CIImage(cgImage: $0, options: [.colorSpace: NSNull()]) }
+        }
         guard let mask else { return image }
         if let threshold { return PhotoMetalView.thresholdView(mask, threshold) }
         var out = image

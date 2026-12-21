@@ -39,6 +39,9 @@ enum MetalKernels {
     static let vignette = colorKernel("erVignette")
     static let grain = colorKernel("erGrain")
 
+    /// `erHeadroomAmount(image, amount)`: the HDR slider, scaling light above 1.0.
+    static let headroomAmount = colorKernel("erHeadroomAmount")
+
     /// Smoke kernel for the build and golden path: returns its input unchanged.
     static let identity = colorKernel("erIdentity")
 }

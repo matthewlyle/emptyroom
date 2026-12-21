@@ -1,5 +1,8 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
+import UniformTypeIdentifiers
 
 @testable import EmptyRoomKit
 
@@ -140,5 +143,42 @@ struct LUTTests {
         reopened.undo()
         #expect(reopened.settings.number(LUTGroup.opacity) == nil)
         #expect(reopened.settings.string(LUTGroup.file) == "Teal Orange.cube")
+    }
+
+    // MARK: Sony S-Log3 LUT
+
+    /// Sony's SLog3SGamut3.CineToLC-709.cube (cached by `Tools/fixtures.sh`, not in git). Fed S-Log3 it
+    /// gives a normal-contrast image, close to the unedited render's; fed as sRGB it is over-contrasted and clipped. `EMPTYROOM_LUT_SHOTS=<dir>` saves both.
+    @Test func sonyLogLUTGivesNormalContrastOnTheA7II() throws {
+        let luts = URL(filePath: NSHomeDirectory() + "/.cache/emptyroom-fixtures/luts", directoryHint: .isDirectory)
+        let name = "SLog3SGamut3.CineToLC-709.cube"
+        try #require(FileManager.default.fileExists(atPath: luts.appending(path: name).path), "Sony LUT not cached")
+        let fixture = try #require(RawDecoderTests.fixtures.first { $0.lastPathComponent.contains("ILCE-7M2") })
+        LUTLibrary.shared.folder = luts
+        func render(_ input: LUTInput?) throws -> (spread: Double, image: CGImage) {
+            var values: [String: JSONValue] = [:]
+            if let input { values = [LUTGroup.file: .string(name), LUTInput.settingsKey: .string(input.rawValue)] }
+            let image = try #require(PhotoRenderer.shared.render(at: fixture, settings: DevelopSettings(values), scale: 0.125))
+            let px = GoldenTests.pixels(image)
+            var luma: [Double] = []
+            for i in stride(from: 0, to: px.count, by: 4) {
+                let (r, g, b) = (Double(px[i]), Double(px[i + 1]), Double(px[i + 2]))
+                luma.append(0.2126 * r + 0.7152 * g + 0.0722 * b)
+            }
+            luma.sort()
+            let spread: Double = (luma[luma.count * 95 / 100] - luma[luma.count * 5 / 100]) / 255
+            return (spread, image)
+        }
+        let plain = try render(nil), log = try render(.slog3), flat = try render(.srgb)
+        print("S-Log3 LUT 5–95% luma spread: none \(plain.spread), S-Log3 input \(log.spread), sRGB input \(flat.spread)")
+        #expect((0.6 * plain.spread...1.05 * plain.spread).contains(log.spread))
+        if let dir = ProcessInfo.processInfo.environment["EMPTYROOM_LUT_SHOTS"] {
+            for (label, r) in [("no-lut", plain), ("slog3", log), ("srgb-input", flat)] {
+                let dest = try #require(CGImageDestinationCreateWithURL(
+                    URL(filePath: dir).appending(path: "\(label).png") as CFURL, UTType.png.identifier as CFString, 1, nil))
+                CGImageDestinationAddImage(dest, r.image, nil)
+                CGImageDestinationFinalize(dest)
+            }
+        }
     }
 }

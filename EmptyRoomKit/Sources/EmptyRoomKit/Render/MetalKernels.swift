@@ -33,8 +33,6 @@ enum MetalKernels {
 
     /// `erShadowTint(image, amount)`: calibration's green/magenta tint in the shadows.
 
-    /// `erChromaSmooth(image, blurred)`: the first's luminance with the second's chroma.
-    static let chromaSmooth = colorKernel("erChromaSmooth")
 
     static let vignette = colorKernel("erVignette")
     static let grain = colorKernel("erGrain")

@@ -27,7 +27,7 @@ catalog, keywords, ratings or search: folders on disk are the organization (see
 - **Color mixer:** hue, saturation and luminance for 8 color bands. Also black & white with a gray
   mixer.
 - **Color grading:** shadows, midtones, highlights, global, blending and balance.
-- **Detail:** sharpening (amount, radius, detail, masking), luminance and color noise reduction.
+- **Detail:** the raw decoder's own sharpening, detail, noise reduction, color noise and moiré reduction. Defaults are the decoder's values for each photo.
 - **Effects:** grain (amount, size, roughness), post-crop vignette (amount, midpoint, feather,
   roundness).
 - **Crop:** free or fixed aspect ratio, straighten, rotate 90°, flip.

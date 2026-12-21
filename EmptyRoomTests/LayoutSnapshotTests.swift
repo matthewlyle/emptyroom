@@ -7,7 +7,7 @@ import Testing
 struct LayoutSnapshotTests {
     private func panel(_ layout: EditorLayout) -> some View {
         AdjustmentsView(
-            settings: .constant(.default), photo: nil, off: .constant([]), maskPreview: .constant(false),
+            settings: .constant(.default), photo: nil, off: .constant([]),
             preview: .constant(nil), lutFolder: URL(filePath: "/nonexistent"))
             .environment(ClippingModel())
             .environment(TargetedAdjustment())

@@ -131,13 +131,6 @@ namespace coreimage {
         return premultiply(float4(erFromSRGB(o.r), erFromSRGB(o.g), erFromSRGB(o.b), u.a));
     }
 
-    /// Luminance of `image`, chroma of `blurred`.
-    float4 erChromaSmooth(sample_t image, sample_t blurred) {
-        const float3 w = float3(0.2126, 0.7152, 0.0722);
-        float3 a = image.rgb, b = blurred.rgb;
-        return float4(b + (dot(a, w) - dot(b, w)), image.a);
-    }
-
     static float erLuma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
 
     /// Post-crop vignette. `geo` = image x, y, width, height in pixels. `p1` = amount (−1…1),

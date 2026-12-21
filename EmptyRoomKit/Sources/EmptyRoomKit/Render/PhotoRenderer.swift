@@ -21,8 +21,8 @@ public final class PhotoRenderer: @unchecked Sendable {
     /// Fitted once per photo in the background, by `asShotWhiteBalance`.
     private var whiteBalanceModels: [URL: WhiteBalanceModel] = [:]
     private var cached: (url: URL, filter: CIRAWFilter, asShot: (temperature: Float, tint: Float))?
-    /// The raw engine's own noise reduction for the cached photo; settings override it, absent keys restore it.
-    private var noiseDefaults: (luminance: Float, color: Float) = (0, 0)
+    /// The decoder's own detail settings for the cached photo; settings override them, absent keys restore them.
+    private var detailDefaults = DetailGroup.Defaults?.none
     private var cameraCrop: CameraCrop?
 
     public init() {
@@ -71,11 +71,19 @@ public final class PhotoRenderer: @unchecked Sendable {
         return (Double(asShot.temperature), Double(asShot.tint))
     }
 
+    /// The decoder's detail settings for this photo, which the Detail sliders reset to.
+    public func detailDefaults(at url: URL) -> DetailGroup.Defaults? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard decoder(for: url) != nil else { return nil }
+        return detailDefaults
+    }
+
     /// Caller holds `lock`.
     private func decoder(for url: URL) -> (CIRAWFilter, (temperature: Float, tint: Float))? {
         if cached?.url != url {
             cached = CIRAWFilter(imageURL: url).map { (url, $0, ($0.neutralTemperature, $0.neutralTint)) }
-            noiseDefaults = cached.map { ($0.filter.luminanceNoiseReductionAmount, $0.filter.colorNoiseReductionAmount) } ?? (0, 0)
+            detailDefaults = cached.map { DetailGroup.Defaults($0.filter) }
             cameraCrop = CameraCrop(at: url)
         }
         return cached.map { ($0.filter, $0.asShot) }
@@ -100,11 +108,11 @@ public final class PhotoRenderer: @unchecked Sendable {
         // Every stage owns the keys it reads; reset the raw stage's before applying.
         filter.neutralTemperature = asShot.temperature
         filter.neutralTint = asShot.tint
-        filter.luminanceNoiseReductionAmount = noiseDefaults.luminance
-        filter.colorNoiseReductionAmount = noiseDefaults.color
+        detailDefaults?.restore(filter)
         for group in AdjustmentGroups.all { group.configure(filter, settings: settings) }
         let (temperature, tint) = (filter.neutralTemperature, filter.neutralTint)
-        let noise = "\(filter.luminanceNoiseReductionAmount)|\(filter.colorNoiseReductionAmount)"
+        let noise = [filter.sharpnessAmount, filter.detailAmount, filter.luminanceNoiseReductionAmount,
+                     filter.colorNoiseReductionAmount, filter.moireReductionAmount].map { String($0) }.joined(separator: ",")
         let key = "\(url.path)|\(scale)|\(temperature)|\(tint)|\(noise)"
         var image: CIImage
         var isDraft = false

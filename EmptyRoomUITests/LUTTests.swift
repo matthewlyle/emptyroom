@@ -8,6 +8,7 @@ final class LUTTests: XCTestCase {
         let data = URL(filePath: NSTemporaryDirectory()).appending(path: "emptyroom-lut-\(UUID().uuidString)")
         let luts = data.appending(path: "LUTs")
         try FileManager.default.createDirectory(at: luts, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: data) }
         let cube = (0..<2).flatMap { b in (0..<2).flatMap { g in (0..<2).map { r in "\(1 - Double(r)) \(Double(g)) \(Double(b))" } } }
         try (["LUT_3D_SIZE 2"] + cube).joined(separator: "\n").write(to: luts.appending(path: "Invert Red.cube"), atomically: true, encoding: .utf8)
 

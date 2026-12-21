@@ -6,6 +6,7 @@ final class SendTests: XCTestCase {
     private func tempDir() throws -> URL {
         let dir = URL(filePath: NSTemporaryDirectory()).appending(path: "emptyroom-send-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
         return dir
     }
 

@@ -17,6 +17,8 @@ final class LUTTests: XCTestCase {
         let row = window.buttons["lut-Invert Red.cube"]
         if !row.exists { window.buttons["section-lut"].click() }
         XCTAssertTrue(row.waitForExistence(timeout: 5))
+        window.descendants(matching: .any)["adjustments-panel"].scroll(byDeltaX: 0, deltaY: -1500)
+        sleep(1)
         row.hover()
         sleep(1)
         attach(window, "lut-hover")
@@ -31,7 +33,7 @@ final class LUTTests: XCTestCase {
             XCTAssertEqual(input.value as? String, "Sony S-Log3 / S-Gamut3.Cine")
         }
         attach(window, "lut-chosen")
-        let opacity = window.textFields["value-EmptyRoomLUTOpacity"]
+        let opacity = window.textFields["value-lutOpacity"]
         XCTAssertTrue(opacity.waitForExistence(timeout: 3))
         XCTAssertEqual(opacity.value as? String, "100")
         opacity.click()

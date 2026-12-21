@@ -181,7 +181,6 @@ struct RenderPropertyTests {
 
     // MARK: ΔE2000
 
-
     /// Sharma, Wu and Dalal (2005), Table 1: pairs (L1 a1 b1, L2 a2 b2) and their ΔE00.
     static let sharma: [(Double, Double, Double, Double, Double, Double, Double)] = [
         (50.0000, 2.6772, -79.7751, 50.0000, 0.0000, -82.7485, 2.0425),

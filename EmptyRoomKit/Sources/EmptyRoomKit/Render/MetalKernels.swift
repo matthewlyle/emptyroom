@@ -36,6 +36,9 @@ enum MetalKernels {
     /// `erChromaSmooth(image, blurred)`: the first's luminance with the second's chroma.
     static let chromaSmooth = colorKernel("erChromaSmooth")
 
+    /// `erGamutMap(image, to×3, from×3)`: CSS Color 4 gamut mapping into an output gamut.
+    static let gamutMap = colorKernel("erGamutMap")
+
     static let vignette = colorKernel("erVignette")
     static let grain = colorKernel("erGrain")
 

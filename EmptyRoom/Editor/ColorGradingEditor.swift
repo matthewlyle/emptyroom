@@ -33,8 +33,8 @@ struct ColorGradingEditor: View {
             ColorWheel(
                 hue: settings.number(region.hueKey) ?? 0, saturation: settings.number(region.saturationKey) ?? 0,
                 onChange: { hue, sat in
-                    set(region.hueKey, hue.rounded(), 0)
-                    set(region.saturationKey, sat.rounded(), 0)
+                    set(region.hueKey, (hue * 10).rounded() / 10, 0)
+                    set(region.saturationKey, (sat * 10).rounded() / 10, 0)
                 })
                 .frame(width: 140, height: 140)
                 .padding(.vertical, 4)
@@ -62,6 +62,9 @@ struct ColorWheel: View {
     let hue: Double
     let saturation: Double
     let onChange: (Double, Double) -> Void
+    /// The pointer at the previous drag event, nil between drags; ⇧ moves the puck a fifth of its travel.
+    @State private var lastPointer: CGPoint?
+    @State private var grab = CGSize.zero
 
     var body: some View {
         GeometryReader { geo in
@@ -84,11 +87,27 @@ struct ColorWheel: View {
             .position(x: geo.size.width / 2, y: geo.size.height / 2)
             .contentShape(Circle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { g in
-                let dx = g.location.x - geo.size.width / 2, dy = g.location.y - geo.size.height / 2
+                let puck = CGPoint(x: geo.size.width / 2 + d * cos(angle), y: geo.size.height / 2 + d * sin(angle))
+                let loc = g.location, shift = NSEvent.modifierFlags.contains(.shift)
+                let target: CGPoint
+                if let last = lastPointer {
+                    target = shift ? CGPoint(x: puck.x + (loc.x - last.x) * 0.2, y: puck.y + (loc.y - last.y) * 0.2)
+                                   : CGPoint(x: loc.x + grab.width, y: loc.y + grab.height)
+                } else {
+                    // Pressing on the puck keeps it where it is; pressing elsewhere moves it there.
+                    grab = hypot(loc.x - puck.x, loc.y - puck.y) <= 12 ? CGSize(width: puck.x - loc.x, height: puck.y - loc.y) : .zero
+                    target = shift ? puck : CGPoint(x: loc.x + grab.width, y: loc.y + grab.height)
+                }
+                lastPointer = loc
+                let dx = target.x - geo.size.width / 2, dy = target.y - geo.size.height / 2
                 var h = atan2(dy, dx) * 180 / .pi
                 if h < 0 { h += 360 }
-                onChange(h, min(hypot(dx, dy) / r, 1) * 100)
-            })
+                let sat = min(hypot(dx, dy) / r, 1) * 100
+                if sat < 1, saturation >= 1 {
+                    NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+                }
+                onChange(h, sat)
+            }.onEnded { _ in lastPointer = nil })
             .simultaneousGesture(TapGesture(count: 2).onEnded { onChange(0, 0) })
         }
         .accessibilityElement()

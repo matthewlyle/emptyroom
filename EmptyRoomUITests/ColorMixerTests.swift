@@ -11,6 +11,7 @@ final class ColorMixerTests: XCTestCase {
         let (app, _) = try launchApp(fixture: "DSC0009")
         let window = app.windows["EmptyRoom"]
         openRail(window, "color")
+        window.buttons["disclose-colorMixer"].click()
         window.radioButtons["Saturation"].click()
         set(window, "saturationOrange", "-50")
         window.radioButtons["Hue"].click()

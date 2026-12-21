@@ -21,6 +21,13 @@ struct AdjustmentsView: View {
     @State private var asShot: (temperature: Double, tint: Double)?
     @State private var detailDefaults: DetailGroup.Defaults?
     @State private var hovered: String?
+    /// Color Mixer and Color Grading start folded so the Color flyout fits a 900 pt window.
+    @State private var expanded: Set<String> = []
+    private static let collapsible: Set<String> = ["colorMixer", "colorGrading"]
+
+    private func toggle(_ id: String) {
+        if expanded.contains(id) { expanded.remove(id) } else { expanded.insert(id) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
@@ -53,13 +60,13 @@ struct AdjustmentsView: View {
             if section.id == "toneCurve" {
                 ToneCurveEditor(settings: $settings, photo: photo).opacity(dim ? 0.4 : 1).disabled(dim)
             }
-            if section.id == "colorMixer" {
+            if section.id == "colorMixer", expanded.contains(section.id) {
                 ColorMixerEditor(settings: $settings).opacity(dim ? 0.4 : 1).disabled(dim)
             }
             if section.id == "lut" {
                 LUTPicker(settings: $settings, preview: $preview, folder: lutFolder).opacity(dim ? 0.4 : 1).disabled(dim)
             }
-            if section.id == "colorGrading" {
+            if section.id == "colorGrading", expanded.contains(section.id) {
                 ColorGradingEditor(settings: $settings).opacity(dim ? 0.4 : 1).disabled(dim)
             }
             ForEach(hiddenSliders(of: section) ? [] : section.parameters) { p in
@@ -84,6 +91,17 @@ struct AdjustmentsView: View {
         let changed = section.isChanged(in: settings)
         let isOff = off.contains(section.id)
         return HStack(spacing: 6) {
+            if Self.collapsible.contains(section.id) {
+                let open = expanded.contains(section.id)
+                Button { withAnimation(.easeOut(duration: 0.15)) { toggle(section.id) } } label: {
+                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold))
+                        .rotationEffect(.degrees(open ? 90 : 0)).frame(width: 12, height: 24)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain).secondaryText()
+                .accessibilityLabel("\(open ? "Collapse" : "Expand") \(section.title)")
+                .accessibilityIdentifier("disclose-\(section.id)")
+            }
             Text(section.title).font(.caption.weight(.semibold)).secondaryText()
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("section-\(section.id)")

@@ -283,9 +283,10 @@ haptics and the pointer. It is the Design Lab's S1 "Line" row (#82).
 
 ### 4.2 Section header (Adjustments)
 
-A flyout shows its sections one under the other. They do not collapse.
+A flyout shows its sections one under the other. They do not collapse, except Color Mixer and Color Grading in the Color flyout: a chevron in the header folds each, folded at rest, opened independently; the flyout scrolls only when both are open.
 
-- **CMP-SH-1** Header row 24 pt tall: title (`sectionHeader`, `textSecondary`), spacer, section
+- **CMP-SH-1** Header row 24 pt tall: title (`sectionHeader`, `textSecondary`), spacer,
+  disclosure chevron (Color Mixer and Color Grading only), section
   reset (`arrow.counterclockwise`), on/off switch (small `Toggle` with `.toggleStyle(.switch)`,
   `.controlSize(.mini)`). The reset and switch appear on header hover and stay visible while
   the section is off (switch) or changed (reset), so a resting flyout has no column of blue

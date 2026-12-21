@@ -45,6 +45,12 @@ enum SliderTracks {
         if key.hasPrefix(ColorMixerGroup.Channel.saturation.rawValue) {
             return [NSColor(white: 0.5, alpha: 1), band.flatMap { bandColors[$0] } ?? .systemRed]
         }
+        if key.hasPrefix(ColorMixerGroup.Channel.luminance.rawValue) {
+            return [NSColor(white: 0.1, alpha: 1), band.flatMap { bandColors[$0] } ?? .systemRed, NSColor(white: 0.95, alpha: 1)]
+        }
+        if key.hasPrefix("grade"), key.hasSuffix("Luminance") {
+            return [NSColor(white: 0.1, alpha: 1), NSColor(white: 0.95, alpha: 1)]
+        }
         if key.hasSuffix("Hue") { return rainbow(around: nil) }
         if key.hasSuffix("Saturation") { return [NSColor(white: 0.5, alpha: 1), .systemPink] }
         return nil

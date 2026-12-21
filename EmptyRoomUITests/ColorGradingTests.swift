@@ -10,6 +10,7 @@ final class ColorGradingTests: XCTestCase {
         let (app, _) = try launchApp(fixture: "DSC0009")
         let window = app.windows["EmptyRoom"]
         openRail(window, "color")
+        window.buttons["disclose-colorGrading"].click()
         XCTAssertTrue(window.descendants(matching: .any)["color-wheel"].exists)
 
         set(window, "gradeShadowHue", "220")

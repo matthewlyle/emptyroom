@@ -23,7 +23,7 @@ struct LayoutSnapshotTests {
     }
 
     @Test func colorFlyout() throws {
-        try assertSnapshot(of: flyout(.color), named: "flyout-color", size: CGSize(width: 240, height: 940))
+        try assertSnapshot(of: flyout(.color), named: "flyout-color", size: CGSize(width: 240, height: 310))
     }
 
     @Test func effectsFlyout() throws {

@@ -3,12 +3,15 @@ import Foundation
 import Testing
 @testable import EmptyRoom
 
-@MainActor @Suite struct BrowserModelTests {
+/// A class so each test's temp folders go in `deinit`: copies of the fixture raws otherwise pile up.
+@MainActor @Suite final class BrowserModelTests {
     let fixtures = URL(filePath: ProcessInfo.processInfo.environment["EMPTYROOM_FIXTURES_DIR"]
         ?? NSHomeDirectory() + "/.cache/emptyroom-fixtures")
+    let root = FileManager.default.temporaryDirectory.appending(path: "emptyroom-test-\(UUID().uuidString)")
+    deinit { try? FileManager.default.removeItem(at: root) }
 
     func folder(copying names: [String]) throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let dir = root.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let raw = fixtures.appending(path: "ILCE-7M2__DSC1066.ARW")
         for n in names { try FileManager.default.copyItem(at: raw, to: dir.appending(path: n)) }

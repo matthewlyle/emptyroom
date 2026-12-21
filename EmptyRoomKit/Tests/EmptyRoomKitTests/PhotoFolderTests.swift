@@ -2,12 +2,15 @@ import Foundation
 import Testing
 @testable import EmptyRoomKit
 
-@Suite struct PhotoFolderTests {
+/// A class so each test's temp folders go in `deinit`: copies of the fixture raws otherwise pile up.
+@Suite final class PhotoFolderTests {
     let fixtures = URL(filePath: ProcessInfo.processInfo.environment["EMPTYROOM_FIXTURES_DIR"]
         ?? NSHomeDirectory() + "/.cache/emptyroom-fixtures")
+    let root = FileManager.default.temporaryDirectory.appending(path: "emptyroom-test-\(UUID().uuidString)")
+    deinit { try? FileManager.default.removeItem(at: root) }
 
     func tempFolder() throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let dir = root.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

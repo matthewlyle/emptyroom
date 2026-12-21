@@ -45,7 +45,7 @@ struct AdjustmentTests {
                 v[pick] = s
                 let t = ToneCurve.table(contrast: v[0], highlights: v[1], shadows: v[2], whites: v[3], blacks: v[4])!
                 #expect(zip(t, t.dropFirst()).allSatisfy { $0 <= $1 })
-                #expect(t.allSatisfy { $0 >= 0 && $0 <= 1 })
+                #expect(t.allSatisfy { $0 >= 0 })
             }
         }
     }

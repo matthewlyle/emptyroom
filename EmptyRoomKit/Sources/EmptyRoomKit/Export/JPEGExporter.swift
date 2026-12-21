@@ -8,7 +8,7 @@ public enum ExportError: Error, Equatable {
     case writeFailed(URL)
 }
 
-/// Renders a raw at full resolution with the preview's pipeline and writes an sRGB JPEG that
+/// Renders a raw at full resolution with the preview's pipeline and writes a JPEG in the chosen color space (sRGB or Display P3, mapped by chroma, not clipped) that
 /// carries the raw's capture date, camera, lens and GPS.
 public enum JPEGExporter {
     public static let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
@@ -28,11 +28,11 @@ public enum JPEGExporter {
         photo: URL, settings: DevelopSettings, options: ExportOptions, to destination: URL,
         renderer: PhotoRenderer = PhotoRenderer()
     ) throws {
-        guard let rendered = renderer.render(at: photo, settings: settings, scale: 1) else {
+        guard let rendered = renderer.render(at: photo, settings: settings, scale: 1, output: options.colorSpace) else {
             throw ExportError.renderFailed(photo)
         }
         let size = targetSize(full: CGSize(width: rendered.width, height: rendered.height), edge: options.longEdge)
-        let image = try convert(rendered, to: size)
+        let image = try convert(rendered, to: size, space: options.colorSpace.colorSpace)
         try FileManager.default.createDirectory(
             at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
         let temp = destination.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).jpg.partial")
@@ -52,10 +52,10 @@ public enum JPEGExporter {
     }
 
     /// Draws `image` into an sRGB bitmap of `size` (a colour-managed conversion, resampled when smaller).
-    static func convert(_ image: CGImage, to size: CGSize) throws -> CGImage {
+    static func convert(_ image: CGImage, to size: CGSize, space: CGColorSpace = colorSpace) throws -> CGImage {
         let width = Int(size.width), height = Int(size.height)
         guard let context = CGContext(
-            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: colorSpace,
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
         else { throw CocoaError(.fileWriteUnknown) }
         context.interpolationQuality = .high

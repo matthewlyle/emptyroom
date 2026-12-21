@@ -1,7 +1,0 @@
-{
-  "name": "Detail-sharpen-masked",
-  "fixture": "ILCE-7M2__DSC1066",
-  "scale": 1,
-  "crop": [2400, 1500, 600, 400],
-  "settings": {"sharpening": 120, "sharpenMasking": 60}
-}

@@ -1,0 +1,7 @@
+{
+  "name": "Detail-soften",
+  "fixture": "ILCE-7M2__DSC1066",
+  "scale": 1,
+  "crop": [2400, 1500, 600, 400],
+  "settings": {"sharpening": 0, "noiseLuminance": 100, "noiseColor": 100, "moire": 0}
+}

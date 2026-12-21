@@ -34,10 +34,12 @@ enum MetalKernels {
     /// `erPresenceColor(image, vibrance, saturation)`: vibrance and saturation as chroma moves in Oklab.
     static let presenceColor = colorKernel("erPresenceColor")
 
-    /// `erShadowTint(image, amount)`: calibration's green/magenta tint in the shadows.
-
-    /// `erChromaSmooth(image, blurred)`: the first's luminance with the second's chroma.
-    static let chromaSmooth = colorKernel("erChromaSmooth")
+    /// `erLutIn` and `erLutOut`: the working space to a LUT's input encoding and lattice coordinates, and
+    /// the cube's result back, blended by opacity.
+    static let lutIn = colorKernel("erLutIn")
+    static let lutOut = colorKernel("erLutOut")
+    /// `erGamutMap(image, to×3, from×3)`: CSS Color 4 gamut mapping into an output gamut.
+    static let gamutMap = colorKernel("erGamutMap")
 
     static let vignette = colorKernel("erVignette")
     static let grain = colorKernel("erGrain")

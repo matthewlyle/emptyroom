@@ -21,6 +21,7 @@ final class ExportTests: XCTestCase {
         sheet.lifetime = .keepAlways
         add(sheet)
         XCTAssertTrue(app.staticTexts["export-folder"].exists)
+        XCTAssertTrue(app.sheets.firstMatch.popUpButtons["export-color-space"].exists)
         album.typeText("Trip")
         app.sheets.firstMatch.buttons["Export"].click()
         XCTAssertTrue(window.staticTexts["export-result"].waitForExistence(timeout: 60))

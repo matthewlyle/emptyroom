@@ -8,8 +8,6 @@ struct AdjustmentsView: View {
     let photo: URL?
     /// Sections switched off: their settings are kept but the render ignores them.
     @Binding var off: Set<String>
-    /// True while ⌥-dragging Masking: the render shows the sharpening mask.
-    @Binding var maskPreview: Bool
     /// What the photo shows instead of the settings while a LUT name is hovered; never in history.
     @Binding var preview: DevelopSettings?
     /// The LUT folder, so the list reloads when Settings changes it.
@@ -20,6 +18,7 @@ struct AdjustmentsView: View {
     @Environment(ClippingModel.self) private var clipping
     @Environment(WhiteBalancePicker.self) private var picker
     @State private var asShot: (temperature: Double, tint: Double)?
+    @State private var detailDefaults: DetailGroup.Defaults?
     @AppStorage("collapsedSections") private var collapsedStore = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered: String?
@@ -44,8 +43,9 @@ struct AdjustmentsView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("adjustments-panel")
         .task(id: photo) {
-            guard let photo else { asShot = nil; return }
+            guard let photo else { asShot = nil; detailDefaults = nil; return }
             asShot = await Task.detached { PhotoRenderer.shared.asShotWhiteBalance(at: photo) }.value
+            detailDefaults = await Task.detached { PhotoRenderer.shared.detailDefaults(at: photo) }.value
         }
     }
 
@@ -87,7 +87,6 @@ struct AdjustmentsView: View {
                         parameter: p, value: value(p), defaultValue: defaultValue(p), isSet: settings.values[p.key] != nil,
                         onChange: { set(p, $0) }, onReset: { reset(p) },
                         onDrag: { active, option in
-                            if p.key == DetailGroup.edgeMasking { maskPreview = active && option }
                             clipping.threshold = active && option ? ClippingModel.Threshold(key: p.key) : nil
                         })
                 }
@@ -155,7 +154,7 @@ struct AdjustmentsView: View {
         switch p.key {
         case WhiteBalanceGroup.temperature: asShot?.temperature ?? p.defaultValue
         case WhiteBalanceGroup.tint: asShot?.tint ?? p.defaultValue
-        default: p.defaultValue
+        default: detailDefaults?[p.key] ?? p.defaultValue
         }
     }
 
@@ -170,7 +169,7 @@ struct AdjustmentsView: View {
                 settings.values[q.key] = .number(q.key == p.key ? v : value(q))
             }
             settings.values[WhiteBalanceGroup.mode] = .string(WhiteBalanceGroup.custom)
-        } else if v == p.defaultValue {
+        } else if v == defaultValue(p) {
             settings.values[p.key] = nil
         } else {
             settings.values[p.key] = .number(v)

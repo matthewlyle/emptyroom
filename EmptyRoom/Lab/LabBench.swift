@@ -19,7 +19,7 @@ nonisolated enum DragProfile {
     }
 }
 
-/// The slider-drag speed run: a 5 s drag of the Exposure row, as synthetic mouse events one per
+/// The slider-drag speed run: a 5 s drag of the Exposure row (or `-labBenchKey`'s), as synthetic mouse events one per
 /// display frame through the window's event path, counting the display frames the main thread missed.
 @MainActor
 enum LabBench {
@@ -29,14 +29,21 @@ enum LabBench {
         return args[i + 1]
     }
 
+    /// `-labBenchKey <setting>`: the slider the run drags; Exposure when absent.
+    static var key: String {
+        let args = CommandLine.arguments
+        guard let i = args.firstIndex(of: "-labBenchKey"), i + 1 < args.count else { return "exposure" }
+        return args[i + 1]
+    }
+
     private final class Ticker: NSObject {
         var onTick: (CADisplayLink) -> Void = { _ in }
         @objc func tick(_ link: CADisplayLink) { onTick(link) }
     }
 
     static func run(model: LabModel, window: NSWindow?) async -> String {
-        guard let window, let view = window.contentView, let frame = model.benchRowFrame else { return "no Exposure row to drag" }
-        let style = model.slider.code
+        guard let window, let view = window.contentView, let frame = model.benchRowFrame else { return "no \(key) row to drag" }
+        let style = model.slider.code + (key == "exposure" ? "" : "-\(key)")
         let center = view.convert(NSPoint(x: frame.midX, y: frame.midY), to: nil)
         let duration = 5.0
         let ticker = Ticker()

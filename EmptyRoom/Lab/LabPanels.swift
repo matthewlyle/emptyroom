@@ -7,13 +7,14 @@ import SwiftUI
 struct LabEdit {
     @Binding var settings: DevelopSettings
     let asShot: (temperature: Double, tint: Double)?
+    var detailDefaults: DetailGroup.Defaults?
     let model: LabModel
 
     func defaultValue(_ p: AdjustmentParameter) -> Double {
         switch p.key {
         case WhiteBalanceGroup.temperature: asShot?.temperature ?? p.defaultValue
         case WhiteBalanceGroup.tint: asShot?.tint ?? p.defaultValue
-        default: p.defaultValue
+        default: detailDefaults?[p.key] ?? p.defaultValue
         }
     }
 
@@ -25,7 +26,7 @@ struct LabEdit {
                 settings.values[q.key] = .number(q.key == p.key ? v : value(q))
             }
             settings.values[WhiteBalanceGroup.mode] = .string(WhiteBalanceGroup.custom)
-        } else if v == p.defaultValue {
+        } else if v == defaultValue(p) {
             settings.values[p.key] = nil
         } else {
             settings.values[p.key] = .number(v)
@@ -57,7 +58,7 @@ struct LabEdit {
         }
         .id(p.key)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-            if p.key == "exposure" { model.benchRowFrame = frame }
+            if p.key == LabBench.key { model.benchRowFrame = frame }
         }
     }
 }
@@ -109,6 +110,7 @@ struct LabPanel: View {
 
     @State private var contentHeight: CGFloat = 240
     @State private var asShot: (temperature: Double, tint: Double)?
+    @State private var detailDefaults: DetailGroup.Defaults?
     @Environment(TargetedAdjustment.self) private var targeted
 
     private var settings: Binding<DevelopSettings> {
@@ -138,7 +140,7 @@ struct LabPanel: View {
     }
 
     private var adjustments: some View {
-        let edit = LabEdit(settings: settings, asShot: asShot, model: model)
+        let edit = LabEdit(settings: settings, asShot: asShot, detailDefaults: detailDefaults, model: model)
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -163,8 +165,9 @@ struct LabPanel: View {
         }
         .floatingPanel(width: width)
         .task(id: photo) {
-            guard let photo else { asShot = nil; return }
+            guard let photo else { asShot = nil; detailDefaults = nil; return }
             asShot = await Task.detached { PhotoRenderer.shared.asShotWhiteBalance(at: photo) }.value
+            detailDefaults = await Task.detached { PhotoRenderer.shared.detailDefaults(at: photo) }.value
         }
     }
 

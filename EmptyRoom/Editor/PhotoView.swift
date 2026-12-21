@@ -11,7 +11,9 @@ struct PhotoView: NSViewRepresentable {
     let targeted: TargetedAdjustment
     let clipping: ClippingModel
     let compare: CompareMode
+    let picker: WhiteBalancePicker
     let onTargetedChange: (String, Double) -> Void
+    let onPickWhiteBalance: (CGPoint) -> Void
 
     func makeNSView(context: Context) -> PhotoMetalView { PhotoMetalView() }
 
@@ -20,6 +22,7 @@ struct PhotoView: NSViewRepresentable {
         view.onHistogram = { [clipping] in clipping.histogram = $0 }
         view.setClipping(highlights: clipping.showHighlights, shadows: clipping.showShadows, threshold: clipping.threshold)
         view.setCompare(compare)
+        view.setPicker(picker, onPick: onPickWhiteBalance)
         view.show(url: url, settings: settings)
     }
 }
@@ -52,6 +55,8 @@ final class PhotoMetalView: MTKView {
     private var rerender = false
     private let signposter = OSSignposter(subsystem: "gg.mld.emptyroom", category: "editor")
     private var targeted: TargetedAdjustment?
+    private var picker: WhiteBalancePicker?
+    private var onPickWhiteBalance: (CGPoint) -> Void = { _ in }
     /// The rendered bitmap read as raw 8-bit values (no color conversion), for the clipping views.
     private var mask: CIImage?
     private var showHighlights = false, showShadows = false
@@ -343,8 +348,16 @@ final class PhotoMetalView: MTKView {
         if wasActive != targeted.active { window?.invalidateCursorRects(for: self) }
     }
 
+    func setPicker(_ picker: WhiteBalancePicker, onPick: @escaping (CGPoint) -> Void) {
+        let wasActive = self.picker?.active ?? false
+        self.picker = picker
+        onPickWhiteBalance = onPick
+        guard wasActive != picker.active else { return }
+        window?.invalidateCursorRects(for: self)
+    }
+
     override func resetCursorRects() {
-        if targeted?.active == true { addCursorRect(bounds, cursor: .crosshair) }
+        if targeted?.active == true || picker?.active == true { addCursorRect(bounds, cursor: .crosshair) }
     }
 
     /// Display P3 color of the rendered photo under `p` (view pixels), 0…1.
@@ -363,6 +376,11 @@ final class PhotoMetalView: MTKView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        if let picker, picker.active {
+            picker.active = false
+            if let viewport { onPickWhiteBalance(viewport.photoPoint(at: pixelPoint(event))) }
+            return
+        }
         if let targeted, targeted.active {
             targetDrag = nil
             if let c = color(at: pixelPoint(event)), let band = ColorMixerGroup.band(red: c.0, green: c.1, blue: c.2) {

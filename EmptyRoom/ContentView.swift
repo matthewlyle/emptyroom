@@ -19,6 +19,7 @@ struct ContentView: View {
     @State private var tabMonitor: Any?
     @State private var offSections: Set<String> = []
     @State private var targeted = TargetedAdjustment()
+    @State private var picker = WhiteBalancePicker()
     @State private var maskPreview = false
     @State private var lutPreview: DevelopSettings?
     @State private var clipping = ClippingModel()
@@ -48,6 +49,24 @@ struct ContentView: View {
         return crop.isActive ? crop.previewing(shown) : shown
     }
 
+    /// Solves white balance so the clicked point is neutral and records it as one step.
+    private func pickWhiteBalance(at point: CGPoint) {
+        guard let session, let url = browser.selectedPhoto else { return }
+        let current = session.settings
+        Task {
+            let picked = await Task.detached {
+                PhotoRenderer.shared.pickWhiteBalance(at: url, settings: current, photoPoint: point)
+            }.value
+            guard let picked, self.session === session else { return }
+            let group = WhiteBalanceGroup()
+            var next = session.settings
+            next.values[WhiteBalanceGroup.mode] = .string(WhiteBalanceGroup.custom)
+            next.values[WhiteBalanceGroup.temperature] = .number(group.parameters[0].clamped(picked.temperature))
+            next.values[WhiteBalanceGroup.tint] = .number(group.parameters[1].clamped(picked.tint))
+            session.edit(next, label: "White Balance: Picked")
+        }
+    }
+
     private var settings: Binding<DevelopSettings> {
         Binding(get: { session?.settings ?? .default }, set: { session?.edit($0) })
     }
@@ -69,7 +88,7 @@ struct ContentView: View {
                     var next = session.settings
                     next.values[key] = value == 0 ? nil : .number(value)
                     session.edit(next)
-                })
+                }, onPickWhiteBalance: pickWhiteBalance)
                 if case let .split(axis, _) = compare.mode {
                     CompareOverlay(axis: axis, fraction: $compare.fraction)
                 }
@@ -168,6 +187,7 @@ struct ContentView: View {
         .background(.black)
         .environment(\.editorLayout, layout)
         .environment(targeted)
+        .environment(picker)
         .environment(clipping)
         .environment(transfer)
         .frame(minWidth: 1100, minHeight: 700)
@@ -196,6 +216,7 @@ struct ContentView: View {
         .onDisappear { if let tabMonitor { NSEvent.removeMonitor(tabMonitor) }; tabMonitor = nil }
         .onChange(of: browser.selectedPhoto) { _, url in
             lutPreview = nil
+            picker.active = false
             openSession(for: url, seed: false)
         }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.willCloseNotification)) { _ in
@@ -263,6 +284,8 @@ struct ContentView: View {
             case 36 where crop.isActive:  // Return
                 guard let session else { return event }
                 crop.commit(session)
+            case 53 where picker.active:  // Esc
+                picker.active = false
             case 53 where crop.isActive:  // Esc
                 crop.cancel()
             default:

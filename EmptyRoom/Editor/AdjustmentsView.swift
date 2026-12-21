@@ -18,6 +18,7 @@ struct AdjustmentsView: View {
     private static let panelWidth: CGFloat = 300
 
     @Environment(ClippingModel.self) private var clipping
+    @Environment(WhiteBalancePicker.self) private var picker
     @State private var asShot: (temperature: Double, tint: Double)?
     @AppStorage("collapsedSections") private var collapsedStore = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -124,6 +125,14 @@ struct AdjustmentsView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("\(group.title), \(isCollapsed ? "collapsed" : "expanded")")
             .accessibilityIdentifier("section-\(group.id)")
+            if group.id == WhiteBalanceGroup().id {
+                @Bindable var picker = picker
+                Toggle(isOn: $picker.active) { Image(systemName: "eyedropper") }
+                    .toggleStyle(.button).controlSize(.small)
+                    .help("White balance picker: click something neutral in the photo. Esc cancels.")
+                    .accessibilityLabel("White balance picker")
+                    .accessibilityIdentifier("white-balance-picker")
+            }
             Button {
                 for p in group.parameters { reset(p) }
                 for key in group.curveKeys { settings.values[key] = nil }

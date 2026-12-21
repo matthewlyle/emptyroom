@@ -31,11 +31,6 @@ enum MetalKernels {
     /// `erColorGrade(image, shadow, mid, high, global, pivot, k)`: three-way color grading.
     static let colorGrade = colorKernel("erColorGrade")
 
-    /// `erShadowTint(image, amount)`: calibration's green/magenta tint in the shadows.
-
-    /// `erChromaSmooth(image, blurred)`: the first's luminance with the second's chroma.
-    static let chromaSmooth = colorKernel("erChromaSmooth")
-
     /// `erLutIn` and `erLutOut`: the working space to a LUT's input encoding and lattice coordinates, and
     /// the cube's result back, blended by opacity.
     static let lutIn = colorKernel("erLutIn")

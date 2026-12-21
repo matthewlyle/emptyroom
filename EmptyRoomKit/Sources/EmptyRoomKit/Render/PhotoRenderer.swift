@@ -17,12 +17,14 @@ public final class PhotoRenderer: @unchecked Sendable {
     private let lock = NSLock()
     /// The developed raw as a float bitmap for one (photo, scale, white balance): moving a
     /// later-stage slider reuses it instead of decoding the raw again.
-    private var developed: (key: String, image: CIImage)?
+    /// `base` is the key without the decoder's detail amounts, which `amounts` holds, so a drag draft can tell
+    /// a detail-only change from a new decode.
+    private var developed: (key: String, base: String, amounts: [Float], image: CIImage)?
     /// Fitted once per photo in the background, by `asShotWhiteBalance`.
     private var whiteBalanceModels: [URL: WhiteBalanceModel] = [:]
     private var cached: (url: URL, filter: CIRAWFilter, asShot: (temperature: Float, tint: Float))?
-    /// The raw engine's own noise reduction for the cached photo; settings override it, absent keys restore it.
-    private var noiseDefaults: (luminance: Float, color: Float) = (0, 0)
+    /// The decoder's own detail settings for the cached photo; settings override them, absent keys restore them.
+    private var detailDefaults = DetailGroup.Defaults?.none
     private var cameraCrop: CameraCrop?
 
     public init() {
@@ -71,11 +73,19 @@ public final class PhotoRenderer: @unchecked Sendable {
         return (Double(asShot.temperature), Double(asShot.tint))
     }
 
+    /// The decoder's detail settings for this photo, which the Detail sliders reset to.
+    public func detailDefaults(at url: URL) -> DetailGroup.Defaults? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard decoder(for: url) != nil else { return nil }
+        return detailDefaults
+    }
+
     /// Caller holds `lock`.
     private func decoder(for url: URL) -> (CIRAWFilter, (temperature: Float, tint: Float))? {
         if cached?.url != url {
             cached = CIRAWFilter(imageURL: url).map { (url, $0, ($0.neutralTemperature, $0.neutralTint)) }
-            noiseDefaults = cached.map { ($0.filter.luminanceNoiseReductionAmount, $0.filter.colorNoiseReductionAmount) } ?? (0, 0)
+            detailDefaults = cached.map { DetailGroup.Defaults($0.filter) }
             cameraCrop = CameraCrop(at: url)
         }
         return cached.map { ($0.filter, $0.asShot) }
@@ -104,31 +114,36 @@ public final class PhotoRenderer: @unchecked Sendable {
         // Every stage owns the keys it reads; reset the raw stage's before applying.
         filter.neutralTemperature = asShot.temperature
         filter.neutralTint = asShot.tint
-        filter.luminanceNoiseReductionAmount = noiseDefaults.luminance
-        filter.colorNoiseReductionAmount = noiseDefaults.color
         for group in AdjustmentGroups.all { group.configure(filter, settings: settings) }
         let (temperature, tint) = (filter.neutralTemperature, filter.neutralTint)
-        let noise = "\(filter.luminanceNoiseReductionAmount)|\(filter.colorNoiseReductionAmount)"
-        let key = "\(url.path)|\(scale)|\(temperature)|\(tint)|\(noise)"
+        guard let detailDefaults else { return nil }
+        let amounts = detailDefaults.amounts(for: settings)
+        let noise = amounts.map { String($0) }.joined(separator: ",")
+        let base = "\(url.path)|\(scale)|\(temperature)|\(tint)"
+        let key = "\(base)|\(noise)"
         var image: CIImage
         var isDraft = false
         if let developed, developed.key == key {
             image = developed.image
+        } else if draft, let developed, developed.base == base {
+            // Only the decoder's detail amounts moved: approximate them on the cached decode.
+            image = Self.approximateDetail(developed.image, from: developed.amounts, to: amounts, scale: scale)
+            isDraft = true
         } else if draft, let model = whiteBalanceModels[url] {
             // Decode as shot (once per scale), then shift it by the fitted matrix.
             filter.neutralTemperature = asShot.temperature
             filter.neutralTint = asShot.tint
-            let asShotKey = "\(url.path)|\(scale)|\(asShot.temperature)|\(asShot.tint)|\(noise)"
-            guard let base = develop(filter, key: asShotKey) else { return nil }
+            let asShotBase = "\(url.path)|\(scale)|\(asShot.temperature)|\(asShot.tint)"
+            guard let decoded = develop(filter, key: "\(asShotBase)|\(noise)", base: asShotBase, amounts: amounts) else { return nil }
             let m = model.matrix(temperature: temperature, tint: tint)
-            image = base.applyingFilter("CIColorMatrix", parameters: [
+            image = decoded.applyingFilter("CIColorMatrix", parameters: [
                 "inputRVector": CIVector(x: m[0][0], y: m[1][0], z: m[2][0], w: 0),
                 "inputGVector": CIVector(x: m[0][1], y: m[1][1], z: m[2][1], w: 0),
                 "inputBVector": CIVector(x: m[0][2], y: m[1][2], z: m[2][2], w: 0),
             ])
             isDraft = true
         } else {
-            guard let developed = develop(filter, key: key) else { return nil }
+            guard let developed = develop(filter, key: key, base: base, amounts: amounts) else { return nil }
             image = developed
         }
         if let cameraCrop, !CameraCrop.showsSensor(settings) {
@@ -143,14 +158,33 @@ public final class PhotoRenderer: @unchecked Sendable {
     }
 
     /// The developed raw for `key`, from the cache or decoded now. Caller holds `lock`.
-    private func develop(_ filter: CIRAWFilter, key: String) -> CIImage? {
+    private func develop(_ filter: CIRAWFilter, key: String, base: String, amounts: [Float]) -> CIImage? {
         if let developed, developed.key == key { return developed.image }
+        DetailGroup.apply(amounts, to: filter)
         guard let raw = filter.outputImage,
               let bitmap = context.createCGImage(
                 raw, from: raw.extent, format: .RGBAh, colorSpace: Self.workingColorSpace)
         else { return nil }
         let image = CIImage(cgImage: bitmap, options: [.colorSpace: Self.workingColorSpace])
-        developed = (key, image)
+        developed = (key, base, amounts, image)
         return image
+    }
+
+    /// A stand-in for re-decoding with other detail amounts, good enough while a slider is being dragged:
+    /// one 3x3 convolution that sharpens for more sharpness/detail and softens for less sharpness or more
+    /// noise reduction, a fraction of a frame at preview scale. Amounts are `[sharpness, detail, luminance
+    /// noise, color noise, moiré]`; color noise and moiré only show in the settled render, which replaces this.
+    static func approximateDetail(_ image: CIImage, from old: [Float], to new: [Float], scale: Double) -> CIImage {
+        let sharpen = Double(new[0] - old[0]) + 0.5 * Double(new[1] - old[1])
+        let noise = Double(new[2] - old[2]) + 0.5 * Double(new[3] - old[3])
+        // 1.0 of sharpness is the decoder's default; positive s sharpens, negative blurs.
+        let s = min(max(sharpen * 0.6 - max(noise, 0) * 0.5, -1.2), 2)
+        guard abs(s) > 0.01 else { return image }
+        // (1 + s) * identity - s * box blur.
+        let side = -s / 9, center = 1 + s + side
+        let weights = CIVector(values: [side, side, side, side, center, side, side, side, side].map { CGFloat($0) }, count: 9)
+        return image
+            .applyingFilter("CIConvolution3X3", parameters: ["inputWeights": weights, "inputBias": 0])
+            .cropped(to: image.extent)
     }
 }

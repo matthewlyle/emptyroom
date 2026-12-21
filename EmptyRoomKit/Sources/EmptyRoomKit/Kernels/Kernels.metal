@@ -138,12 +138,6 @@ namespace coreimage {
         return premultiply(float4(erUnshape(o.r), erUnshape(o.g), erUnshape(o.b), u.a));
     }
 
-    /// Luminance of `image`, chroma of `blurred`.
-    float4 erChromaSmooth(sample_t image, sample_t blurred, float3 w) {
-        float3 a = image.rgb, b = blurred.rgb;
-        return float4(b + (dot(a, w) - dot(b, w)), image.a);
-    }
-
     /// Post-crop vignette. `geo` = image x, y, width, height in pixels. `p1` = amount (−1…1),
     /// midpoint, feather, roundness (−1…1). `p2` = style (1 highlight priority, 2 color priority,
     /// 3 paint overlay), highlight contrast (0…1).

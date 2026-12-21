@@ -13,7 +13,7 @@ struct AdjustmentsView: View {
     /// The LUT folder, so the list reloads when Settings changes it.
     let lutFolder: URL
 
-    private static let panelWidth: CGFloat = 300
+    static let panelWidth: CGFloat = 300
 
     @Environment(ClippingModel.self) private var clipping
     @State private var asShot: (temperature: Double, tint: Double)?

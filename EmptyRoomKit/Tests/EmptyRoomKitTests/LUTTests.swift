@@ -6,6 +6,18 @@ import UniformTypeIdentifiers
 
 @testable import EmptyRoomKit
 
+/// `LUTLibrary.shared` has one folder, so tests that point it somewhere hold this lock from the
+/// moment they set it until they have rendered.
+enum LUTFolderLock {
+    private static let lock = NSLock()
+    static func with<T>(_ folder: URL, _ body: () throws -> T) rethrows -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        LUTLibrary.shared.folder = folder
+        return try body()
+    }
+}
+
 struct LUTTests {
     static func identity3D(_ n: Int) -> String {
         var lines = ["LUT_3D_SIZE \(n)"]
@@ -51,9 +63,8 @@ struct LUTTests {
         .appending(path: "Golden/LUTs", directoryHint: .isDirectory)
 
     static func render(_ colors: [SIMD3<Float>], lut: String, input: LUTInput, opacity: Double = 100) -> [SIMD3<Float>] {
-        LUTLibrary.shared.folder = folder
         let settings = DevelopSettings([LUTGroup.file: .string(lut), LUTInput.settingsKey: .string(input.rawValue), LUTGroup.opacity: .number(opacity)])
-        return RenderPropertyTests.render(colors, settings, groups: [LUTGroup()])
+        return LUTFolderLock.with(folder) { RenderPropertyTests.render(colors, settings, groups: [LUTGroup()]) }
     }
 
     static let colors: [SIMD3<Float>] = [
@@ -154,11 +165,10 @@ struct LUTTests {
         let name = "SLog3SGamut3.CineToLC-709.cube"
         try #require(FileManager.default.fileExists(atPath: luts.appending(path: name).path), "Sony LUT not cached")
         let fixture = try #require(RawDecoderTests.fixtures.first { $0.lastPathComponent.contains("ILCE-7M2") })
-        LUTLibrary.shared.folder = luts
         func render(_ input: LUTInput?) throws -> (spread: Double, image: CGImage) {
             var values: [String: JSONValue] = [:]
             if let input { values = [LUTGroup.file: .string(name), LUTInput.settingsKey: .string(input.rawValue)] }
-            let image = try #require(PhotoRenderer.shared.render(at: fixture, settings: DevelopSettings(values), scale: 0.125))
+            let image = try #require(LUTFolderLock.with(luts) { PhotoRenderer.shared.render(at: fixture, settings: DevelopSettings(values), scale: 0.125) })
             let px = GoldenTests.pixels(image)
             var luma: [Double] = []
             for i in stride(from: 0, to: px.count, by: 4) {
@@ -171,6 +181,7 @@ struct LUTTests {
         }
         let plain = try render(nil), log = try render(.slog3), flat = try render(.srgb)
         print("S-Log3 LUT 5–95% luma spread: none \(plain.spread), S-Log3 input \(log.spread), sRGB input \(flat.spread)")
+        #expect(abs(log.spread - plain.spread) > 0.01, "the LUT changed nothing")
         #expect((0.6 * plain.spread...1.05 * plain.spread).contains(log.spread))
         if let dir = ProcessInfo.processInfo.environment["EMPTYROOM_LUT_SHOTS"] {
             for (label, r) in [("no-lut", plain), ("slog3", log), ("srgb-input", flat)] {

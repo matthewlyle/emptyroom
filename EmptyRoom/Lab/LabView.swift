@@ -17,6 +17,7 @@ struct LabView: View {
     @State private var transfer = SettingsTransfer()
     @State private var targeted = TargetedAdjustment()
     @State private var clipping = ClippingModel()
+    @State private var picker = WhiteBalancePicker()
     @State private var windowSize = CGSize(width: 1440, height: 900)
     @State private var revealFilmstrip = false
     @State private var benchResult: String?
@@ -37,13 +38,13 @@ struct LabView: View {
         ZStack {
             Color.black.ignoresSafeArea()
             PhotoView(
-                url: browser.selectedPhoto, settings: lutPreview ?? settings, targeted: targeted, clipping: clipping, compare: .off,
+                url: browser.selectedPhoto, settings: lutPreview ?? settings, targeted: targeted, clipping: clipping, compare: .off, picker: picker,
                 onTargetedChange: { key, value in
                     guard let session else { return }
                     var next = session.settings
                     next.values[key] = value == 0 ? nil : .number(value)
                     session.edit(next)
-                })
+                }, onPickWhiteBalance: { _ in })
                 .ignoresSafeArea()
                 .accessibilityIdentifier("lab-photo")
             panels

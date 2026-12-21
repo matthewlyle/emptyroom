@@ -25,10 +25,10 @@ struct ContentView: View {
     @AppStorage("showHistogram") private var showHistogram = true
     @State private var leftFlyout: LeftRail?
     @State private var rightFlyout: RightRail?
+    @State private var jump = JumpModel()
+    @State private var expandedSections: Set<String> = []
+    @State private var sliderFocus = SliderFocus()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    #if DEBUG
-    @Environment(\.openWindow) private var openWindow
-    #endif
 
     /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.
     private var hiddenBinding: Binding<Bool> {
@@ -130,7 +130,7 @@ struct ContentView: View {
                         } content: {
                             AdjustmentsView(
                                 rail: tab, settings: settings, photo: browser.selectedPhoto, off: $offSections,
-                                preview: $lutPreview, lutFolder: importer.lutFolder)
+                                preview: $lutPreview, lutFolder: importer.lutFolder, expanded: $expandedSections)
                                 .disabled(session?.isReadOnly ?? false)
                         }
                         .id(tab)
@@ -147,6 +147,15 @@ struct ContentView: View {
                 .padding(.horizontal, Spacing.window)
                 .padding(.top, Spacing.window + 44 + Spacing.m)
                 .padding(.bottom, browser.photos.isEmpty ? Spacing.window : 96 + Spacing.window + Spacing.window)
+                if jump.showing {
+                    Color.black.opacity(0.25).onTapGesture { jump.showing = false }
+                        .accessibilityHidden(true)
+                    VStack {
+                        JumpToTool(model: jump) { jumpTo($0) }
+                        Spacer()
+                    }
+                    .padding(.top, 120)
+                }
                 VStack {
                     ToolbarCapsule {
                         ToolbarButton(
@@ -200,12 +209,14 @@ struct ContentView: View {
         .environment(picker)
         .environment(clipping)
         .environment(transfer)
+        .environment(\.sliderFocus, sliderFocus)
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
         .focusedSceneValue(\.showExport, exportPhotos.isEmpty ? nil : $showingExport)
         .focusedSceneValue(\.cropModel, crop)
         .focusedSceneValue(\.compareModel, compare)
+        .focusedSceneValue(\.jumpModel, jump)
         .focusedSceneValue(\.settingsTransfer, transfer)
         .sheet(isPresented: $transfer.showingCopySheet) {
             if let session {
@@ -237,7 +248,17 @@ struct ContentView: View {
         .task {
             importer.onImported = { browser.open($0) }
             #if DEBUG
-            if launch.panel == "lab" { openWindow(id: "lab") }
+            if let key = DragBench.key {
+                // `-dragBench <setting>`: once the photo has rendered, open the slider's flyout, run one 5 s drag, quit.
+                Task {
+                    for _ in 0..<600 where DragProfile.renders == 0 { try? await Task.sleep(for: .milliseconds(100)) }
+                    try? await Task.sleep(for: .seconds(1))
+                    rightFlyout = DetailGroup.keys.contains(key) ? .detail : .light
+                    try? await Task.sleep(for: .seconds(1))
+                    _ = await DragBench.run(key: key, window: NSApp.keyWindow ?? NSApp.windows.first)
+                    exit(0)
+                }
+            }
             if let i = CommandLine.arguments.firstIndex(of: "-card"), i + 1 < CommandLine.arguments.count {
                 importer.addTestCard(URL(filePath: CommandLine.arguments[i + 1]))
             }
@@ -264,6 +285,16 @@ struct ContentView: View {
             #endif
             browser.restoreLastFolder()
         }
+    }
+
+    /// Opens the entry's flyout and, for a slider, hands it the keyboard.
+    private func jumpTo(_ entry: JumpEntry) {
+        jump.showing = false
+        if panelsHidden { hiddenBinding.wrappedValue = false }
+        leftFlyout = nil
+        rightFlyout = entry.rail
+        if ["colorMixer", "colorGrading"].contains(entry.section.id) { expandedSections.insert(entry.section.id) }
+        if let parameter = entry.parameter { sliderFocus.request(parameter.key) }
     }
 
     private func closeFlyouts() {
@@ -297,6 +328,8 @@ struct ContentView: View {
             case 36 where crop.isActive:  // Return
                 guard let session else { return event }
                 crop.commit(session)
+            case 53 where jump.showing:  // Esc
+                jump.showing = false
             case 53 where picker.active:  // Esc
                 picker.active = false
             case 53 where crop.isActive:  // Esc

@@ -1,21 +1,33 @@
-#if DEBUG
 import AppKit
 import EmptyRoomKit
 import SwiftUI
 
-struct LabSliderOptions: Equatable {
-    var relative = true, swipe = true, scrub = true, fine = true, haptic = true, hidePointer = false, effectTracks = true
+/// Asks one slider, found by its setting key, to take the keyboard focus, so ← → nudge it
+/// without another click. Put one in the environment (`.environment(\.sliderFocus, focus)`) above
+/// the sliders and call `focus.request(key)`; a slider that is not on screen yet takes the
+/// request when it appears.
+@MainActor @Observable final class SliderFocus {
+    private(set) var key: String?
+    private(set) var nonce = 0
+
+    func request(_ key: String) {
+        self.key = key
+        nonce += 1
+    }
 }
 
-enum LabSliderKind { case line, bar }
+extension EnvironmentValues {
+    @Entry var sliderFocus: SliderFocus?
+}
 
 /// What a track shows for the keys whose effect is a color: temperature, tint, hue and saturation.
-enum LabTracks {
+enum SliderTracks {
     private static let bandColors: [String: NSColor] = [
         "Red": .systemRed, "Orange": .systemOrange, "Yellow": .systemYellow, "Green": .systemGreen,
         "Aqua": .systemTeal, "Blue": .systemBlue, "Purple": .systemPurple, "Magenta": NSColor(red: 0.9, green: 0.2, blue: 0.75, alpha: 1),
     ]
 
+    /// The gradient stops for a setting key, or nil when its track is the plain accent fill.
     static func colors(for key: String) -> [NSColor]? {
         switch key {
         case WhiteBalanceGroup.temperature:
@@ -32,6 +44,12 @@ enum LabTracks {
         }
         if key.hasPrefix(ColorMixerGroup.Channel.saturation.rawValue) {
             return [NSColor(white: 0.5, alpha: 1), band.flatMap { bandColors[$0] } ?? .systemRed]
+        }
+        if key.hasPrefix(ColorMixerGroup.Channel.luminance.rawValue) {
+            return [NSColor(white: 0.1, alpha: 1), band.flatMap { bandColors[$0] } ?? .systemRed, NSColor(white: 0.95, alpha: 1)]
+        }
+        if key.hasPrefix("grade"), key.hasSuffix("Luminance") {
+            return [NSColor(white: 0.1, alpha: 1), NSColor(white: 0.95, alpha: 1)]
         }
         if key.hasSuffix("Hue") { return rainbow(around: nil) }
         if key.hasSuffix("Saturation") { return [NSColor(white: 0.5, alpha: 1), .systemPink] }
@@ -52,15 +70,14 @@ enum LabTracks {
     }
 }
 
-/// A number the pointer can scrub. Click edits; with scrubbing on, a drag changes the value instead.
-final class LabValueField: NSTextField {
-    var scrubEnabled = false
+/// A number the pointer can scrub: a click types, a drag changes the value.
+final class SliderValueField: NSTextField {
     var onScrubBegin: () -> Void = {}
     var onScrub: (_ dx: CGFloat, _ fine: Bool) -> Void = { _, _ in }
     var onScrubEnd: () -> Void = {}
 
     override func mouseDown(with event: NSEvent) {
-        guard scrubEnabled else { return beginEditing() }
+        if currentEditor() != nil { return super.mouseDown(with: event) }
         let startX = event.locationInWindow.x
         var moved = false
         var lastX = startX
@@ -90,16 +107,40 @@ final class LabValueField: NSTextField {
     }
 }
 
-/// S1 "Line" and S2 "Bar": one AppKit control, so it can see two-finger scrolls, the pressure of a
-/// trackpad click's haptics and the pointer, none of which a SwiftUI row can.
-final class LabSliderView: NSView, NSTextFieldDelegate {
-    var parameter: AdjustmentParameter { didSet { needsDisplay = true; needsLayout = true; setAccessibilityIdentifier("lab-slider-\(parameter.key)") } }
-    var kind: LabSliderKind { didSet { needsDisplay = true; needsLayout = true } }
-    var options = LabSliderOptions() { didSet { field.scrubEnabled = options.scrub; needsDisplay = true } }
+/// The track's accessibility element: an invisible subview over the track, so a row exposes a
+/// slider (`slider-<key>`) and a text field (`value-<key>`) side by side. Events pass through it.
+private final class SliderTrackElement: NSView {
+    var onIncrement: () -> Bool = { false }
+    var onDecrement: () -> Bool = { false }
+    var onSetValue: (Double) -> Void = { _ in }
+    var shownLabel = ""
+    var shownValue = ""
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { true }
+    override func isAccessibilityEnabled() -> Bool { true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .slider }
+    override func accessibilityLabel() -> String? { shownLabel }
+    override func accessibilityValue() -> Any? { shownValue }
+    override func accessibilityPerformIncrement() -> Bool { onIncrement() }
+    override func accessibilityPerformDecrement() -> Bool { onDecrement() }
+    override func setAccessibilityValue(_ value: Any?) {
+        if let n = (value as? NSNumber)?.doubleValue ?? (value as? String).flatMap(Double.init) { onSetValue(n) }
+    }
+}
+
+/// The editor's slider: label, track and number on one 24 pt row. One AppKit control, so it can see
+/// two-finger scrolls, the trackpad's haptics and the pointer, none of which a SwiftUI row can.
+/// Dragging is relative, a sideways swipe changes the value, ⇧ slows either to a tenth, and the
+/// pointer hides while a drag runs (DESIGN.md §4.1).
+final class ParameterSliderView: NSView, NSTextFieldDelegate {
+    var parameter: AdjustmentParameter { didSet { needsDisplay = true; needsLayout = true; updateIdentifiers() } }
     var defaultValue = 0.0 { didSet { needsDisplay = true } }
     var isSet = false { didSet { needsDisplay = true; refreshField() } }
     var onChange: (Double) -> Void = { _ in }
     var onReset: () -> Void = {}
+    /// Called while the pointer drags the row: `active`, and whether ⌥ is held.
+    var onDrag: (_ active: Bool, _ option: Bool) -> Void = { _, _ in }
     var lastFocusNonce = 0
 
     private(set) var value = Double.nan
@@ -109,16 +150,16 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
     private var pointerHidden = false
     private var pointerStart = CGPoint.zero
     private var lastDragX: CGFloat = 0
-    private let field = LabValueField()
+    private let field = SliderValueField()
+    private let track = SliderTrackElement()
 
     private enum Axis { case horizontal, vertical }
     /// One two-finger gesture is one stream across every row, momentum included.
     private static var axis: Axis?
     private static var accumulated = CGSize.zero
 
-    init(parameter: AdjustmentParameter, kind: LabSliderKind) {
+    init(parameter: AdjustmentParameter) {
         self.parameter = parameter
-        self.kind = kind
         super.init(frame: .zero)
         field.isBordered = false
         field.drawsBackground = false
@@ -132,13 +173,15 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
         field.action = #selector(commitField)
         field.onScrubBegin = { [unowned self] in live = value; beginPointerHide() }
         field.onScrub = { [unowned self] dx, fine in
-            move(by: Double(dx) / 250 * (parameter.range.upperBound - parameter.range.lowerBound) * (fine && options.fine ? 0.1 : 1))
+            move(by: Double(dx) / 250 * span * (fine ? 0.1 : 1))
         }
         field.onScrubEnd = { [unowned self] in endPointerHide() }
         addSubview(field)
-        setAccessibilityElement(true)
-        setAccessibilityRole(.slider)
-        setAccessibilityIdentifier("lab-slider-\(parameter.key)")
+        addSubview(track)
+        track.onIncrement = { [unowned self] in nudge(by: parameter.step) }
+        track.onDecrement = { [unowned self] in nudge(by: -parameter.step) }
+        track.onSetValue = { [unowned self] v in live = value; set(v) }
+        updateIdentifiers()
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -147,6 +190,13 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
     override var acceptsFirstResponder: Bool { true }
     override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: 24) }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    private func updateIdentifiers() {
+        track.setAccessibilityIdentifier("slider-\(parameter.key)")
+        field.setAccessibilityIdentifier("value-\(parameter.key)")
+        field.setAccessibilityLabel(parameter.label)
+        field.setAccessibilityRole(.textField)
+    }
 
     // MARK: Model
 
@@ -161,9 +211,17 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
     private func refreshField() {
         guard field.currentEditor() == nil else { return }
         field.stringValue = String(format: "%.\(parameter.decimals)f", value)
-        field.textColor = isSet ? .labelColor : .secondaryLabelColor
-        setAccessibilityLabel(parameter.label)
-        setAccessibilityValue(field.stringValue)
+        field.textColor = isSet || Self.highContrast ? .labelColor : .secondaryLabelColor
+        track.shownLabel = parameter.label
+        track.shownValue = field.stringValue
+    }
+
+    private static var highContrast: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
+
+    private func nudge(by delta: Double) -> Bool {
+        live = value
+        set(value + delta)
+        return true
     }
 
     private func snap(_ v: Double) -> Double {
@@ -182,12 +240,10 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
         live = parameter.clamped(unsnapped)
         let next = snap(live)
         guard next != value else { return }
-        if options.haptic {
-            let lo = parameter.range.lowerBound, hi = parameter.range.upperBound
-            let crossed = (value < defaultValue && next >= defaultValue) || (value > defaultValue && next <= defaultValue)
-            let ended = (next == hi && value != hi) || (next == lo && value != lo)
-            if crossed || ended { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
-        }
+        let lo = parameter.range.lowerBound, hi = parameter.range.upperBound
+        let crossed = (value < defaultValue && next >= defaultValue) || (value > defaultValue && next <= defaultValue)
+        let ended = (next == hi && value != hi) || (next == lo && value != lo)
+        if crossed || ended { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
         value = next
         refreshField()
         needsDisplay = true
@@ -198,32 +254,21 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
 
     private static let valueWidth: CGFloat = 40
     private static let trackStart: CGFloat = 76
+    private static let thumbInset: CGFloat = 7
 
-    /// What a relative drag measures against: the track of a Line, the whole bar of a Bar.
     private var trackRect: NSRect {
-        switch kind {
-        case .line: NSRect(x: Self.trackStart, y: 0, width: max(bounds.width - Self.trackStart - Self.valueWidth - 4, 20), height: bounds.height)
-        case .bar: bounds
-        }
+        NSRect(x: Self.trackStart, y: 0, width: max(bounds.width - Self.trackStart - Self.valueWidth - 4, 20), height: bounds.height)
     }
-
-    private var thumbInset: CGFloat { kind == .line ? 7 : 0 }
 
     private func x(for v: Double) -> CGFloat {
         let t = trackRect
-        return t.minX + thumbInset + (t.width - 2 * thumbInset) * CGFloat(fraction(v))
-    }
-
-    private func valueAt(x: CGFloat) -> Double {
-        let t = trackRect
-        let f = min(max((x - t.minX - thumbInset) / max(t.width - 2 * thumbInset, 1), 0), 1)
-        return parameter.range.lowerBound + Double(f) * span
+        return t.minX + Self.thumbInset + (t.width - 2 * Self.thumbInset) * CGFloat(fraction(v))
     }
 
     override func layout() {
         super.layout()
-        let width = Self.valueWidth
-        field.frame = NSRect(x: bounds.maxX - width - (kind == .bar ? 8 : 0), y: (bounds.height - 16) / 2, width: width, height: 16)
+        field.frame = NSRect(x: bounds.maxX - Self.valueWidth, y: (bounds.height - 16) / 2, width: Self.valueWidth, height: 16)
+        track.frame = trackRect
         refreshField()
     }
 
@@ -232,87 +277,54 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
     private var focused: Bool { window?.firstResponder === self }
 
     override func draw(_ dirtyRect: NSRect) {
-        let hi = bounds.insetBy(dx: 0, dy: 1)
         if hovering || focused {
             NSColor.white.withAlphaComponent(focused ? 0.09 : 0.07).setFill()
-            NSBezierPath(roundedRect: hi, xRadius: 6, yRadius: 6).fill()
+            NSBezierPath(roundedRect: bounds.insetBy(dx: 0, dy: 1), xRadius: 6, yRadius: 6).fill()
         }
-        let gradient = options.effectTracks ? LabTracks.colors(for: parameter.key).flatMap { NSGradient(colors: $0) } : nil
+        let gradient = SliderTracks.colors(for: parameter.key).flatMap { NSGradient(colors: $0) }
         let font = NSFont.systemFont(ofSize: 11)
-        let labelColor: NSColor = isSet ? .labelColor : .secondaryLabelColor
         let truncate = NSMutableParagraphStyle()
         truncate.lineBreakMode = .byTruncatingTail
+        let labelColor: NSColor = isSet || Self.highContrast ? .labelColor : .secondaryLabelColor
         let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: labelColor, .paragraphStyle: truncate]
-        let labelRect = NSRect(x: 10, y: 0, width: kind == .line ? Self.trackStart - 14 : bounds.width - Self.valueWidth - 28, height: bounds.height)
+        let labelRect = NSRect(x: 10, y: 0, width: Self.trackStart - 14, height: bounds.height)
         let textY = (bounds.height - font.boundingRectForFont.height) / 2 + 1
         let accent = NSColor.controlAccentColor
         let tx = x(for: value), dx = x(for: defaultValue)
-        switch kind {
-        case .line:
-            if isSet {
+        if isSet {
+            accent.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 2, y: bounds.midY - 2, width: 4, height: 4)).fill()
+        }
+        (parameter.label as NSString).draw(in: labelRect.offsetBy(dx: 0, dy: textY), withAttributes: attrs)
+        let t = trackRect
+        let bar = NSRect(x: t.minX, y: bounds.midY - 2, width: t.width, height: 4)
+        let path = NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2)
+        if let gradient {
+            gradient.draw(in: path, angle: 0)
+        } else {
+            NSColor.white.withAlphaComponent(0.18).setFill()
+            path.fill()
+            let lo = min(tx, dx), hi = max(tx, dx)
+            if hi - lo > 0.5 {
                 accent.setFill()
-                NSBezierPath(ovalIn: NSRect(x: 2, y: bounds.midY - 2, width: 4, height: 4)).fill()
+                NSBezierPath(roundedRect: NSRect(x: lo, y: bar.minY, width: hi - lo, height: 4), xRadius: 2, yRadius: 2).fill()
             }
-            (parameter.label as NSString).draw(in: labelRect.offsetBy(dx: 0, dy: textY), withAttributes: attrs)
-            let t = trackRect
-            let bar = NSRect(x: t.minX, y: bounds.midY - 2, width: t.width, height: 4)
-            let path = NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2)
-            if let gradient {
-                gradient.draw(in: path, angle: 0)
-            } else {
-                NSColor.white.withAlphaComponent(0.18).setFill()
-                path.fill()
-                let lo = min(tx, dx), hiX = max(tx, dx)
-                if hiX - lo > 0.5 {
-                    accent.setFill()
-                    NSBezierPath(roundedRect: NSRect(x: lo, y: bar.minY, width: hiX - lo, height: 4), xRadius: 2, yRadius: 2).fill()
-                }
-            }
-            let thumb = NSRect(x: tx - 7, y: bounds.midY - 7, width: 14, height: 14)
-            NSGraphicsContext.saveGraphicsState()
-            let shadow = NSShadow()
-            shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
-            shadow.shadowBlurRadius = 1.5
-            shadow.shadowOffset = NSSize(width: 0, height: -0.5)
-            shadow.set()
-            NSColor.white.setFill()
-            NSBezierPath(ovalIn: thumb).fill()
-            NSGraphicsContext.restoreGraphicsState()
-            if focused {
-                accent.setStroke()
-                let ring = NSBezierPath(ovalIn: thumb.insetBy(dx: 1, dy: 1))
-                ring.lineWidth = 2
-                ring.stroke()
-            }
-        case .bar:
-            let bar = bounds.insetBy(dx: 0, dy: 1)
-            let path = NSBezierPath(roundedRect: bar, xRadius: 6, yRadius: 6)
-            NSGraphicsContext.saveGraphicsState()
-            path.addClip()
-            if let gradient {
-                gradient.draw(in: bar, angle: 0)
-                NSColor.black.withAlphaComponent(0.4).setFill()
-                bar.fill()
-                // The marker sits where the value is: the gradient says what it does.
-                NSColor.white.setFill()
-                NSRect(x: tx - 1, y: bar.minY, width: 2, height: bar.height).fill()
-            } else {
-                NSColor.white.withAlphaComponent(0.10).setFill()
-                bar.fill()
-                accent.withAlphaComponent(0.6).setFill()
-                NSRect(x: min(tx, dx), y: bar.minY, width: abs(tx - dx), height: bar.height).fill()
-                if fraction(defaultValue) > 0.01, fraction(defaultValue) < 0.99 {
-                    NSColor.white.withAlphaComponent(0.35).setFill()
-                    NSRect(x: dx - 0.5, y: bar.minY, width: 1, height: bar.height).fill()
-                }
-            }
-            NSGraphicsContext.restoreGraphicsState()
-            if focused {
-                accent.setStroke()
-                path.lineWidth = 2
-                path.stroke()
-            }
-            (parameter.label as NSString).draw(in: labelRect.offsetBy(dx: 0, dy: textY), withAttributes: attrs)
+        }
+        let thumb = NSRect(x: tx - 7, y: bounds.midY - 7, width: 14, height: 14)
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
+        shadow.shadowBlurRadius = 1.5
+        shadow.shadowOffset = NSSize(width: 0, height: -0.5)
+        shadow.set()
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: thumb).fill()
+        NSGraphicsContext.restoreGraphicsState()
+        if focused {
+            accent.setStroke()
+            let ring = NSBezierPath(ovalIn: thumb.insetBy(dx: 1, dy: 1))
+            ring.lineWidth = 2
+            ring.stroke()
         }
     }
 
@@ -335,28 +347,26 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
         window?.makeFirstResponder(self)
         live = value
         if event.clickCount == 2 { onReset(); return }
-        if !options.relative { set(valueAt(x: convert(event.locationInWindow, from: nil).x)) }
         pointerStart = NSEvent.mouseLocation
         lastDragX = event.locationInWindow.x
     }
 
     override func mouseDragged(with event: NSEvent) {
         beginPointerHide()
-        let fine = options.fine && event.modifierFlags.contains(.shift)
+        onDrag(true, event.modifierFlags.contains(.option))
+        let width = Double(trackRect.width - 2 * Self.thumbInset)
         let dx = event.locationInWindow.x - lastDragX
         lastDragX = event.locationInWindow.x
-        if options.relative || fine {
-            let width = Double(trackRect.width - 2 * thumbInset)
-            move(by: Double(dx) / max(width, 1) * span * (fine ? 0.1 : 1))
-        } else {
-            set(valueAt(x: convert(event.locationInWindow, from: nil).x))
-        }
+        move(by: Double(dx) / max(width, 1) * span * (event.modifierFlags.contains(.shift) ? 0.1 : 1))
     }
 
-    override func mouseUp(with event: NSEvent) { endPointerHide() }
+    override func mouseUp(with event: NSEvent) {
+        endPointerHide()
+        onDrag(false, false)
+    }
 
     private func beginPointerHide() {
-        guard options.hidePointer, !pointerHidden else { return }
+        guard !pointerHidden else { return }
         pointerHidden = true
         pointerStart = NSEvent.mouseLocation
         NSCursor.hide()
@@ -374,7 +384,6 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
     // MARK: Two-finger swipe
 
     override func scrollWheel(with event: NSEvent) {
-        guard options.swipe else { return super.scrollWheel(with: event) }
         if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
             Self.axis = nil
             Self.accumulated = .zero
@@ -402,18 +411,25 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
     }
 
     private func apply(swipe dx: CGFloat, _ event: NSEvent) {
-        let fine = options.fine && event.modifierFlags.contains(.shift)
-        move(by: Double(dx) / 300 * span * (fine ? 0.1 : 1))
+        move(by: Double(dx) / 300 * span * (event.modifierFlags.contains(.shift) ? 0.1 : 1))
     }
 
     // MARK: Keyboard, text
 
+    /// ← → (and ↑ ↓) nudge by the step, ⇧ by the big step, ⌥ by a tenth of the step (never below
+    /// one displayed unit); Home and End jump to the ends, ⌫ resets.
     override func keyDown(with event: NSEvent) {
-        let big = event.modifierFlags.contains(.shift)
-        let step = big ? parameter.bigStep : parameter.step
+        let flags = event.modifierFlags
+        var step = parameter.step
+        if flags.contains(.shift) { step = parameter.bigStep }
+        if flags.contains(.option) { step = max(parameter.step / 10, pow(10, -Double(parameter.decimals))) }
+        live = value
         switch event.keyCode {
-        case 126, 124: live = value; set(value + step)
-        case 125, 123: live = value; set(value - step)
+        case 126, 124: set(value + step)
+        case 125, 123: set(value - step)
+        case 115: set(parameter.range.lowerBound)
+        case 119: set(parameter.range.upperBound)
+        case 51, 117: onReset()
         default: super.keyDown(with: event)
         }
     }
@@ -429,37 +445,47 @@ final class LabSliderView: NSView, NSTextFieldDelegate {
         refreshField()
     }
 
-    override func accessibilityPerformIncrement() -> Bool { live = value; set(value + parameter.step); return true }
-    override func accessibilityPerformDecrement() -> Bool { live = value; set(value - parameter.step); return true }
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        guard selector == #selector(NSResponder.cancelOperation(_:)) else { return false }
+        field.abortEditing()
+        refreshField()
+        window?.makeFirstResponder(self)
+        return true
+    }
 }
 
-struct LabSlider: NSViewRepresentable {
+/// A labeled slider with an editable value; the one slider of the editor. Double-click resets,
+/// arrow keys nudge it once it has focus.
+struct ParameterSlider: NSViewRepresentable {
     let parameter: AdjustmentParameter
-    let kind: LabSliderKind
     let value: Double
     let defaultValue: Double
     let isSet: Bool
-    let options: LabSliderOptions
-    /// Set while ⌘K asked for this row: it takes the keyboard focus once per `focusNonce`.
-    let focusNonce: Int?
     let onChange: (Double) -> Void
     let onReset: () -> Void
+    /// Called while the row is dragged: `active`, and whether ⌥ is held.
+    var onDrag: (_ active: Bool, _ option: Bool) -> Void = { _, _ in }
 
-    func makeNSView(context: Context) -> LabSliderView { LabSliderView(parameter: parameter, kind: kind) }
+    @Environment(\.sliderFocus) private var sliderFocus
 
-    func updateNSView(_ view: LabSliderView, context: Context) {
+    func makeNSView(context: Context) -> ParameterSliderView { ParameterSliderView(parameter: parameter) }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: ParameterSliderView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 200, height: 24)
+    }
+
+    func updateNSView(_ view: ParameterSliderView, context: Context) {
         view.parameter = parameter
-        view.kind = kind
-        view.options = options
         view.defaultValue = defaultValue
         view.isSet = isSet
         view.onChange = onChange
         view.onReset = onReset
+        view.onDrag = onDrag
         view.update(value: value)
-        if let focusNonce, view.lastFocusNonce != focusNonce {
-            view.lastFocusNonce = focusNonce
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { view.window?.makeFirstResponder(view) }
+        if let sliderFocus, sliderFocus.key == parameter.key, view.lastFocusNonce != sliderFocus.nonce {
+            view.lastFocusNonce = sliderFocus.nonce
+            // The flyout may still be opening: wait for the view to be in a window.
+            DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
         }
     }
 }
-#endif

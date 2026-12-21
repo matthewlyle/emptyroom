@@ -65,7 +65,7 @@ one place later. Keep it to what's below; no theming system.
   `Glass` (the four levels of §2.5 as view modifiers) and `Motion` (§7). Nothing else defines a
   color, size, font, radius, glass or animation.
 - **Components:** one file each in `EmptyRoom/Design/Components/`, one per §4 entry:
-  `SliderRow` (the AppKit control of §4.1), `SectionHeader`, `FloatingPanel`, `Rail`, `Flyout`,
+  `ParameterSlider` (the AppKit control of §4.1), `SectionHeader`, `FloatingPanel`, `Rail`, `Flyout`,
   `JumpField`, `ToolbarCapsule` +
   `ToolbarButton`, `FilmstripCell`, `SheetScaffold`, `PresetRow`, `HistoryRow`, `Pill`. Each
   takes data and actions, never reads app state, and has a `#Preview` showing every §5 state.
@@ -283,9 +283,10 @@ haptics and the pointer. It is the Design Lab's S1 "Line" row (#82).
 
 ### 4.2 Section header (Adjustments)
 
-A flyout shows its sections one under the other. They do not collapse.
+A flyout shows its sections one under the other. They do not collapse, except Color Mixer and Color Grading in the Color flyout: a chevron in the header folds each, folded at rest, opened independently; the flyout scrolls only when both are open.
 
-- **CMP-SH-1** Header row 24 pt tall: title (`sectionHeader`, `textSecondary`), spacer, section
+- **CMP-SH-1** Header row 24 pt tall: title (`sectionHeader`, `textSecondary`), spacer,
+  disclosure chevron (Color Mixer and Color Grading only), section
   reset (`arrow.counterclockwise`), on/off switch (small `Toggle` with `.toggleStyle(.switch)`,
   `.controlSize(.mini)`). The reset and switch appear on header hover and stay visible while
   the section is off (switch) or changed (reset), so a resting flyout has no column of blue

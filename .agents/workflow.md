@@ -54,7 +54,8 @@ issue. When an issue and `PLAN.md` disagree, the issue wins, and the PR updates 
   from `Tools/colorchecker-baseline.csv`. A render PR reports that change; it is not a pass/fail target.
 - Speed budgets, measured with signposts on the fixtures on mini; a PR that misses one is a Fix:
   - slider drag holds the display's refresh rate (no dropped frames over a 5 s drag). The Drag
-    test (`-labBench S0|S1|S2`, `LabProbeTests/testDragSpeed`) paces itself on the display link,
+    test (`-dragBench <setting>`, `DragSpeedTests/testDragSpeed`, which drags the editor's real
+    `ParameterSlider`) paces itself on the display link,
     so it runs at 120 Hz on a ProMotion display; mini's display is 60 Hz, so it also prints the
     main-thread passes longer than 8.3 ms, which would drop frames at 120 Hz, plus the render and
     draw cost per frame. A PR that touches the drag path reports those lines, and the owner's

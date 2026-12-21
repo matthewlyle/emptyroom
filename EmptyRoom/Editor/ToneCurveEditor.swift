@@ -33,6 +33,10 @@ struct ToneCurveEditor: View {
     /// The point being dragged, or nil between drags.
     @State private var dragging: Int?
     @State private var removedInDrag = false
+    /// Where the pointer was at the last drag event, in curve units, so a drag moves the point by
+    /// the pointer's travel (⇧: a fifth of it) instead of snapping it under the pointer.
+    @State private var lastPointer = CGPoint.zero
+    @State private var onDiagonal = false
     /// Where and when the last press began; a second press on a point inside the system's
     /// double-click interval removes it.
     @State private var lastPress: (time: Date, location: CGPoint)?
@@ -106,8 +110,14 @@ struct ToneCurveEditor: View {
             }
             dragging = hit ?? c.insert(p)
             if dragging == nil { return }
+            lastPointer = p
+            onDiagonal = dragging.map { isOnDiagonal(c.points[$0]) } ?? false
         }
         guard let i = dragging else { return }
+        let travel = NSEvent.modifierFlags.contains(.shift) ? 0.2 : 1.0
+        let target = CGPoint(x: c.points[i].x + (p.x - lastPointer.x) * travel,
+                             y: c.points[i].y + (p.y - lastPointer.y) * travel)
+        lastPointer = p
         let slack: CGFloat = 16
         let outside = location.x < -slack || location.x > side + slack || location.y < -slack || location.y > side + slack
         if outside, i > 0, i < c.points.count - 1 {
@@ -115,10 +125,16 @@ struct ToneCurveEditor: View {
             dragging = nil
             removedInDrag = true
         } else {
-            c.move(i, to: p)
+            let moved = c.move(i, to: target)
+            let now = isOnDiagonal(moved)
+            if now && !onDiagonal { NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now) }
+            onDiagonal = now
         }
         store(c)
     }
+
+    /// A point back on the identity line (within 1 unit of 255).
+    private func isOnDiagonal(_ p: CGPoint) -> Bool { abs(p.x - p.y) < 1 }
 
     private func store(_ c: PointCurve) {
         settings.values[channel.key] = c.jsonValue

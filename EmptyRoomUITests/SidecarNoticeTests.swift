@@ -16,8 +16,6 @@ final class SidecarNoticeTests: XCTestCase {
         try Data(json.utf8).write(to: dir.appending(path: raw + ".emptyroom"))
 
         let (app, _) = try launchApp(fixture: "ILCE-7M2", in: dir)
-        let lab = app.windows["Design Lab"]  // a restored Design Lab window would cover the editor
-        if lab.waitForExistence(timeout: 3) { lab.buttons[XCUIIdentifierCloseWindow].click() }
         let window = app.windows["EmptyRoom"]
         let notice = window.descendants(matching: .any)["sidecar-notice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 10))

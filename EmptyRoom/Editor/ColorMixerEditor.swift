@@ -65,7 +65,7 @@ struct ColorMixerEditor: View {
                     .accessibilityIdentifier("targeted-tool")
             }
             ForEach(ColorMixerGroup.parameters(for: targeted.channel)) { p in
-                SliderRow(
+                ParameterSlider(
                     parameter: p, value: settings.number(p.key).map(p.clamped) ?? 0, defaultValue: 0,
                     isSet: settings.values[p.key] != nil,
                     onChange: { settings.values[p.key] = $0 == 0 ? nil : .number($0) },

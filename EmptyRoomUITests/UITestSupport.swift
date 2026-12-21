@@ -21,7 +21,6 @@ extension XCTestCase {
         if let dataDirectory { app.launchEnvironment["EMPTYROOM_DATA_DIR"] = dataDirectory.path }
         else if let value = env["EMPTYROOM_DATA_DIR"] { app.launchEnvironment["EMPTYROOM_DATA_DIR"] = value }
         app.launchEnvironment["EMPTYROOM_FIXTURES_DIR"] = dir.path
-        // A restored Design Lab window would cover the editor.
         app.launchArguments = ["-fixture", fixture, "-ApplePersistenceIgnoreState", "YES"] + arguments
         app.launch()
         return (app, dir)

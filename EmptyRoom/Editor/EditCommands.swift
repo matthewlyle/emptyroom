@@ -15,6 +15,7 @@ struct EditCommands: Commands {
     @FocusedValue(\.panelsHidden) private var panelsHidden
     @FocusedValue(\.cropModel) private var crop
     @FocusedValue(\.compareModel) private var compare
+    @FocusedValue(\.jumpModel) private var jump
 
     var body: some Commands {
         CommandGroup(replacing: .undoRedo) {
@@ -36,6 +37,12 @@ struct EditCommands: Commands {
             Button("Paste Settings") { if let session { transfer?.paste(into: session) } }
                 .keyboardShortcut("v", modifiers: [.command, .shift])
                 .disabled(session == nil || session?.isReadOnly == true || transfer?.copied == nil)
+        }
+        CommandGroup(after: .undoRedo) {
+            Divider()
+            Button("Jump to Tool…") { jump?.showing.toggle() }
+                .keyboardShortcut("k")
+                .disabled(jump == nil || session == nil)
         }
         CommandMenu("Crop") {
             Button(crop?.isActive == true ? "Close Crop Tool" : "Crop") {

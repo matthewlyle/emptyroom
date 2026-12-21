@@ -31,9 +31,6 @@ enum MetalKernels {
     /// `erColorGrade(image, shadow, mid, high, global, pivot, k)`: three-way color grading.
     static let colorGrade = colorKernel("erColorGrade")
 
-    /// `erShadowTint(image, amount)`: calibration's green/magenta tint in the shadows.
-
-
     static let vignette = colorKernel("erVignette")
     static let grain = colorKernel("erGrain")
 

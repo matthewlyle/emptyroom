@@ -13,7 +13,7 @@ public struct DetailGroup: AdjustmentGroup {
     public let parameters = [
         AdjustmentParameter("sharpening", "Sharpening", range: 0...200),
         AdjustmentParameter("detail", "Detail", range: 0...100),
-        AdjustmentParameter("noiseLuminance", "Noise Reduction", range: 0...100),
+        AdjustmentParameter("noiseLuminance", "Noise", range: 0...100),
         AdjustmentParameter("noiseColor", "Color Noise", range: 0...100),
         AdjustmentParameter("moire", "Moiré", range: 0...100),
     ]

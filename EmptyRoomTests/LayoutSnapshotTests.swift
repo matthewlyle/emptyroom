@@ -26,6 +26,24 @@ struct LayoutSnapshotTests {
         try assertSnapshot(of: panel(.canvas), named: "layout-canvas-panel", size: CGSize(width: 332, height: 500))
     }
 
+    /// The Detail section alone: every other section is collapsed through the persisted state the panel reads.
+    @Test func detailSection() throws {
+        let key = "collapsedSections"
+        let saved = UserDefaults.standard.string(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        UserDefaults.standard.set(
+            AdjustmentGroups.all.map(\.id).filter { $0 != "detail" }.joined(separator: ","), forKey: key)
+        let view = AdjustmentsView(
+            settings: .constant(DevelopSettings(["sharpening": .number(120), "noiseLuminance": .number(30)])),
+            photo: nil, off: .constant([]), preview: .constant(nil), lutFolder: URL(filePath: "/nonexistent"))
+            .environment(ClippingModel())
+            .environment(TargetedAdjustment())
+            .environment(\.editorLayout, .canvas)
+            .padding(16)
+            .background(Color.black)
+        try assertSnapshot(of: view, named: "detail-section", size: CGSize(width: 332, height: 580))
+    }
+
     @Test func photoInsets() {
         let glass = EditorLayout.glass.photoInsets(panelsHidden: false, hasFilmstrip: true)
         #expect(glass.leading == 0 && glass.trailing == 0 && glass.top == 0 && glass.bottom == 0)

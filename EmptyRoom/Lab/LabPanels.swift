@@ -58,7 +58,7 @@ struct LabEdit {
         }
         .id(p.key)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-            if p.key == "exposure" { model.benchRowFrame = frame }
+            if p.key == LabBench.key { model.benchRowFrame = frame }
         }
     }
 }

@@ -3,8 +3,8 @@ import Foundation
 import Testing
 @testable import EmptyRoomKit
 
-/// Sharpening measured the ISO 12233 way: the slanted-edge spatial frequency response of a
-/// tree trunk's left edge against the sky in the a7 II fixture (nearly vertical, a few degrees off).
+/// Sharpening measured the ISO 12233 way: the slanted-edge spatial frequency response of the
+/// top-left edge of the dark beech leaf in the a7 II fixture, about 17° off horizontal.
 struct SharpeningTests {
     struct Edge {
         var mtf50: Double

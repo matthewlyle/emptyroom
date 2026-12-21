@@ -121,6 +121,15 @@ final class LabProbeTests: XCTestCase {
         }
     }
 
+    /// The same run on Detail sliders, which re-decode the raw and render a draft while dragged.
+    @MainActor
+    func testDetailDragSpeed() throws {
+        for key in ["sharpening", "noiseLuminance"] {
+            let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-panel", "lab", "-labBench", "S2", "-labBenchKey", key])
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 60), "the run quits when done")
+        }
+    }
+
     /// The slider's pointer and trackpad input: relative drag never jumps, a sideways swipe changes it,
     /// an up-down swipe doesn't, double-click resets and a typed value is taken.
     @MainActor

@@ -137,8 +137,6 @@ namespace coreimage {
         return premultiply(float4(erUnshape(o.r), erUnshape(o.g), erUnshape(o.b), u.a));
     }
 
-    static float erLuma(float3 c) { return dot(c, float3(0.2126, 0.7152, 0.0722)); }
-
     /// Post-crop vignette. `geo` = image x, y, width, height in pixels. `p1` = amount (−1…1),
     /// midpoint, feather, roundness (−1…1). `p2` = style (1 highlight priority, 2 color priority,
     /// 3 paint overlay), highlight contrast (0…1).

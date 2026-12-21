@@ -8,7 +8,7 @@ final class AdjustmentsTests: XCTestCase {
         let (app, _) = try launchApp(fixture: "ILCE-7M2")
         let window = app.windows["EmptyRoom"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10), app.debugDescription)
+        openRail(window, "light")
         sleep(2)
         attach(window, "adjustments-rest")
 

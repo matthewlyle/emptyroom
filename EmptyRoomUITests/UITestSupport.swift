@@ -18,7 +18,23 @@ func launchApp(fixture: String, arguments: [String] = [], in existing: URL? = ni
     if let dataDirectory { app.launchEnvironment["EMPTYROOM_DATA_DIR"] = dataDirectory.path }
     else if let value = env["EMPTYROOM_DATA_DIR"] { app.launchEnvironment["EMPTYROOM_DATA_DIR"] = value }
     app.launchEnvironment["EMPTYROOM_FIXTURES_DIR"] = dir.path
-    app.launchArguments = ["-fixture", fixture] + arguments
+    // A restored Design Lab window would cover the editor.
+    app.launchArguments = ["-fixture", fixture, "-ApplePersistenceIgnoreState", "YES"] + arguments
     app.launch()
     return (app, dir)
 }
+
+/// Opens a rail's flyout (`rail-<id>`: `light`, `color`, `effects`, `detail`, `lut` on the right;
+/// `presets`, `history`, `snapshots` on the left) and waits for its content, a no-op when it is open.
+@MainActor
+func openRail(_ window: XCUIElement, _ id: String) {
+    let content = id == "history" ? "history-panel" : id == "snapshots" ? "snapshots-panel" : id == "presets" ? "presets-panel" : "adjustments-panel"
+    let panel = window.descendants(matching: .any)[content]
+    let button = window.buttons["rail-\(id)"]
+    _ = button.waitForExistence(timeout: 10)
+    if !panel.exists || !isOpen(button) { button.click() }
+    _ = panel.waitForExistence(timeout: 10)
+}
+
+@MainActor
+private func isOpen(_ button: XCUIElement) -> Bool { button.isSelected }

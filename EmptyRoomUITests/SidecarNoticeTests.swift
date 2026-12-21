@@ -21,12 +21,9 @@ final class SidecarNoticeTests: XCTestCase {
         let window = app.windows["EmptyRoom"]
         let notice = window.descendants(matching: .any)["sidecar-notice"]
         XCTAssertTrue(notice.waitForExistence(timeout: 10))
-        let panel = window.descendants(matching: .any)["adjustments-panel"]
-        XCTAssertTrue(panel.waitForExistence(timeout: 10))
-        XCTAssertLessThan(notice.frame.maxY, panel.frame.minY + 1)
-        XCTAssertGreaterThan(notice.frame.minX, window.frame.midX)
+        openRail(window, "light")
         XCTAssertTrue(window.textFields["value-exposure"].isEnabled)
-        XCTAssertEqual(window.textFields["value-exposure"].value as? String, "0.50", "notice \(notice.frame) panel \(panel.frame) window \(window.frame)")
+        XCTAssertEqual(window.textFields["value-exposure"].value as? String, "0.50")
         sleep(2)
         let attachment = XCTAttachment(screenshot: window.screenshot())
         attachment.name = "dropped-notice"

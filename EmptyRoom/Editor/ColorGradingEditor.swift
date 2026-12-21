@@ -1,6 +1,18 @@
 import EmptyRoomKit
 import SwiftUI
 
+private extension ColorGradingGroup.Region {
+    /// What fits a 240 pt flyout; `title` stays the accessibility label.
+    var shortTitle: String {
+        switch self {
+        case .shadows: "Shadows"
+        case .midtones: "Mids"
+        case .highlights: "Lights"
+        case .global: "All"
+        }
+    }
+}
+
 /// The Color Grading body: a region picker (shadows, midtones, highlights, global), that region's
 /// color wheel, its hue, saturation and luminance sliders, and blending and balance.
 struct ColorGradingEditor: View {
@@ -10,7 +22,9 @@ struct ColorGradingEditor: View {
     var body: some View {
         VStack(spacing: 4) {
             Picker("Region", selection: $region) {
-                ForEach(ColorGradingGroup.Region.allCases) { Text($0.title).font(.caption).tag($0) }
+                ForEach(ColorGradingGroup.Region.allCases) {
+                    Text($0.shortTitle).tag($0).accessibilityLabel($0.title)
+                }
             }
             .pickerStyle(.segmented)
             .labelsHidden()

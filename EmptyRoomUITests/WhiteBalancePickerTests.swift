@@ -9,9 +9,7 @@ final class WhiteBalancePickerTests: XCTestCase {
     func testPickerSetsWhiteBalanceAsOneStep() throws {
         let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-ApplePersistenceIgnoreState", "YES"])
         let window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
-        let expanded = window.buttons["White Balance, collapsed"]
-        if expanded.exists { expanded.click() }
+        openRail(window, "color")
         sleep(2)
 
         let picker = window.checkBoxes["white-balance-picker"].exists ? window.checkBoxes["white-balance-picker"] : window.buttons["white-balance-picker"]
@@ -28,6 +26,7 @@ final class WhiteBalancePickerTests: XCTestCase {
         // A second press cancels too.
         picker.click(); picker.click()
         XCTAssertEqual(picker.value as? Int, 0)
+        openRail(window, "history")
         XCTAssertFalse(window.buttons["history-step-1"].exists)
 
         picker.click()

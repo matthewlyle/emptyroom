@@ -10,7 +10,7 @@ final class CropTests: XCTestCase {
     func testCropStraightenRotateAndCancel() throws {
         let (app, _) = try launchApp(fixture: "DSC0009")
         let window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        openRail(window, "light")
         let overlay = window.descendants(matching: .any)["crop-overlay"]
         sleep(2)
 
@@ -28,6 +28,7 @@ final class CropTests: XCTestCase {
         shot(window, "crop-4x5-2deg")
         window.buttons["crop-apply"].click()
         XCTAssertFalse(overlay.waitForExistence(timeout: 1))
+        openRail(window, "history")
         XCTAssertTrue(window.buttons["history-step-1"].label.contains("Crop"), window.buttons["history-step-1"].label)
         sleep(1)
         shot(window, "crop-applied")

@@ -10,7 +10,7 @@ final class CompareTests: XCTestCase {
         let (app, _) = try launchApp(
             fixture: "ILCE-7M2", arguments: ["-settings", #"{"exposure": 0.8, "contrast": 40, "saturation": -60}"#])
         let window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        openRail(window, "light")
         sleep(3)
         shot(window, "after")
 

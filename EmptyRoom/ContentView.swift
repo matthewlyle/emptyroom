@@ -23,7 +23,8 @@ struct ContentView: View {
     @State private var lutPreview: DevelopSettings?
     @State private var clipping = ClippingModel()
     @AppStorage("showHistogram") private var showHistogram = true
-    @AppStorage("editorLayout") private var layout = EditorLayout.canvas
+    @State private var leftFlyout: LeftRail?
+    @State private var rightFlyout: RightRail?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if DEBUG
     @Environment(\.openWindow) private var openWindow
@@ -39,9 +40,8 @@ struct ContentView: View {
     /// The session's settings without the sections that are switched off.
     private var renderSettings: DevelopSettings {
         var values = (lutPreview ?? session?.settings ?? .default).values
-        for group in AdjustmentGroups.all where offSections.contains(group.id) {
-            for p in group.parameters { values[p.key] = nil }
-            for key in group.curveKeys { values[key] = nil }
+        for section in PanelSection.all where offSections.contains(section.id) {
+            for key in section.keys { values[key] = nil }
         }
         let shown = DevelopSettings(values)
         return crop.isActive ? crop.previewing(shown) : shown
@@ -95,7 +95,6 @@ struct ContentView: View {
                         .transition(.opacity)
                 }
             }
-            .padding(layout.photoInsets(panelsHidden: panelsHidden, hasFilmstrip: !browser.photos.isEmpty))
             .ignoresSafeArea()
             if let pill = compare.pill {
                 VStack {
@@ -107,33 +106,47 @@ struct ContentView: View {
                 .allowsHitTesting(false)
             }
             if !panelsHidden {
-                HStack(alignment: .top) {
-                    if let session {
-                        LeftPanel(session: session)
-                            .panelTransition(from: .leading)
-                    }
-                    Spacer()
-                    VStack(spacing: Spacing.s) {
-                        if let notice = session?.notice {
-                            Text(notice.message)
-                                .font(.caption)
-                                .padding(10)
-                                .frame(width: AdjustmentsView.panelWidth, alignment: .leading)
-                                .floatingPanel(width: AdjustmentsView.panelWidth)
-                                .accessibilityIdentifier("sidecar-notice")
-                        }
-                        if showHistogram && session != nil {
-                            HistogramPanel(model: clipping)
-                        }
-                        AdjustmentsView(
-                            settings: settings, photo: browser.selectedPhoto, off: $offSections,
-                            preview: $lutPreview, lutFolder: importer.lutFolder)
-                            .disabled(session?.isReadOnly ?? false)
-                    }
-                    .panelTransition(from: .trailing)
+                if leftFlyout != nil || rightFlyout != nil {
+                    // A click on the photo closes the flyouts and does nothing else.
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { closeFlyouts() }
+                        .allowsHitTesting(!picker.active && !crop.isActive)
+                        .accessibilityHidden(true)
                 }
-                .padding(Spacing.window)
-                .padding(.bottom, browser.photos.isEmpty ? 0 : 96 + Spacing.window)
+                HStack(alignment: .top, spacing: Spacing.xs) {
+                    if let session {
+                        Rail(tabs: LeftRail.allCases, open: $leftFlyout, title: \.title, symbol: \.symbol)
+                            .panelTransition(from: .leading)
+                        if let tab = leftFlyout {
+                            LeftPanel(session: session, tab: tab)
+                                .panelTransition(from: .leading)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if let tab = rightFlyout {
+                        Flyout(width: AdjustmentsView.panelWidth) {
+                            if showHistogram && session != nil { HistogramPanel(model: clipping) }
+                        } content: {
+                            AdjustmentsView(
+                                rail: tab, settings: settings, photo: browser.selectedPhoto, off: $offSections,
+                                preview: $lutPreview, lutFolder: importer.lutFolder)
+                                .disabled(session?.isReadOnly ?? false)
+                        }
+                        .id(tab)
+                        .panelTransition(from: .trailing)
+                    }
+                    Rail(
+                        tabs: RightRail.allCases, open: $rightFlyout, title: \.title, symbol: \.symbol,
+                        dots: Set(RightRail.allCases.filter { rail in
+                            rail.sections.contains { $0.isChanged(in: session?.settings ?? .default) }
+                        }))
+                        .panelTransition(from: .trailing)
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.horizontal, Spacing.window)
+                .padding(.top, Spacing.window + 44 + Spacing.m)
+                .padding(.bottom, browser.photos.isEmpty ? Spacing.window : 96 + Spacing.window + Spacing.window)
                 VStack {
                     ToolbarCapsule {
                         ToolbarButton(
@@ -142,15 +155,18 @@ struct ContentView: View {
                             .accessibilityIdentifier("toolbar-before-after")
                         ToolbarButton(symbol: "chart.bar", label: "Histogram", active: showHistogram) { showHistogram.toggle() }
                             .accessibilityIdentifier("toolbar-histogram")
-                        ToolbarButton(
-                            symbol: layout == .canvas ? "rectangle.split.3x1.fill" : "rectangle.split.3x1",
-                            label: "Docked Canvas Layout", active: layout == .canvas
-                        ) { layout = layout == .canvas ? .glass : .canvas }
-                            .accessibilityIdentifier("toolbar-layout")
                         Divider().frame(height: 20)
                         ExportToolbar(model: exportModel, canExport: !exportPhotos.isEmpty) { showingExport = true }
                     }
                     .padding(.top, Spacing.l)
+                    if let notice = session?.notice {
+                        Text(notice.message)
+                            .font(.caption)
+                            .padding(10)
+                            .frame(width: 320, alignment: .leading)
+                            .floatingPanel(width: 320)
+                            .accessibilityIdentifier("sidecar-notice")
+                    }
                     Spacer()
                 }
                 .panelTransition(from: .top, distance: 8)
@@ -180,7 +196,6 @@ struct ContentView: View {
             #endif
         }
         .background(.black)
-        .environment(\.editorLayout, layout)
         .environment(targeted)
         .environment(picker)
         .environment(clipping)
@@ -188,7 +203,6 @@ struct ContentView: View {
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
-        .focusedSceneValue(\.editorLayout, $layout)
         .focusedSceneValue(\.showExport, exportPhotos.isEmpty ? nil : $showingExport)
         .focusedSceneValue(\.cropModel, crop)
         .focusedSceneValue(\.compareModel, compare)
@@ -252,6 +266,10 @@ struct ContentView: View {
         }
     }
 
+    private func closeFlyouts() {
+        withAnimation(reduceMotion ? Motion.reduced : Motion.panelOut) { leftFlyout = nil; rightFlyout = nil }
+    }
+
     /// Plain Tab hides or shows the panels (menu: View > Hide Panels) unless a text field is editing.
     /// SwiftUI's own shortcut never sees Tab while the photo view has focus, so a monitor takes it.
     private func installTabMonitor() {
@@ -283,6 +301,8 @@ struct ContentView: View {
                 picker.active = false
             case 53 where crop.isActive:  // Esc
                 crop.cancel()
+            case 53 where !panelsHidden && (leftFlyout != nil || rightFlyout != nil):  // Esc
+                closeFlyouts()
             default:
                 return event
             }

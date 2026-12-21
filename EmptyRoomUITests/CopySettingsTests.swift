@@ -14,7 +14,7 @@ final class CopySettingsTests: XCTestCase {
 
         let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"contrast":30,"sharpening":40}"#], in: dir)
         let window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        openRail(window, "light")
 
         app.typeKey("c", modifierFlags: [.command, .shift])
         let detail = window.sheets.firstMatch.checkBoxes["copy-settings-group-detail"]
@@ -29,7 +29,7 @@ final class CopySettingsTests: XCTestCase {
         XCTAssertTrue(target.waitForExistence(timeout: 5))
         target.click()
         app.typeKey("v", modifierFlags: [.command, .shift])
-        window.radioButtons["History"].click()
+        openRail(window, "history")
         XCTAssertTrue(window.buttons["history-step-1"].waitForExistence(timeout: 5))
         XCTAssertTrue(window.buttons["history-step-1"].label.hasPrefix("Paste Settings"), window.buttons["history-step-1"].label)
         XCTAssertFalse(window.buttons["history-step-2"].exists)
@@ -71,7 +71,7 @@ final class CopySettingsTests: XCTestCase {
         let (dir, _, b, c) = try threePhotoFolder()
         let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"contrast":30,"sharpening":40}"#], in: dir)
         let window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        openRail(window, "light")
 
         // Copy with the sheet, Detail unticked.
         app.typeKey("c", modifierFlags: [.command, .shift])
@@ -107,7 +107,7 @@ final class CopySettingsTests: XCTestCase {
         let args = ["-settings", #"{"contrast":30,"sharpening":40}"#]
         var (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: args, in: dir)
         var window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        openRail(window, "light")
         app.typeKey("c", modifierFlags: [.command, .shift])
         var sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.checkBoxes["copy-settings-group-detail"].waitForExistence(timeout: 5))
@@ -123,7 +123,7 @@ final class CopySettingsTests: XCTestCase {
 
         (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: args, in: dir)
         window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        openRail(window, "light")
         app.typeKey("c", modifierFlags: [.command, .shift])
         sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.checkBoxes["copy-settings-group-detail"].waitForExistence(timeout: 5))

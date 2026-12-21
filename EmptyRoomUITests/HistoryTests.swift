@@ -7,11 +7,12 @@ final class HistoryTests: XCTestCase {
     func testEditsSurviveRelaunchAndHistoryStepsShowTheirState() throws {
         var (app, folder) = try launchApp(fixture: "ILCE-7M2")
         var window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        openRail(window, "light")
         sleep(2)
 
         type("0.35", into: "value-exposure", window)
         type("15", into: "value-contrast", window)
+        openRail(window, "history")
         XCTAssertTrue(window.buttons["history-step-2"].exists)
         XCTAssertEqual(window.buttons["history-step-2"].label.contains("Contrast +15"), true, window.buttons["history-step-2"].label)
         XCTAssertTrue(window.buttons["history-step-1"].label.contains("Exposure +0.35"), window.buttons["history-step-1"].label)
@@ -22,7 +23,7 @@ final class HistoryTests: XCTestCase {
         app.typeKey("z", modifierFlags: [.command, .shift])
         XCTAssertEqual(window.textFields["value-contrast"].value as? String, "15")
 
-        window.radioButtons["Snapshots"].click()
+        openRail(window, "snapshots")
         window.textFields["snapshot-name"].click()
         window.textFields["snapshot-name"].typeText("Both\r")
         XCTAssertTrue(window.buttons["snapshot-Both"].waitForExistence(timeout: 3))
@@ -32,12 +33,12 @@ final class HistoryTests: XCTestCase {
         // A second launch on the same folder opens the edited photo with the same history.
         app = try launchApp(fixture: "ILCE-7M2", in: folder).app
         window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        openRail(window, "light")
         XCTAssertEqual(window.textFields["value-exposure"].value as? String, "0.35")
         XCTAssertEqual(window.textFields["value-contrast"].value as? String, "15")
-        window.radioButtons["Snapshots"].click()
+        openRail(window, "snapshots")
         XCTAssertTrue(window.buttons["snapshot-Both"].waitForExistence(timeout: 3))
-        window.radioButtons["History"].click()
+        openRail(window, "history")
         window.buttons["history-step-1"].click()
         XCTAssertEqual(window.textFields["value-exposure"].value as? String, "0.35")
         XCTAssertEqual(window.textFields["value-contrast"].value as? String, "0")

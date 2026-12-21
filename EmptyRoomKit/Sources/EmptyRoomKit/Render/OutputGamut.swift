@@ -31,7 +31,6 @@ public enum OutputGamut: String, Codable, CaseIterable, Sendable {
     /// Maps the working-space `image` into this gamut at constant OkLab lightness and hue
     /// (CSS Color 4), so no channel clips on the way to the output profile.
     func mapped(_ image: CIImage) -> CIImage {
-        guard self != .displayP3 else { return image }
         func row(_ r: [Double]) -> CIVector { CIVector(x: r[0], y: r[1], z: r[2]) }
         let to = fromWorking, from = toWorking
         return MetalKernels.gamutMap.apply(

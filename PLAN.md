@@ -44,20 +44,23 @@ Dark Liquid Glass, following the macOS 27 HIG. The photo fills the window edge t
 tools float over it in glass panels.
 
 - **Toolbar** (glass, top centre): back to folder, before/after, crop, histogram, export.
-- **Adjustments** (glass, right): collapsible sections in the order above. Sliders show their
-  value, which you can click to type. Double-click a slider to reset it, and use the arrow keys to
-  nudge it. Each section has a reset and an on/off switch.
-- **History and snapshots** (glass, left; tabs History / Snapshots).
+- **Right rail** (glass): Light (with Tone Curve), Color, Effects, Detail and LUT icons. An icon
+  opens its section in a flyout beside the rail; clicking it again, ⎋ or clicking the photo
+  closes it. A dot on an icon says the section holds a changed value. Sliders show their value,
+  which you can click to type. Drag anywhere on a row, swipe two fingers over it or drag the
+  number to change it; hold ⇧ for fine steps. Double-click a row to reset it, and use the arrow
+  keys to nudge it. Each section has a reset and an on/off switch. ⌘K jumps to a slider by name.
+- **Left rail** (glass): Presets, History and Snapshots, each opening a flyout.
 - **Filmstrip** (glass, bottom): the photos in the current folder. Click or use the arrow keys to
   move between photos. ⌘- or shift-click to select several for copy/paste or
   export.
-- **Tab** hides all panels. Panels move and fade with the standard system animations, and become
+- **Tab** hides the rails, flyouts, toolbar and filmstrip. They move and fade with the standard system animations, and become
   plain crossfades when Reduce Motion is on.
 - **While editing:** a live histogram with clipping warnings (shown on the photo while you hold
   ⌥ and drag, or toggled with J). Before/after with `\` (hold) or a draggable split line.
 - **Shortcuts:** `\` before/after, R crop, ⌘⇧C / ⌘⇧V copy and paste settings (a sheet
   to choose which groups), ⌘Z / ⌘⇧Z undo and redo, arrow keys to move between photos, Tab to
-  hide panels, J clipping, ⌘E export. No pick/reject flags or ratings.
+  hide panels, J clipping, ⌘E export, ⌘K jump to a slider. No pick/reject flags or ratings.
 
 ### Windows besides the editor
 

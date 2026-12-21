@@ -11,9 +11,6 @@ struct EmptyRoomApp: App {
     @State private var importer = ImportModel()
     @State private var sender = SendModel()
     @StateObject private var updates = Updates()
-    #if DEBUG
-    @Environment(\.openWindow) private var openWindow
-    #endif
 
     init() {
         let dir = ProcessInfo.processInfo.environment["EMPTYROOM_FIXTURES_DIR"]
@@ -43,19 +40,7 @@ struct EmptyRoomApp: App {
                 Button("Settings…") { importer.settingsPresented = true }
                     .keyboardShortcut(",")
             }
-            #if DEBUG
-            CommandMenu("Debug") {
-                Button("Design Lab") { openWindow(id: "lab") }
-            }
-            #endif
         }
-        #if DEBUG
-        Window("Design Lab", id: "lab") {
-            LabView(browser: browser, sender: sender, importer: importer, launch: launch)
-        }
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1440, height: 900)
-        #endif
     }
 }
 

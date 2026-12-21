@@ -10,6 +10,7 @@ nonisolated enum DragProfile {
     static func record(_ kind: Kind, _ seconds: Double) {
         lock.lock(); samples[kind.rawValue].append(seconds); lock.unlock()
     }
+    static var renders: Int { lock.lock(); defer { lock.unlock() }; return samples[Kind.render.rawValue].count }
     static func reset() { lock.lock(); samples = [[], []]; lock.unlock() }
     static func summary(_ kind: Kind) -> String {
         lock.lock(); let all = samples[kind.rawValue].sorted(); lock.unlock()
@@ -19,21 +20,22 @@ nonisolated enum DragProfile {
     }
 }
 
-/// The slider-drag speed run: a 5 s drag of the Exposure row (or `-labBenchKey`'s), as synthetic mouse events one per
-/// display frame through the window's event path, counting the display frames the main thread missed.
+/// The slider-drag speed run: a 5 s drag of the editor's real `ParameterSlider` row for `-dragBench <setting>`
+/// (e.g. `exposure`), as synthetic mouse events one per display frame through the window's event path, counting
+/// the display frames the main thread missed.
 @MainActor
-enum LabBench {
-    static var launchStyle: String? {
+enum DragBench {
+    /// `-dragBench <setting>`: the slider the run drags, then the app quits.
+    static var key: String? {
         let args = CommandLine.arguments
-        guard let i = args.firstIndex(of: "-labBench"), i + 1 < args.count else { return nil }
+        guard let i = args.firstIndex(of: "-dragBench"), i + 1 < args.count else { return nil }
         return args[i + 1]
     }
 
-    /// `-labBenchKey <setting>`: the slider the run drags; Exposure when absent.
-    static var key: String {
-        let args = CommandLine.arguments
-        guard let i = args.firstIndex(of: "-labBenchKey"), i + 1 < args.count else { return "exposure" }
-        return args[i + 1]
+    private static func slider(in view: NSView, key: String) -> ParameterSliderView? {
+        if let row = view as? ParameterSliderView, row.parameter.key == key { return row }
+        for sub in view.subviews { if let found = slider(in: sub, key: key) { return found } }
+        return nil
     }
 
     private final class Ticker: NSObject {
@@ -41,14 +43,14 @@ enum LabBench {
         @objc func tick(_ link: CADisplayLink) { onTick(link) }
     }
 
-    static func run(model: LabModel, window: NSWindow?) async -> String {
-        guard let window, let view = window.contentView, let frame = model.benchRowFrame else { return "no \(key) row to drag" }
-        let style = model.slider.code + (key == "exposure" ? "" : "-\(key)")
-        let center = view.convert(NSPoint(x: frame.midX, y: frame.midY), to: nil)
+    static func run(key: String, window: NSWindow?) async -> String {
+        guard let window, let view = window.contentView, let row = slider(in: view, key: key), row.window != nil else { return "no \(key) row to drag" }
+        let center = row.convert(NSPoint(x: row.bounds.midX, y: row.bounds.midY), to: nil)
         let duration = 5.0
         let ticker = Ticker()
         let link = view.displayLink(target: ticker, selector: #selector(Ticker.tick(_:)))
         var stamps: [CFTimeInterval] = []
+        var seen = (min: row.value, max: row.value)
         // Main-thread busy time per run-loop pass (from waking to going back to sleep).
         var busy: [Double] = []
         var woke = CACurrentMediaTime()
@@ -83,6 +85,7 @@ enum LabBench {
                     done.resume()
                     return
                 }
+                seen = (min(seen.min, row.value), max(seen.max, row.value))
                 let x = center.x + 80 * sin(2 * .pi * t / 1.6)
                 if let drag = event(.leftMouseDragged, x: x) { window.sendEvent(drag) }
             }
@@ -97,10 +100,10 @@ enum LabBench {
         busy.sort()
         let busyText = busy.isEmpty ? "n=0" : String(format: "p50 %.2f p95 %.2f max %.2f ms; over 8.3 ms: %d, over 16.7 ms: %d", busy[busy.count / 2] * 1000, busy[Int(Double(busy.count) * 0.95)] * 1000, busy[busy.count - 1] * 1000, busy.filter { $0 > 1 / 120.0 }.count, busy.filter { $0 > 1 / 60.0 }.count)
         let hz = Int((1 / interval).rounded())
-        let result = "\(style): \(stamps.count) frames in \(String(format: "%.1f", (stamps.last ?? 0) - (stamps.first ?? 0))) s at \(hz) Hz, \(dropped) dropped"
+        let result = "\(key): \(stamps.count) frames in \(String(format: "%.1f", (stamps.last ?? 0) - (stamps.first ?? 0))) s at \(hz) Hz, \(dropped) dropped, value \(String(format: "%.2f", seen.min)) to \(String(format: "%.2f", seen.max))"
             + "\n  main-thread pass: \(busyText)\n  render (off main): \(DragProfile.summary(.render))\n  draw (main): \(DragProfile.summary(.draw))"
         let dir = ProcessInfo.processInfo.environment["EMPTYROOM_DATA_DIR"] ?? "/tmp"
-        try? result.appending("\n").write(toFile: "\(dir)/lab-bench-\(style).txt", atomically: true, encoding: .utf8)
+        try? result.appending("\n").write(toFile: "\(dir)/drag-bench-\(key).txt", atomically: true, encoding: .utf8)
         return result
     }
 }

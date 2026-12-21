@@ -31,7 +31,7 @@ public final class EditSession {
     public private(set) var sidecar: Sidecar
     public private(set) var notice: SidecarNotice?
     public private(set) var saveError: String?
-    /// False for a throwaway session (the Debug Design Lab): starts empty and never writes a sidecar.
+    /// False for a throwaway session: starts empty and never writes a sidecar.
     public let persists: Bool
 
 

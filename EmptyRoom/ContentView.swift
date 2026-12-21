@@ -28,9 +28,6 @@ struct ContentView: View {
     @State private var jump = JumpModel()
     @State private var sliderFocus = SliderFocus()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    #if DEBUG
-    @Environment(\.openWindow) private var openWindow
-    #endif
 
     /// Tab toggles every panel; the animation depends on the direction and Reduce Motion.
     private var hiddenBinding: Binding<Bool> {
@@ -250,7 +247,17 @@ struct ContentView: View {
         .task {
             importer.onImported = { browser.open($0) }
             #if DEBUG
-            if launch.panel == "lab" { openWindow(id: "lab") }
+            if let key = DragBench.key {
+                // `-dragBench <setting>`: once the photo has rendered, open the slider's flyout, run one 5 s drag, quit.
+                Task {
+                    for _ in 0..<600 where DragProfile.renders == 0 { try? await Task.sleep(for: .milliseconds(100)) }
+                    try? await Task.sleep(for: .seconds(1))
+                    rightFlyout = DetailGroup.keys.contains(key) ? .detail : .light
+                    try? await Task.sleep(for: .seconds(1))
+                    _ = await DragBench.run(key: key, window: NSApp.keyWindow ?? NSApp.windows.first)
+                    exit(0)
+                }
+            }
             if let i = CommandLine.arguments.firstIndex(of: "-card"), i + 1 < CommandLine.arguments.count {
                 importer.addTestCard(URL(filePath: CommandLine.arguments[i + 1]))
             }

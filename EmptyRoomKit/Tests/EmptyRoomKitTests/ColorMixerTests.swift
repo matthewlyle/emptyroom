@@ -78,6 +78,46 @@ struct ColorMixerTests {
         #expect(abs(bright[0][0] - flat[0][0]) < 1e-3)  // red untouched by the blue weight
     }
 
+    static func lightness(_ rgb: [Float]) -> Double {
+        let w = WorkingSpace.luminanceWeights
+        let y = max(0, w.x * Double(rgb[0]) + w.y * Double(rgb[1]) + w.z * Double(rgb[2]))
+        return y > 216.0 / 24389 ? 116 * cbrt(y) - 16 : 24389.0 / 27 * y
+    }
+
+    static func gray(_ values: [String: Double], _ image: CIImage) -> [[Float]] {
+        var v = values.mapValues { JSONValue.number($0) }
+        v[ColorMixerGroup.grayscale] = .bool(true)
+        return render(ColorMixerGroup().apply(to: image, settings: DevelopSettings(v), context: RenderContext(scale: 1)))
+    }
+
+    @Test func grayKeepsColorLightness() {
+        // The hue ramp holds all six primaries and secondaries at full saturation.
+        let color = Self.render(Self.hueRamp()), bw = Self.gray([:], Self.hueRamp())
+        for i in stride(from: 0, to: Self.width, by: 60) {
+            let d = abs(Self.lightness(color[i]) - Self.lightness(bw[i]))
+            #expect(d < 0.5, "hue \(Double(i) / 2)°: ΔL* \(d)")
+        }
+    }
+
+    @Test func grayBandMovesOnlyItself() {
+        let flat = Self.gray([:], Self.hueRamp()), bright = Self.gray(["grayBlue": 100], Self.hueRamp())
+        #expect(Self.lightness(bright[480]) - Self.lightness(flat[480]) > 5)
+        // Blue's weight reaches only the hues between Aqua's and Purple's centers; every pixel whose
+        // nearest band is another one must not move.
+        let color = Self.render(Self.hueRamp())
+        var checked = 0
+        for i in 0..<Self.width {
+            guard let b = ColorMixerGroup.band(
+                red: WorkingSpace.displayEncode(Double(color[i][0])), green: WorkingSpace.displayEncode(Double(color[i][1])),
+                blue: WorkingSpace.displayEncode(Double(color[i][2]))),
+                  !["Aqua", "Blue", "Purple"].contains(b) else { continue }
+            checked += 1
+            let d = abs(Self.lightness(bright[i]) - Self.lightness(flat[i]))
+            #expect(d < 0.5, "pixel \(i) (\(b)): ΔL* \(d)")
+        }
+        #expect(checked > 300)
+    }
+
     @Test func bandUnderColor() {
         #expect(ColorMixerGroup.band(red: 0.9, green: 0.5, blue: 0.1) == "Orange")
         #expect(ColorMixerGroup.band(red: 0.9, green: 0.8, blue: 0.1) == "Yellow")

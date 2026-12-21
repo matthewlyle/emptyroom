@@ -43,25 +43,21 @@ public struct DetailGroup: AdjustmentGroup {
             }
         }
 
-        /// Puts the decoder back to these values.
-        func restore(_ raw: CIRAWFilter) {
-            raw.sharpnessAmount = Float(sharpening / 100)
-            raw.detailAmount = Float(detail / 100)
-            raw.luminanceNoiseReductionAmount = Float(noiseLuminance / 100)
-            raw.colorNoiseReductionAmount = Float(noiseColor / 100)
-            raw.moireReductionAmount = Float(moire / 100)
+        /// The decoder amounts (0...1, in `keys` order) for `settings`: a stored value, else this default.
+        func amounts(for settings: DevelopSettings) -> [Float] {
+            DetailGroup.keys.map { key in
+                Float(settings.number(key).map { _ in DetailGroup().value(key, in: settings) } ?? self[key]! ) / 100
+            }
         }
     }
 
-    public func configure(_ raw: CIRAWFilter, settings: DevelopSettings) {
-        func set(_ key: String, _ supported: Bool, _ assign: (Float) -> Void) {
-            guard supported, settings.number(key) != nil else { return }
-            assign(Float(value(key, in: settings) / 100))
-        }
-        set("sharpening", raw.isSharpnessSupported) { raw.sharpnessAmount = $0 }
-        set("detail", raw.isDetailSupported) { raw.detailAmount = $0 }
-        set("noiseLuminance", raw.isLuminanceNoiseReductionSupported) { raw.luminanceNoiseReductionAmount = $0 }
-        set("noiseColor", raw.isColorNoiseReductionSupported) { raw.colorNoiseReductionAmount = $0 }
-        set("moire", raw.isMoireReductionSupported) { raw.moireReductionAmount = $0 }
+    /// Hands decoder amounts from `Defaults.amounts(for:)` to the decoder. Only done when about to decode:
+    /// the decoder slows down (~10 ms a call) once an amount has changed, so a draft never touches it.
+    static func apply(_ amounts: [Float], to raw: CIRAWFilter) {
+        raw.sharpnessAmount = amounts[0]
+        raw.detailAmount = amounts[1]
+        raw.luminanceNoiseReductionAmount = amounts[2]
+        raw.colorNoiseReductionAmount = amounts[3]
+        raw.moireReductionAmount = amounts[4]
     }
 }

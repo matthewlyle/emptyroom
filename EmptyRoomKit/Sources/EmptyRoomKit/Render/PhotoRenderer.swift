@@ -112,11 +112,10 @@ public final class PhotoRenderer: @unchecked Sendable {
         // Every stage owns the keys it reads; reset the raw stage's before applying.
         filter.neutralTemperature = asShot.temperature
         filter.neutralTint = asShot.tint
-        detailDefaults?.restore(filter)
         for group in AdjustmentGroups.all { group.configure(filter, settings: settings) }
         let (temperature, tint) = (filter.neutralTemperature, filter.neutralTint)
-        let amounts = [filter.sharpnessAmount, filter.detailAmount, filter.luminanceNoiseReductionAmount,
-                       filter.colorNoiseReductionAmount, filter.moireReductionAmount]
+        guard let detailDefaults else { return nil }
+        let amounts = detailDefaults.amounts(for: settings)
         let noise = amounts.map { String($0) }.joined(separator: ",")
         let base = "\(url.path)|\(scale)|\(temperature)|\(tint)"
         let key = "\(base)|\(noise)"
@@ -159,6 +158,7 @@ public final class PhotoRenderer: @unchecked Sendable {
     /// The developed raw for `key`, from the cache or decoded now. Caller holds `lock`.
     private func develop(_ filter: CIRAWFilter, key: String, base: String, amounts: [Float]) -> CIImage? {
         if let developed, developed.key == key { return developed.image }
+        DetailGroup.apply(amounts, to: filter)
         guard let raw = filter.outputImage,
               let bitmap = context.createCGImage(
                 raw, from: raw.extent, format: .RGBAh, colorSpace: Self.workingColorSpace)
@@ -168,24 +168,21 @@ public final class PhotoRenderer: @unchecked Sendable {
         return image
     }
 
-    /// A stand-in for re-decoding with other detail amounts, good enough while a slider is being dragged.
-    /// Amounts are `[sharpness, detail, luminance noise, color noise, moiré]`. Only increases can be
-    /// approximated this way; a decrease softens a little. The settled render replaces it.
+    /// A stand-in for re-decoding with other detail amounts, good enough while a slider is being dragged:
+    /// one 3x3 convolution that sharpens for more sharpness/detail and softens for less sharpness or more
+    /// noise reduction, a fraction of a frame at preview scale. Amounts are `[sharpness, detail, luminance
+    /// noise, color noise, moiré]`; color noise and moiré only show in the settled render, which replaces this.
     static func approximateDetail(_ image: CIImage, from old: [Float], to new: [Float], scale: Double) -> CIImage {
-        var out = image
         let sharpen = Double(new[0] - old[0]) + 0.5 * Double(new[1] - old[1])
-        if sharpen > 0.01 {
-            out = out.applyingFilter("CISharpenLuminance", parameters: [
-                kCIInputSharpnessKey: min(sharpen * 0.8, 2), kCIInputRadiusKey: max(1.2 * scale, 0.5)])
-        } else if sharpen < -0.01 {
-            out = out.clampedToExtent()
-                .applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: min(-sharpen, 1) * 0.8 * scale + 0.01])
-                .cropped(to: image.extent)
-        }
         let noise = Double(new[2] - old[2]) + 0.5 * Double(new[3] - old[3])
-        if noise > 0.01 {
-            out = out.applyingFilter("CINoiseReduction", parameters: ["inputNoiseLevel": min(noise, 1) * 0.04, kCIInputSharpnessKey: 0.4])
-        }
-        return out
+        // 1.0 of sharpness is the decoder's default; positive s sharpens, negative blurs.
+        let s = min(max(sharpen * 0.6 - max(noise, 0) * 0.5, -1.2), 2)
+        guard abs(s) > 0.01 else { return image }
+        // (1 + s) * identity - s * box blur.
+        let side = -s / 9, center = 1 + s + side
+        let weights = CIVector(values: [side, side, side, side, center, side, side, side, side].map { CGFloat($0) }, count: 9)
+        return image
+            .applyingFilter("CIConvolution3X3", parameters: ["inputWeights": weights, "inputBias": 0])
+            .cropped(to: image.extent)
     }
 }

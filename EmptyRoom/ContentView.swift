@@ -107,11 +107,11 @@ struct ContentView: View {
             }
             if !panelsHidden {
                 if leftFlyout != nil || rightFlyout != nil {
-                    // A click on the photo closes the flyouts and does nothing else.
+                    // A click on the photo closes the flyouts and does nothing else, except while picking, cropping or comparing.
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture { closeFlyouts() }
-                        .allowsHitTesting(!picker.active && !crop.isActive)
+                        .allowsHitTesting(!picker.active && !crop.isActive && compare.split == nil)
                         .accessibilityHidden(true)
                 }
                 HStack(alignment: .top, spacing: Spacing.xs) {

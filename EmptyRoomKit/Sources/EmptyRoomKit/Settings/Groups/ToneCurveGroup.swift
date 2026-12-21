@@ -28,7 +28,7 @@ public struct ToneCurveGroup: AdjustmentGroup {
         return MetalKernels.toneCurve.apply(
             extent: image.extent,
             roiCallback: { index, rect in index == 0 ? rect : lut.extent },
-            arguments: [image, lut, Float(CurveTable.size)]) ?? image
+            arguments: [image, lut, Float(CurveTable.size), 1]) ?? image
     }
 }
 

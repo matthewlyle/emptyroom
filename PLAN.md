@@ -129,11 +129,13 @@ writes it as format 2.
 ### Render pipeline
 
 ```
-ARW ─ CIRAWFilter ─────────── exposure, white balance, noise reduction, lens correction
+ARW ─ CIRAWFilter ─────────── white balance, noise reduction, lens correction, full range
+                                 (extendedDynamicRangeAmount 2: values above SDR white are kept)
       (scaleFactor = view size while editing, 1.0 on export)
    ─ crop / straighten
    ─ clarity / texture / dehaze ─ local contrast at three radii, scaled to image size
-   ─ tone kernel ─────────────── contrast, highlights, shadows, whites, blacks,
+   ─ exposure ─────────────────── a multiply in scene-linear light (the decode stays cached)
+   ─ tone kernel ─────────────── contrast, highlights, shadows, whites, blacks (table spans 0…64×),
                                  point curves (baked into a 1D curve texture)
    ─ color kernel ────────────── color mixer, vibrance / saturation,
                                  color grading, black & white mix

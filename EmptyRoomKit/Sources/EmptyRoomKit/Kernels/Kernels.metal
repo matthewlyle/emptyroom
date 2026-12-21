@@ -46,19 +46,20 @@ namespace coreimage {
             dot(l, float3(-1.091009016, 2.413331714, -0.322322698)),
             dot(l, float3(-0.026010809, -0.508041322, 1.534052131)));
     }
-    /// One channel through its row of the 1D curve texture (`n` texels wide, 3 channels in RGB),
-    /// linearly interpolated; outside 0…1 the curve continues with slope 1.
-    static float erCurve(sampler lut, float n, float c, int channel) {
-        float x = clamp(c, 0.0, 1.0);
+    /// One channel through its row of the 1D curve texture (`n` texels wide, 3 channels in RGB,
+    /// spanning 0…`top` on the shaped axis), linearly interpolated; outside it the curve continues
+    /// with slope 1.
+    static float erCurve(sampler lut, float n, float top, float c, int channel) {
+        float x = clamp(c, 0.0, top) / top;
         float4 t = lut.sample(samplerTransform(lut, float2(x * (n - 1.0) + 0.5, 0.5)));
         float y = t[channel];
-        return c < 0.0 ? y + c : (c > 1.0 ? y + (c - 1.0) : y);
+        return c < 0.0 ? y + c : (c > top ? y + (c - top) : y);
     }
     /// Tone curve on shaped values, working space in and out.
-    float4 erToneCurve(sampler image, sampler lut, float n) {
+    float4 erToneCurve(sampler image, sampler lut, float n, float top) {
         float4 s = unpremultiply(image.sample(image.coord()));
         float3 e = float3(erShape(s.r), erShape(s.g), erShape(s.b));
-        float3 o = float3(erCurve(lut, n, e.r, 0), erCurve(lut, n, e.g, 1), erCurve(lut, n, e.b, 2));
+        float3 o = float3(erCurve(lut, n, top, e.r, 0), erCurve(lut, n, top, e.g, 1), erCurve(lut, n, top, e.b, 2));
         return premultiply(float4(erUnshape(o.r), erUnshape(o.g), erUnshape(o.b), s.a));
     }
 }

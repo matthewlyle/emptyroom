@@ -119,7 +119,7 @@ public final class PhotoRenderer: @unchecked Sendable {
     /// the light above SDR white, up to `headroom(of: settings)`. The view maps it to the screen.
     public func renderExtended(
         at url: URL, settings: DevelopSettings, scale: Double, draft: Bool
-    ) -> (image: CGImage, isDraft: Bool)? {
+    ) -> (image: CGImage, histogram: Histogram?, isDraft: Bool)? {
         lock.lock()
         defer { lock.unlock() }
         guard let (image, isDraft) = stage(at: url, settings: settings, scale: scale, draft: draft) else { return nil }
@@ -133,9 +133,16 @@ public final class PhotoRenderer: @unchecked Sendable {
             "inputRVector": CIVector(x: h, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: h, z: 0, w: 0),
             "inputBVector": CIVector(x: 0, y: 0, z: h, w: 0),
         ])
-        return context.createCGImage(
+        guard let bitmap = context.createCGImage(
             mapped, from: image.extent, format: .RGBAh, colorSpace: Self.workingColorSpace)
-            .map { ($0, isDraft) }
+        else { return nil }
+        // The histogram reads what an SDR screen shows (tone-mapped, then clamped), from a small copy.
+        let side = Double(max(bitmap.width, bitmap.height))
+        let small = Self.toneMapped(CIImage(cgImage: bitmap, options: [.colorSpace: Self.workingColorSpace]), from: h, to: 1)
+            .transformed(by: CGAffineTransform(scaleX: min(1, 256 / side), y: min(1, 256 / side)))
+        let histogram = context.createCGImage(small, from: small.extent, format: .RGBA8, colorSpace: Self.displayColorSpace)
+            .flatMap { Histogram($0) }
+        return (bitmap, histogram, isDraft)
     }
 
     /// Compresses `image`, whose brightest light is `source` times SDR white, to `target` times.

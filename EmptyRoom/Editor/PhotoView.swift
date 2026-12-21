@@ -164,13 +164,17 @@ final class PhotoMetalView: MTKView {
                 #if DEBUG
                 let began = CACurrentMediaTime()
                 #endif
+                var hdrHistogram: Histogram?
                 let result = wantsHDR
-                    ? renderer.renderExtended(at: url, settings: settings, scale: scale, draft: draft)
+                    ? renderer.renderExtended(at: url, settings: settings, scale: scale, draft: draft).map {
+                        hdrHistogram = $0.histogram
+                        return ($0.image, $0.isDraft)
+                    }
                     : renderer.render(at: url, settings: settings, scale: scale, draft: draft)
                 #if DEBUG
                 DragProfile.record(.render, CACurrentMediaTime() - began)
                 #endif
-                return (result, result.flatMap { Histogram($0.image) })
+                return (result, wantsHDR ? hdrHistogram : result.flatMap { Histogram($0.image) })
             }.value
             signposter.endInterval("render", interval)
             // Newer settings arrived while rendering: skip showing this one.
@@ -262,8 +266,8 @@ final class PhotoMetalView: MTKView {
         let space = edr ? PhotoRenderer.workingColorSpace : PhotoRenderer.displayColorSpace
         let format: MTLPixelFormat = edr ? .rgba16Float : .bgr10a2Unorm
         if colorPixelFormat != format { colorPixelFormat = format }
-        colorspace = space
-        (layer as? CAMetalLayer)?.wantsExtendedDynamicRangeContent = edr
+        if colorspace != space { colorspace = space }
+        if let metal = layer as? CAMetalLayer, metal.wantsExtendedDynamicRangeContent != edr { metal.wantsExtendedDynamicRangeContent = edr }
         guard let drawable = currentDrawable, let buffer = queue.makeCommandBuffer() else { return }
         let size = CGSize(width: drawable.texture.width, height: drawable.texture.height)
         if viewport?.viewSize != size { viewport?.resize(to: size) }

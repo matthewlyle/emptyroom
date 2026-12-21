@@ -10,6 +10,7 @@ struct EmptyRoomApp: App {
     @State private var browser = BrowserModel()
     @State private var importer = ImportModel()
     @State private var sender = SendModel()
+    @StateObject private var updates = Updates()
     #if DEBUG
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -27,6 +28,7 @@ struct EmptyRoomApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .commands {
+            UpdateCommands(updates: updates)
             EditCommands()
             ExportCommands()
             CommandGroup(replacing: .newItem) {

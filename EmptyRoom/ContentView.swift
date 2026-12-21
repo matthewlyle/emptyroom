@@ -26,6 +26,7 @@ struct ContentView: View {
     @State private var leftFlyout: LeftRail?
     @State private var rightFlyout: RightRail?
     @State private var jump = JumpModel()
+    @State private var expandedSections: Set<String> = []
     @State private var sliderFocus = SliderFocus()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -129,7 +130,7 @@ struct ContentView: View {
                         } content: {
                             AdjustmentsView(
                                 rail: tab, settings: settings, photo: browser.selectedPhoto, off: $offSections,
-                                preview: $lutPreview, lutFolder: importer.lutFolder)
+                                preview: $lutPreview, lutFolder: importer.lutFolder, expanded: $expandedSections)
                                 .disabled(session?.isReadOnly ?? false)
                         }
                         .id(tab)
@@ -292,6 +293,7 @@ struct ContentView: View {
         if panelsHidden { hiddenBinding.wrappedValue = false }
         leftFlyout = nil
         rightFlyout = entry.rail
+        if ["colorMixer", "colorGrading"].contains(entry.section.id) { expandedSections.insert(entry.section.id) }
         if let parameter = entry.parameter { sliderFocus.request(parameter.key) }
     }
 

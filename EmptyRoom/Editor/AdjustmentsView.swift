@@ -13,6 +13,9 @@ struct AdjustmentsView: View {
     @Binding var preview: DevelopSettings?
     /// The LUT folder, so the list reloads when Settings changes it.
     let lutFolder: URL
+    /// Color Mixer and Color Grading start folded so the Color flyout fits a 900 pt window.
+    /// Owned by the host so ⌘K can unfold the section it jumps to.
+    @Binding var expanded: Set<String>
 
     static let panelWidth: CGFloat = 240
 
@@ -21,8 +24,6 @@ struct AdjustmentsView: View {
     @State private var asShot: (temperature: Double, tint: Double)?
     @State private var detailDefaults: DetailGroup.Defaults?
     @State private var hovered: String?
-    /// Color Mixer and Color Grading start folded so the Color flyout fits a 900 pt window.
-    @State private var expanded: Set<String> = []
     private static let collapsible: Set<String> = ["colorMixer", "colorGrading"]
 
     private func toggle(_ id: String) {

@@ -8,7 +8,8 @@ struct LayoutSnapshotTests {
     private func flyout(_ rail: RightRail, _ settings: DevelopSettings = .default) -> some View {
         AdjustmentsView(
             rail: rail, settings: .constant(settings), photo: nil, off: .constant([]),
-            preview: .constant(nil), lutFolder: URL(filePath: "/nonexistent"))
+            preview: .constant(nil), lutFolder: URL(filePath: "/nonexistent"),
+            expanded: .constant([]))
             .environment(ClippingModel())
             .environment(TargetedAdjustment())
             .environment(WhiteBalancePicker())

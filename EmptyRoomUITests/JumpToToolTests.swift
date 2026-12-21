@@ -41,6 +41,24 @@ final class JumpToToolTests: XCTestCase {
     }
 
     @MainActor
+    func testJumpToColorMixerUnfoldsIt() throws {
+        let (app, _) = try launchApp(fixture: "ILCE-7M2")
+        let window = app.windows["EmptyRoom"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        sleep(2)
+
+        app.typeKey("k", modifierFlags: .command)
+        let field = window.textFields["jump-field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("color mixer")
+        window.descendants(matching: .any)["jump-result-colorMixer/"].click()
+
+        XCTAssertTrue(window.buttons["Collapse Color Mixer"].waitForExistence(timeout: 5))
+        attach(window, "jump-color-mixer")
+        app.terminate()
+    }
+
+    @MainActor
     func attach(_ window: XCUIElement, _ name: String) {
         let shot = XCTAttachment(screenshot: window.screenshot())
         shot.name = name

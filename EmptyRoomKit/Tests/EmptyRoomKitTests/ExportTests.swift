@@ -31,6 +31,18 @@ struct ExportTests {
         #expect(ExportPlan.albums(in: base) == ["Trip"])
     }
 
+    /// A Display P3 export embeds the Display P3 profile.
+    @Test(arguments: RawDecoderTests.fixtures)
+    func displayP3ExportEmbedsProfile(fixture: URL) throws {
+        let out = Self.temp.appending(path: "export-\(UUID().uuidString)/p3.jpg")
+        defer { try? FileManager.default.removeItem(at: out.deletingLastPathComponent()) }
+        try JPEGExporter.export(
+            photo: fixture, settings: .default, options: .init(quality: 80, longEdge: .pixels(512), colorSpace: .displayP3), to: out)
+        let source = try #require(CGImageSourceCreateWithURL(out as CFURL, nil))
+        let exported = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        #expect(exported.colorSpace?.name == CGColorSpace.displayP3)
+    }
+
     /// The export of a fixture matches the preview render scaled to the same size, carries
     /// capture date and camera from the raw, and is sRGB.
     @Test(arguments: RawDecoderTests.fixtures)

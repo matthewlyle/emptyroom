@@ -40,6 +40,8 @@ enum MetalKernels {
     /// the cube's result back, blended by opacity.
     static let lutIn = colorKernel("erLutIn")
     static let lutOut = colorKernel("erLutOut")
+    /// `erGamutMap(image, to×3, from×3)`: CSS Color 4 gamut mapping into an output gamut.
+    static let gamutMap = colorKernel("erGamutMap")
 
     static let vignette = colorKernel("erVignette")
     static let grain = colorKernel("erGrain")

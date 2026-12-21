@@ -10,7 +10,7 @@ final class ExportTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: albums) }
         let (app, folder) = try launchApp(fixture: "ILCE-7M2", arguments: ["-albums", albums.path])
         let window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        openRail(window, "light")
         sleep(2)
 
         app.typeKey("e", modifierFlags: .command)

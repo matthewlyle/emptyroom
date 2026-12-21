@@ -10,13 +10,7 @@ final class ToneCurveTests: XCTestCase {
     func testCurvePointsAddAndRemove() throws {
         let (app, _) = try launchApp(fixture: "DSC0009")
         let window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
-        for section in ["White Balance", "Light", "Presence"] {
-            let expanded = window.buttons["\(section), expanded"]  // collapsed state persists between runs
-            if expanded.exists { expanded.click() }
-        }
-        let collapsedCurve = window.buttons["Tone Curve, collapsed"]
-        if collapsedCurve.exists { collapsedCurve.click() }
+        openRail(window, "light")
         let plot = window.descendants(matching: .any)["tone-curve-plot"]
         XCTAssertTrue(plot.waitForExistence(timeout: 5))
         XCTAssertTrue(plot.label.hasSuffix(", 2 points"), plot.label)

@@ -9,14 +9,7 @@ final class ColorGradingTests: XCTestCase {
     func testColorGradingShadowsAndHighlights() throws {
         let (app, _) = try launchApp(fixture: "DSC0009")
         let window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
-        for section in ["White Balance", "Light", "Presence", "Tone Curve", "Color Mixer"] {
-            let expanded = window.buttons["\(section), expanded"]  // collapsed state persists between runs
-            if expanded.exists { expanded.click() }
-        }
-        let collapsed = window.buttons["Color Grading, collapsed"]
-        if collapsed.exists { collapsed.click() }
-        XCTAssertTrue(window.buttons["Color Grading, expanded"].waitForExistence(timeout: 5))
+        openRail(window, "color")
         XCTAssertTrue(window.descendants(matching: .any)["color-wheel"].exists)
 
         set(window, "gradeShadowHue", "220")

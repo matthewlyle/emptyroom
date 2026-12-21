@@ -11,19 +11,13 @@ final class PanelFrameTests: XCTestCase {
         XCTAssertTrue(window.waitForExistence(timeout: 10))
         let adjustments = window.descendants(matching: .any)["adjustments-panel"]
         let histogram = window.descendants(matching: .any)["histogram-panel"]
-        XCTAssertTrue(adjustments.waitForExistence(timeout: 10), app.debugDescription)
+        openRail(window, "light")
         XCTAssertTrue(histogram.waitForExistence(timeout: 10))
         sleep(2)
-        // Open White Balance and Light only: short enough that the panel could hug its content.
-        for (id, open) in [("whiteBalance", true), ("light", true), ("presence", false), ("lut", false), ("effects", false)] {
-            let header = window.buttons["section-\(id)"]
-            if header.label.hasSuffix("collapsed") == open { header.click() }
-        }
-        sleep(1)
         let before = XCTAttachment(screenshot: window.screenshot()); before.name = "before"; before.lifetime = .keepAlways; add(before)
         let adjustmentsFrame = adjustments.frame, histogramFrame = histogram.frame
 
-        let rowKeys = ["temperature", "exposure", "contrast"]
+        let rowKeys = ["exposure", "contrast"]
         let rowFrames = rowKeys.map { (window.sliders["slider-\($0)"].frame, window.textFields["value-\($0)"].frame) }
 
         for key in ["temperature", "tint", "exposure", "contrast", "highlights", "shadows", "whites",
@@ -57,6 +51,7 @@ final class PanelFrameTests: XCTestCase {
         sleep(1); checkRows("click on Exposure value")
         for _ in 0..<4 { window.typeKey(.tab, modifierFlags: []); sleep(1); checkRows("Tab") }
 
+        openRail(window, "color")
         let mode = window.segmentedControls["white-balance-mode"]
         for label in ["As Shot", "Custom", "As Shot"] where mode.buttons[label].exists {
             mode.buttons[label].click()

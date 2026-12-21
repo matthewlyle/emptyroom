@@ -62,12 +62,11 @@ private struct FloatingPanel: ViewModifier {
     let width: CGFloat?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.editorLayout) private var layout
 
-    /// One view path for both looks, so switching layouts keeps the panel's state.
+    /// One view path for both looks: glass, or opaque under Reduce Transparency and Increase Contrast.
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 20)
-        let opaque = layout == .canvas || reduceTransparency || A11y.increaseContrast(contrast) || A11y.debugReduceTransparency
+        let opaque = reduceTransparency || A11y.increaseContrast(contrast) || A11y.debugReduceTransparency
         content.frame(width: width)
             .glassEffect(opaque ? .identity : .regular, in: shape)
             .background(opaque ? Color(white: 0.14) : .clear, in: shape)

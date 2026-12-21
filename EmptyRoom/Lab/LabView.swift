@@ -60,7 +60,6 @@ struct LabView: View {
             }
             shortcuts
         }
-        .environment(\.editorLayout, .canvas)
         .environment(targeted)
         .environment(clipping)
         .environment(transfer)

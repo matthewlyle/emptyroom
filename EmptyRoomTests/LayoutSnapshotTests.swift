@@ -5,53 +5,47 @@ import Testing
 
 @MainActor
 struct LayoutSnapshotTests {
-    private func panel(_ layout: EditorLayout) -> some View {
+    private func flyout(_ rail: RightRail, _ settings: DevelopSettings = .default) -> some View {
         AdjustmentsView(
-            settings: .constant(.default), photo: nil, off: .constant([]),
+            rail: rail, settings: .constant(settings), photo: nil, off: .constant([]),
             preview: .constant(nil), lutFolder: URL(filePath: "/nonexistent"))
             .environment(ClippingModel())
             .environment(TargetedAdjustment())
             .environment(WhiteBalancePicker())
-            .environment(\.editorLayout, layout)
-            .padding(16)
+            .frame(width: AdjustmentsView.panelWidth - 24)
+            .padding(12)
             .background(Color.black)
     }
 
-    /// Glass draws nothing offscreen, so the glass snapshot shows the bare content on canvas black;
-    /// the canvas one shows the opaque `panelFill` card and border.
-    @Test func glassPanel() throws {
-        try assertSnapshot(of: panel(.glass), named: "layout-glass-panel", size: CGSize(width: 332, height: 500))
+    /// Glass draws nothing offscreen, so these show the bare flyout content on canvas black.
+    @Test func lightFlyout() throws {
+        try assertSnapshot(of: flyout(.light), named: "flyout-light", size: CGSize(width: 240, height: 500))
     }
 
-    @Test func canvasPanel() throws {
-        try assertSnapshot(of: panel(.canvas), named: "layout-canvas-panel", size: CGSize(width: 332, height: 500))
+    @Test func colorFlyout() throws {
+        try assertSnapshot(of: flyout(.color), named: "flyout-color", size: CGSize(width: 240, height: 940))
     }
 
-    /// The Detail section alone: every other section is collapsed through the persisted state the panel reads.
-    @Test func detailSection() throws {
-        let key = "collapsedSections"
-        let saved = UserDefaults.standard.string(forKey: key)
-        defer { UserDefaults.standard.set(saved, forKey: key) }
-        UserDefaults.standard.set(
-            AdjustmentGroups.all.map(\.id).filter { $0 != "detail" }.joined(separator: ","), forKey: key)
-        let view = AdjustmentsView(
-            settings: .constant(DevelopSettings(["sharpening": .number(120), "noiseLuminance": .number(30)])),
-            photo: nil, off: .constant([]), preview: .constant(nil), lutFolder: URL(filePath: "/nonexistent"))
-            .environment(ClippingModel())
-            .environment(WhiteBalancePicker())
-            .environment(TargetedAdjustment())
-            .environment(\.editorLayout, .canvas)
-            .padding(16)
-            .background(Color.black)
-        try assertSnapshot(of: view, named: "detail-section", size: CGSize(width: 332, height: 580))
+    @Test func effectsFlyout() throws {
+        try assertSnapshot(of: flyout(.effects), named: "flyout-effects", size: CGSize(width: 240, height: 440))
     }
 
-    @Test func photoInsets() {
-        let glass = EditorLayout.glass.photoInsets(panelsHidden: false, hasFilmstrip: true)
-        #expect(glass.leading == 0 && glass.trailing == 0 && glass.top == 0 && glass.bottom == 0)
-        let canvas = EditorLayout.canvas.photoInsets(panelsHidden: false, hasFilmstrip: true)
-        #expect(canvas.leading == 312 && canvas.trailing == 332 && canvas.bottom == 128 && canvas.top == 72)
-        #expect(EditorLayout.canvas.photoInsets(panelsHidden: true, hasFilmstrip: true).leading == 0)
-        #expect(EditorLayout.canvas.photoInsets(panelsHidden: false, hasFilmstrip: false).bottom == 0)
+    @Test func detailFlyout() throws {
+        let settings = DevelopSettings(["sharpening": .number(120), "noiseLuminance": .number(30)])
+        try assertSnapshot(of: flyout(.detail, settings), named: "flyout-detail", size: CGSize(width: 240, height: 360))
+    }
+
+    /// A section reads only its own keys: Saturation owns Vibrance and Saturation, Presence the other three.
+    @Test func sectionsSplitGroups() {
+        let colorKeys = RightRail.color.sections.flatMap(\.keys)
+        let effectKeys = RightRail.effects.sections.flatMap(\.keys)
+        #expect(Set(colorKeys).isSuperset(of: ["vibrance", "saturation"]))
+        #expect(Set(effectKeys).isSuperset(of: ["texture", "clarity", "dehaze", "vignetteAmount", "grainAmount"]))
+        #expect(Set(colorKeys).isDisjoint(with: effectKeys))
+        let all = PanelSection.all.flatMap(\.keys)
+        #expect(all.count == Set(all).count, "no setting belongs to two sections")
+        let shown = AdjustmentGroups.all.filter(\.showsInPanel).flatMap { $0.parameters.map(\.key) + $0.curveKeys }
+        #expect(Set(shown) == Set(all), "every panel setting has a section")
+        #expect(PanelSection(id: "x", title: "x", groupID: "light").isChanged(in: DevelopSettings(["contrast": .number(5)])))
     }
 }

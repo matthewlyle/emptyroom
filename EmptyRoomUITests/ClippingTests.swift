@@ -10,6 +10,7 @@ final class ClippingTests: XCTestCase {
         let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-settings", #"{"exposure": 3.0}"#])
         let window = app.windows["EmptyRoom"]
         let panel = window.descendants(matching: .any)["histogram-panel"]
+        openRail(window, "light")
         // showHistogram persists in the app's defaults: a run that died while it was off leaves it off.
         XCTAssertTrue(window.buttons["toolbar-histogram"].waitForExistence(timeout: 10))
         if !panel.waitForExistence(timeout: 3) { window.buttons["toolbar-histogram"].click() }

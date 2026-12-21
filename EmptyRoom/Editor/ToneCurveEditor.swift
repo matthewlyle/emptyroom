@@ -47,6 +47,7 @@ struct ToneCurveEditor: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .controlSize(.small)
             .accessibilityIdentifier("tone-curve-channel")
             plot
                 .aspectRatio(1, contentMode: .fit)

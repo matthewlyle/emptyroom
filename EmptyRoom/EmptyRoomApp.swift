@@ -15,10 +15,6 @@ struct EmptyRoomApp: App {
     #endif
 
     init() {
-        #if DEBUG
-        // `-resetLayout` starts as a fresh install would, with no saved layout choice.
-        if CommandLine.arguments.contains("-resetLayout") { UserDefaults.standard.removeObject(forKey: "editorLayout") }
-        #endif
         let dir = ProcessInfo.processInfo.environment["EMPTYROOM_FIXTURES_DIR"]
             ?? NSHomeDirectory() + "/.cache/emptyroom-fixtures"
         fixtureURL = launch.fixtureURL(in: URL(filePath: dir))

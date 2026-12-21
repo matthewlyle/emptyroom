@@ -14,9 +14,8 @@ final class LUTTests: XCTestCase {
 
         let (app, _) = try launchApp(fixture: "ILCE-7M2", arguments: ["-ApplePersistenceIgnoreState", "YES"], dataDirectory: data)
         let window = app.windows["EmptyRoom"]
-        XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+        openRail(window, "lut")
         let row = window.buttons["lut-Invert Red.cube"]
-        if !row.exists { window.buttons["section-lut"].click() }
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         window.descendants(matching: .any)["adjustments-panel"].scroll(byDeltaX: 0, deltaY: -1500)
         sleep(1)
@@ -42,7 +41,7 @@ final class LUTTests: XCTestCase {
         opacity.typeText("60\r")
         sleep(1)
         attach(window, "lut-60")
-        window.radioButtons["History"].click()
+        openRail(window, "history")
         XCTAssertEqual(window.buttons["history-step-1"].label.contains("LUT: Invert Red"), true, window.buttons["history-step-1"].label)
     }
 

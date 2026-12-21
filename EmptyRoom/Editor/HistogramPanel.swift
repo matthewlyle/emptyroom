@@ -1,7 +1,7 @@
 import EmptyRoomKit
 import SwiftUI
 
-/// CMP-HG-1 / CMP-HG-2: the RGB histogram in a glass panel. The corner triangles light when that
+/// CMP-HG-1 / CMP-HG-2: the RGB histogram at the top of the open right flyout. The corner triangles light when that
 /// end clips and toggle the matching overlay on the photo.
 struct HistogramPanel: View {
     @Bindable var model: ClippingModel
@@ -27,8 +27,7 @@ struct HistogramPanel: View {
             triangle(lit: model.histogram?.clipsHighlights == true, on: $model.showHighlights, color: ClipColor.highlight,
                      label: "Highlight clipping", id: "clip-highlights")
         }
-        .padding(Spacing.m)
-        .floatingPanel(width: 300)
+        .padding([.horizontal, .top], Spacing.m)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("histogram-panel")
     }

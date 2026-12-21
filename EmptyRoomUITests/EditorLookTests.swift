@@ -16,17 +16,19 @@ final class EditorLookTests: XCTestCase {
                 if let settings { args = ["-settings", settings] }
                 let (app, _) = try launchApp(fixture: fixture, arguments: args)
                 let window = app.windows["EmptyRoom"]
-                XCTAssertTrue(window.descendants(matching: .any)["adjustments-panel"].waitForExistence(timeout: 10))
+                openRail(window, "light")
                 sleep(2)
                 shot(window, "\(name)-\(state)")
                 if state == "changed" {
-                    window.buttons["Presence, expanded"].hover()
+                    openRail(window, "effects")
+                    window.staticTexts["section-presence"].hover()
                     sleep(1)
                     shot(window, "\(name)-header-hover")
                     let toggle = window.descendants(matching: .any)["Presence on"]
-                    window.buttons["Presence, expanded"].hover()
+                    window.staticTexts["section-presence"].hover()
                     if toggle.exists { toggle.click() }
-                    window.buttons["Light, expanded"].hover()
+                    openRail(window, "light")
+                    window.staticTexts["section-light"].hover()
                     sleep(1)
                     shot(window, "\(name)-presence-off")
                 }

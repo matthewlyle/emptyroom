@@ -157,7 +157,13 @@ final class PhotoMetalView: MTKView {
             let renderer = renderer, settings = settings
             let interval = signposter.beginInterval("render")
             let (result, histogram) = await Task.detached { () -> ((image: CGImage, isDraft: Bool)?, Histogram?) in
+                #if DEBUG
+                let began = CACurrentMediaTime()
+                #endif
                 let result = renderer.render(at: url, settings: settings, scale: scale, draft: draft)
+                #if DEBUG
+                DragProfile.record(.render, CACurrentMediaTime() - began)
+                #endif
                 return (result, result.flatMap { Histogram($0.image) })
             }.value
             signposter.endInterval("render", interval)
@@ -234,6 +240,10 @@ final class PhotoMetalView: MTKView {
     // MARK: Drawing
 
     override func draw(_ rect: NSRect) {
+        #if DEBUG
+        let began = CACurrentMediaTime()
+        defer { DragProfile.record(.draw, CACurrentMediaTime() - began) }
+        #endif
         guard let drawable = currentDrawable, let buffer = queue.makeCommandBuffer() else { return }
         let size = CGSize(width: drawable.texture.width, height: drawable.texture.height)
         if viewport?.viewSize != size { viewport?.resize(to: size) }

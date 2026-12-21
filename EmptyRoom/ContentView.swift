@@ -116,6 +116,14 @@ struct ContentView: View {
                     }
                     Spacer()
                     VStack(spacing: Spacing.s) {
+                        if let notice = session?.notice {
+                            Text(notice.message)
+                                .font(.caption)
+                                .padding(10)
+                                .frame(width: AdjustmentsView.panelWidth, alignment: .leading)
+                                .floatingPanel(width: AdjustmentsView.panelWidth)
+                                .accessibilityIdentifier("sidecar-notice")
+                        }
                         if showHistogram && session != nil {
                             HistogramPanel(model: clipping)
                         }
@@ -128,17 +136,6 @@ struct ContentView: View {
                 }
                 .padding(Spacing.window)
                 .padding(.bottom, browser.photos.isEmpty ? 0 : 96 + Spacing.window)
-                if let notice = session?.notice {
-                    VStack {
-                        Text(notice.message)
-                            .padding(10)
-                            .floatingPanel()
-                            .accessibilityIdentifier("sidecar-notice")
-                        Spacer()
-                    }
-                    .padding(.top, 8)
-                    .panelTransition(from: .top, distance: 8)
-                }
                 VStack {
                     ToolbarCapsule {
                         ToolbarButton(

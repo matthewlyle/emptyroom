@@ -20,7 +20,8 @@ public struct ToneCurveGroup: AdjustmentGroup {
 
     public func apply(to image: CIImage, settings: DevelopSettings, context: RenderContext) -> CIImage {
         let curves = Self.pointKeys.map { PointCurve(settings.values[$0]) }
-        guard let table = CurveTable.build(curves: curves) else { return image }
+        guard let display = CurveTable.build(curves: curves) else { return image }
+        let table = CurveTable.onShaperAxis(display)
         let lut = CIImage(
             bitmapData: table.withUnsafeBytes { Data($0) }, bytesPerRow: CurveTable.size * 16,
             size: CGSize(width: CurveTable.size, height: 1), format: .RGBAf, colorSpace: nil)
@@ -156,5 +157,26 @@ enum CurveTable {
             }
         }
         return table
+    }
+
+    /// Resamples a table of display-encoded curves (what the editor, the histogram and preset
+    /// files use) onto the shaper grid the kernel reads: shape ∘ decode ∘ curve ∘ encode ∘ unshape.
+    /// Outside 0…1 on the display axis each curve continues with slope 1, as it always has.
+    static func onShaperAxis(_ display: [Float]) -> [Float] {
+        let last = Double(size - 1)
+        func curve(_ d: Double, _ c: Int) -> Double {
+            let x = min(max(d, 0), 1) * last
+            let lo = Int(x), hi = min(lo + 1, size - 1)
+            let y = Double(display[lo * 4 + c]) + (Double(display[hi * 4 + c]) - Double(display[lo * 4 + c])) * (x - Double(lo))
+            return d < 0 ? y + d : (d > 1 ? y + d - 1 : y)
+        }
+        var out = [Float](repeating: 1, count: size * 4)
+        for i in 0..<size {
+            let d = WorkingSpace.displayEncode(WorkingSpace.unshaper(Double(i) / last))
+            for c in 0..<3 {
+                out[i * 4 + c] = Float(WorkingSpace.shaper(WorkingSpace.displayDecode(curve(d, c))))
+            }
+        }
+        return out
     }
 }

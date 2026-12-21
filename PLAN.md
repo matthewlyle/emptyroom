@@ -1,7 +1,7 @@
 # EmptyRoom: plan
 
-A small, native Mac raw editor for two people (Matt and his girlfriend), replacing Lightroom for
-editing. Sony raws only, non-destructive, full step history and LUTs. No
+A small, native Mac raw editor for two people (Matt and his girlfriend), a raw editor.
+Sony raws only, non-destructive, full step history and LUTs. No
 catalog, keywords, ratings or search: folders on disk are the organization (see
 `~/homelab/photos.md`).
 
@@ -14,7 +14,7 @@ catalog, keywords, ratings or search: folders on disk are the organization (see
 | Cameras | Sony a7 II (ILCE-7M2). It is in `CIRAWFilter.supportedCameraModels`. The RX100 III is no longer supported: its raws open through the same generic raw-engine render as any other camera, with no camera-specific profile. Apple's raw engine is used and no other raw library is needed. |
 | Photo location | Hybrid. New shoots go to a local Inbox (`~/Pictures/EmptyRoom Inbox`). "Send to Server" moves a raw and its sidecar to `photos/Library/YYYY/YYYY-MM-DD/`. Older photos open straight from the server. |
 | Edits | A JSON sidecar next to each raw (`DSC01234.ARW.emptyroom`) holding current settings, the full history and named snapshots. Originals are never written. |
-| History | Saved with the photo and kept across launches, like Lightroom. Undo/redo, click any step to go back to it, and named snapshots. |
+| History | Saved with the photo and kept across launches. Undo/redo, click any step to go back to it, and named snapshots. |
 | Distribution | Developer ID signed and notarized (team `LQ2SFRWR75`), with Sparkle updates. |
 | Name | EmptyRoom |
 
@@ -44,20 +44,23 @@ Dark Liquid Glass, following the macOS 27 HIG. The photo fills the window edge t
 tools float over it in glass panels.
 
 - **Toolbar** (glass, top centre): back to folder, before/after, crop, histogram, export.
-- **Adjustments** (glass, right): collapsible sections in the order above. Sliders show their
-  value, which you can click to type. Double-click a slider to reset it, and use the arrow keys to
-  nudge it. Each section has a reset and an on/off switch.
-- **History and snapshots** (glass, left; tabs History / Snapshots).
+- **Right rail** (glass): Light (with Tone Curve), Color, Effects, Detail and LUT icons. An icon
+  opens its section in a flyout beside the rail; clicking it again, ⎋ or clicking the photo
+  closes it. A dot on an icon says the section holds a changed value. Sliders show their value,
+  which you can click to type. Drag anywhere on a row, swipe two fingers over it or drag the
+  number to change it; hold ⇧ for fine steps. Double-click a row to reset it, and use the arrow
+  keys to nudge it. Each section has a reset and an on/off switch. ⌘K jumps to a slider by name.
+- **Left rail** (glass): Presets, History and Snapshots, each opening a flyout.
 - **Filmstrip** (glass, bottom): the photos in the current folder. Click or use the arrow keys to
   move between photos. ⌘- or shift-click to select several for copy/paste or
   export.
-- **Tab** hides all panels. Panels move and fade with the standard system animations, and become
+- **Tab** hides the rails, flyouts, toolbar and filmstrip. They move and fade with the standard system animations, and become
   plain crossfades when Reduce Motion is on.
 - **While editing:** a live histogram with clipping warnings (shown on the photo while you hold
   ⌥ and drag, or toggled with J). Before/after with `\` (hold) or a draggable split line.
-- **Lightroom shortcuts:** `\` before/after, R crop, ⌘⇧C / ⌘⇧V copy and paste settings (a sheet
+- **Shortcuts:** `\` before/after, R crop, ⌘⇧C / ⌘⇧V copy and paste settings (a sheet
   to choose which groups), ⌘Z / ⌘⇧Z undo and redo, arrow keys to move between photos, Tab to
-  hide panels, J clipping, ⌘E export. No pick/reject flags or ratings.
+  hide panels, J clipping, ⌘E export, ⌘K jump to a slider. No pick/reject flags or ratings.
 
 ### Windows besides the editor
 
@@ -74,10 +77,10 @@ tools float over it in glass panels.
 ```
 EmptyRoom.xcodeproj           app target (SwiftUI, macOS 27), synchronized groups
 EmptyRoomKit/                 local Swift package, no AppKit/SwiftUI: shareable with iPad later
-  Settings/                  DevelopSettings (Lightroom parameter names), merge, diff, Codable
+  Settings/                  DevelopSettings (EmptyRoom's own names), merge, diff, Codable
   Sidecar/                   .emptyroom file: settings, history, snapshots; versioned format
   Render/                    Core Image pipeline + Metal CI kernels
-  Ingest/                    card import, send-to-server, Lightroom .xmp import
+  Ingest/                    card import, send-to-server
 ```
 
 ### Settings model
@@ -86,7 +89,7 @@ EmptyRoomKit/                 local Swift package, no AppKit/SwiftUI: shareable 
 `toneCurve`, `gradeShadowHue`, `vignetteAmount`, `lut`, …). Settings are a partial dictionary:
 missing keys mean "default", and copying settings overwrites only the keys it sets.
 
-A format 1 sidecar (Lightroom's key names) is read through a key table into these names: every
+A format 1 sidecar (the earlier key names) is read through a key table into these names: every
 setting with a native equivalent carries over in the current settings, each history step and each
 snapshot. Calibration, the parametric curve, process-version and unknown keys are dropped, and the
 photo shows a notice that older settings were dropped. The file stays as it is until the next edit
@@ -115,7 +118,7 @@ writes it as format 2.
   impossible to corrupt, and the files stay a few KB to a few hundred KB.
 - One slider drag is one step, labelled like `Exposure +0.35`: changes to the same sliders less
   than a second apart update the step instead of adding one. Clicking a step shows its state;
-  editing after that (or after an undo) drops the steps after it (Lightroom behaviour).
+  editing after that (or after an undo) drops the steps after it.
   Applying a snapshot is itself a step.
 - Writes are atomic (temp file + rename), at most one per half second while dragging, and
   flushed when you leave a photo or quit. A photo with no edits gets no sidecar.
@@ -136,14 +139,25 @@ ARW ─ CIRAWFilter ─────────── exposure, white balance, n
                                  color grading, black & white mix
    ─ LUT (CIColorCubeWithColorSpace, sRGB)
    ─ sharpening ─ vignette ─ grain (sized relative to the image, so preview matches export)
-   ─ display (Metal view, P3) / export (sRGB JPEG + source metadata)
+   ─ output transform ────────── the one step from scene-linear to a display or file space:
+                                 display (Metal view, P3) / export (sRGB JPEG + source metadata)
 ```
+
+- Every stage up to the output transform works on scene-linear light in the working space
+  (linear Display P3, D65), with mid-gray 0.18 as the pivot of the tone tools. The tone and color
+  kernels edit on one scene-referred log axis, `log2(1 + x / a)` (`erShape`, defined once, 5 stops
+  over mid-gray is 1), and return linear; the color mixer's hue wheel uses its own local power axis.
+  None of them encodes to a display space. Only the output transform does.
+- Luminance weights come from `WorkingSpace.luminanceWeights`, derived from the working space's
+  primaries and white point (Y = 0.2290 R + 0.6917 G + 0.0793 B); no stage hard-codes its own.
 
 - The tone and color stages are Metal `CIColorKernel`s, so sliders stay live without rebuilding
   a LUT on the CPU.
-- Lightroom's maths isn't public. Each slider is a close match fitted by eye, not a copy. The
-  acceptance test is side-by-side renders against Matt's own Lightroom exports in
-  `~/Photos/export` and against the same photos run through his presets in Lightroom.
+- Each slider is defined by what it must do, not by matching another app. The acceptance test is
+  the render-property tests (`RenderPropertyTests.swift`: Exposure +1 doubles linear values, neutral
+  stays neutral, every tone tool is monotonic) and the ColorChecker measurement
+  (`Tools/colorchecker.sh --check`) of an unedited render, whose ΔE2000 change is reported per
+  render PR.
 - Previews render at screen size. Full resolution is used only for 1:1 zoom and export.
   Thumbnails come from the JPEG embedded in each ARW; once a photo is edited, a rendered thumbnail
   is cached in `~/Library/Caches/EmptyRoom`.
@@ -155,7 +169,13 @@ ARW ─ CIRAWFilter ─────────── exposure, white balance, n
 2. **Full tool set:** tone curve, color mixer, color grading, calibration, detail, effects, crop.
 3. **LUTs:** `.cube` LUTs.
 4. **Workflow:** histogram, clipping, before/after, copy/paste with group choice, batch export.
-5. **Ingest:** Import window, Inbox, Send to Server, Lightroom `.xmp` import.
+5. **Ingest:** Import window, Inbox, Send to Server.
 6. **Ship:** Developer ID signing, notarization, Sparkle updates; install on her Mac.
+7. **Out of the old app:** presets, `.xmp` import and key names from the old app removed; settings use
+   EmptyRoom's own names.
+8. **Native raw pipeline:** decode and demosaic into linear light, with EmptyRoom's own tone and
+   color stages.
+9. **Color science and HDR:** measured color accuracy against a ColorChecker, and HDR display
+   and export.
 
 Each milestone ends with something usable on real a7 II files.

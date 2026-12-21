@@ -155,7 +155,32 @@ struct RenderPropertyTests {
         }
     }
 
+    // MARK: Point curves
+
+    /// Point curves are drawn over the display-encoded histogram and stored that way in presets and
+    /// sidecars, so a point at display x must map display x to its y whatever axis the kernel edits on.
+    static let importedCurve = PointCurve(points: [
+        CGPoint(x: 0, y: 8), CGPoint(x: 64, y: 44), CGPoint(x: 128, y: 150), CGPoint(x: 192, y: 214), CGPoint(x: 255, y: 250),
+    ])
+
+    @Test func pointCurveActsOnDisplayEncodedValues() {
+        let curve = Self.importedCurve.evaluator()
+        let ramp = (0...64).map { Float($0) / 64 } + [0.18]
+        let out = Self.render(Self.gray(ramp), DevelopSettings([ToneCurveGroup.rgb: Self.importedCurve.jsonValue!]),
+                              groups: [ToneCurveGroup()])
+        for (x, y) in zip(ramp, out) {
+            let expected = Float(WorkingSpace.displayDecode(curve(WorkingSpace.displayEncode(Double(x)))))
+            let (a, b) = (Self.lab(SIMD3(repeating: expected)), Self.lab(y))
+            #expect(ColorDifference.deltaE2000((a.x, a.y, a.z), (b.x, b.y, b.z)) < 1, "x=\(x): \(y.x) vs \(expected)")
+        }
+        // The control point (128, 150): display 128/255 in, 150/255 out.
+        let atPoint = Self.render(Self.gray([Float(WorkingSpace.displayDecode(128.0 / 255))]),
+                                  DevelopSettings([ToneCurveGroup.rgb: Self.importedCurve.jsonValue!]), groups: [ToneCurveGroup()])
+        #expect(abs(WorkingSpace.displayEncode(Double(atPoint[0].x)) - 150.0 / 255) < 0.004)
+    }
+
     // MARK: ΔE2000
+
 
     /// Sharma, Wu and Dalal (2005), Table 1: pairs (L1 a1 b1, L2 a2 b2) and their ΔE00.
     static let sharma: [(Double, Double, Double, Double, Double, Double, Double)] = [

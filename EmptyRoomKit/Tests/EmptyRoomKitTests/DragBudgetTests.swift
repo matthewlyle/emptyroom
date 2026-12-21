@@ -37,6 +37,8 @@ struct DragBudgetTests {
         }
         let sorted = times.sorted()
         let over60 = times.filter { $0 > 1000.0 / 60 }.count, over120 = times.filter { $0 > 1000.0 / 120 }.count
+        let slow = times.enumerated().filter { $0.element > 1000.0 / 60 }.map { "#\($0.offset)=\(Int($0.element))ms" }
+        print("DRAG-BUDGET slow frames: \(slow)")
         print("DRAG-BUDGET frames=\(times.count) median=\(sorted[sorted.count / 2])ms p95=\(sorted[sorted.count * 95 / 100])ms max=\(sorted.last!)ms over16.7ms=\(over60) over8.3ms=\(over120) size=\(scale)")
         #expect(over60 == 0)
     }

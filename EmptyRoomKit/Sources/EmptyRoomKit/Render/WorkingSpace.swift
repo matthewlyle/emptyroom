@@ -38,4 +38,18 @@ enum WorkingSpace {
     static let stops = log2(1 + midGray * 32 / toe)
     static func shaper(_ x: Double) -> Double { copysign(log2(1 + abs(x) / toe) / stops, x) }
     static var shapedMidGray: Double { shaper(midGray) }
+
+    /// The display-encoded axis (sRGB transfer function) that the curve editor, the histogram and
+    /// preset files describe point curves on. It is used only to resample those curves onto the
+    /// shaper axis when a LUT is built, never per pixel.
+    static func displayEncode(_ x: Double) -> Double {
+        let a = abs(x)
+        return copysign(a <= 0.0031308 ? 12.92 * a : 1.055 * pow(a, 1 / 2.4) - 0.055, x)
+    }
+    static func displayDecode(_ e: Double) -> Double {
+        let a = abs(e)
+        return copysign(a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4), e)
+    }
+    /// Inverse of `shaper`.
+    static func unshaper(_ s: Double) -> Double { copysign(toe * (pow(2, abs(s) * stops) - 1), s) }
 }

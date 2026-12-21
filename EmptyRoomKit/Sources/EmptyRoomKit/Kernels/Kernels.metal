@@ -214,3 +214,52 @@ namespace coreimage {
     }
 }
 }
+
+extern "C" {
+namespace coreimage {
+    static float3 erMul(float3 r0, float3 r1, float3 r2, float3 v) { return float3(dot(r0, v), dot(r1, v), dot(r2, v)); }
+    static float erSRGBEncode(float x) {
+        float a = abs(x);
+        return copysign(a <= 0.0031308 ? 12.92 * a : 1.055 * pow(a, 1.0 / 2.4) - 0.055, x);
+    }
+    static float erSRGBDecode(float e) {
+        float a = abs(e);
+        return copysign(a <= 0.04045 ? a / 12.92 : pow((a + 0.055) / 1.055, 2.4), e);
+    }
+    /// Linear light in the LUT's input space to the encoding its file expects: 0 sRGB, 1 S-Log3, 2 ACEScct.
+    static float erLutEncode(float x, int transfer) {
+        if (transfer == 1) {
+            return x >= 0.01125 ? (420.0 + log10((x + 0.01) / 0.19) * 261.5) / 1023.0
+                                : (x * (171.2102946929 - 95.0) / 0.01125 + 95.0) / 1023.0;
+        }
+        if (transfer == 2) {
+            return x <= 0.0078125 ? 10.5402377416545 * x + 0.0729055341958355 : (log2(x) + 9.72) / 17.52;
+        }
+        return erSRGBEncode(x);
+    }
+    /// Working space to the LUT's lattice coordinates: the input encoding scaled so the file's
+    /// DOMAIN_MIN…DOMAIN_MAX is 0…1 (the cube filter clamps to it).
+    float4 erLutIn(sample_t s, float transfer, float3 m0, float3 m1, float3 m2, float3 dmin, float3 dmax) {
+        float3 v = erMul(m0, m1, m2, s.rgb);
+        float3 e = float3(erLutEncode(v.r, int(transfer)), erLutEncode(v.g, int(transfer)), erLutEncode(v.b, int(transfer)));
+        return float4(clamp((e - dmin) / (dmax - dmin), 0.0, 1.0), s.a);
+    }
+    /// The LUT's result back to the working space, blended `k` of the way from the unchanged photo,
+    /// both in the output space's encoding. Display-encoded inputs carry what the cube clamped
+    /// away (out-of-domain color) through unchanged; log inputs have no such residual.
+    float4 erLutOut(sample_t original, sample_t result, float transfer, float carry, float k, float outMin, float outScale,
+                    float3 i0, float3 i1, float3 i2, float3 t0, float3 t1, float3 t2, float3 f0, float3 f1, float3 f2,
+                    float3 dmin, float3 dmax) {
+        int tf = int(transfer);
+        float3 v = erMul(i0, i1, i2, original.rgb);
+        float3 e = float3(erLutEncode(v.r, tf), erLutEncode(v.g, tf), erLutEncode(v.b, tf));
+        float3 over = carry > 0.5 ? e - clamp(e, dmin, dmax) : float3(0.0);
+        float3 lut = result.rgb * outScale + outMin + over;
+        float3 o = erMul(t0, t1, t2, original.rgb);
+        float3 base = float3(erSRGBEncode(o.r), erSRGBEncode(o.g), erSRGBEncode(o.b));
+        float3 mixed = base + (lut - base) * k;
+        float3 lin = float3(erSRGBDecode(mixed.r), erSRGBDecode(mixed.g), erSRGBDecode(mixed.b));
+        return float4(erMul(f0, f1, f2, lin), original.a);
+    }
+}
+}

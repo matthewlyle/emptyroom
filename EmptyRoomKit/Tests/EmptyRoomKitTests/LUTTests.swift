@@ -21,7 +21,7 @@ struct LUTTests {
         let lut = try CubeLUT.parse(Self.identity3D(3))
         // Row 1 is r=1, g=0, b=0.
         #expect(Array(lut.table[3..<6]) == [0.5, 0, 0])
-        let cube = lut.cubeData(opacity: 1)
+        let cube = lut.cubeData()
         let floats = cube.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
         #expect(cube.dimension == 3 && Array(floats[4..<8]) == [0.5, 0, 0, 1])
     }
@@ -29,20 +29,70 @@ struct LUTTests {
     @Test func a1DLutExpandsPerChannel() throws {
         let lut = try CubeLUT.parse("LUT_1D_SIZE 2\n0 1 0\n1 0 1\n")
         #expect(lut.kind == .oneD)
-        let cube = lut.cubeData(opacity: 1)
+        let cube = lut.cubeData()
         let f = cube.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
         // Red and blue rise, green falls: lattice corner (r=1,g=0,b=0) is (1, 1, 0).
         let n = cube.dimension
         #expect(Array(f[(n - 1) * 4..<(n - 1) * 4 + 3]) == [1, 1, 0])
     }
 
-    @Test func opacityMovesEachValueTowardTheLut() throws {
-        let lut = try CubeLUT.parse("LUT_3D_SIZE 2\n" + String(repeating: "1 1 1\n", count: 8))
-        let f = lut.cubeData(opacity: 0.5).data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
-        #expect(Array(f[0..<3]) == [0.5, 0.5, 0.5])
-        #expect(Array(f[4..<7]) == [1, 0.5, 0.5])
+    @Test func aWideDomainLoadsAndScalesTheLattice() throws {
+        let lut = try CubeLUT.parse("DOMAIN_MIN -1 -1 -1\nDOMAIN_MAX 1.5 1.5 1.5\n" + Self.identity3D(2))
+        #expect(lut.domainMin == SIMD3(repeating: -1) && lut.domainMax == SIMD3(repeating: 1.5))
+        #expect(throws: CubeLUTError.badDomain) { try CubeLUT.parse("DOMAIN_MIN 1 1 1\nDOMAIN_MAX 1 1 1\n" + Self.identity3D(2)) }
     }
 
+    // MARK: Rendering
+
+    static let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "Golden/LUTs", directoryHint: .isDirectory)
+
+    static func render(_ colors: [SIMD3<Float>], lut: String, input: LUTInput, opacity: Double = 100) -> [SIMD3<Float>] {
+        LUTLibrary.shared.folder = folder
+        let settings = DevelopSettings([LUTGroup.file: .string(lut), LUTInput.settingsKey: .string(input.rawValue), LUTGroup.opacity: .number(opacity)])
+        return RenderPropertyTests.render(colors, settings, groups: [LUTGroup()])
+    }
+
+    static let colors: [SIMD3<Float>] = [
+        [0.18, 0.18, 0.18], [0.02, 0.05, 0.4], [0.7, 0.3, 0.1], [0.05, 0.5, 0.2], [0.9, 0.9, 0.2], [1.8, 1.8, 1.8], [0.001, 0.001, 0.001],
+        [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0],
+    ]
+
+    private static func worst(_ a: [SIMD3<Float>], _ b: [SIMD3<Float>]) -> Double {
+        zip(a, b).map { x, y in
+            let (p, q) = (RenderPropertyTests.lab(x), RenderPropertyTests.lab(y))
+            return ColorDifference.deltaE2000((p.x, p.y, p.z), (q.x, q.y, q.z))
+        }.max() ?? 0
+    }
+
+    @Test(arguments: [LUTInput.srgb, .displayP3])
+    func anIdentityLUTLeavesTheRenderUnchanged(input: LUTInput) {
+        for file in ["Identity.cube", "Identity Wide.cube"] {
+            let out = Self.render(Self.colors, lut: file, input: input)
+            #expect(Self.worst(out, Self.colors) < 0.5, "\(file) in \(input)")
+        }
+    }
+
+    /// A log input's identity LUT hands the log-encoded values on as Rec.709 code values.
+    @Test(arguments: [LUTInput.slog3, .acescct])
+    func anIdentityLUTOnALogInputOutputsTheLogCodeValuesAsRec709(input: LUTInput) {
+        let neutral = Self.colors.prefix(7).filter { $0.x == $0.y && $0.y == $0.z }
+        let out = Self.render(Array(neutral), lut: "Identity.cube", input: input)
+        for (x, y) in zip(neutral, out) {
+            let e: Double = input == .slog3
+                ? (Double(x.x) >= 0.01125 ? (420 + log10((Double(x.x) + 0.01) / 0.19) * 261.5) / 1023 : (Double(x.x) * (171.2102946929 - 95) / 0.01125 + 95) / 1023)
+                : (Double(x.x) <= 0.0078125 ? 10.5402377416545 * Double(x.x) + 0.0729055341958355 : (log2(Double(x.x)) + 9.72) / 17.52)
+            #expect(abs(Double(y.x) - WorkingSpace.displayDecode(e)) < 0.002, "\(input) \(x.x) -> \(y.x)")
+        }
+    }
+
+    @Test func opacityBlendsInTheOutputSpace() {
+        // Half of a LUT that maps everything to white, in sRGB encoding: code value 0.5 + 0.5·e.
+        let out = Self.render([[0.18, 0.18, 0.18]], lut: "White.cube", input: .srgb, opacity: 50)
+        let expected = WorkingSpace.displayDecode((WorkingSpace.displayEncode(0.18) + 1) / 2)
+        #expect(abs(Double(out[0].x) - expected) < 0.002)
+        #expect(Self.render([[0.18, 0.18, 0.18]], lut: "White.cube", input: .srgb, opacity: 0)[0].x == 0.18)
+    }
     @Test func the64CubeLimitIsInclusive() throws {
         let ok = "LUT_3D_SIZE 64\n"
         #expect(throws: CubeLUTError.wrongCount(expected: 262_144, found: 0)) { try CubeLUT.parse(ok) }
@@ -52,7 +102,7 @@ struct LUTTests {
     @Test func badFilesSayWhy() {
         #expect(throws: CubeLUTError.noSize) { try CubeLUT.parse("0 0 0\n") }
         #expect(throws: CubeLUTError.bothSizes) { try CubeLUT.parse("LUT_1D_SIZE 2\nLUT_3D_SIZE 2\n") }
-        #expect(throws: CubeLUTError.unsupportedDomain) { try CubeLUT.parse("DOMAIN_MAX 2 2 2\nLUT_1D_SIZE 2\n") }
+        #expect(throws: CubeLUTError.badDomain) { try CubeLUT.parse("DOMAIN_MAX 0 0 0\nLUT_1D_SIZE 2\n") }
         #expect(throws: CubeLUTError.badLine(2, "1 banana 0")) { try CubeLUT.parse("LUT_1D_SIZE 2\n1 banana 0\n") }
         #expect(throws: CubeLUTError.wrongCount(expected: 8, found: 1)) { try CubeLUT.parse("LUT_3D_SIZE 2\n0 0 0\n") }
         #expect(CubeLUTError.noSize.description.contains("LUT_3D_SIZE"))

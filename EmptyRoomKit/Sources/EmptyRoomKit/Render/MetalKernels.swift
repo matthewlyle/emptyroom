@@ -36,6 +36,11 @@ enum MetalKernels {
     /// `erChromaSmooth(image, blurred)`: the first's luminance with the second's chroma.
     static let chromaSmooth = colorKernel("erChromaSmooth")
 
+    /// `erLutIn` and `erLutOut`: the working space to a LUT's input encoding and lattice coordinates, and
+    /// the cube's result back, blended by opacity.
+    static let lutIn = colorKernel("erLutIn")
+    static let lutOut = colorKernel("erLutOut")
+
     static let vignette = colorKernel("erVignette")
     static let grain = colorKernel("erGrain")
 

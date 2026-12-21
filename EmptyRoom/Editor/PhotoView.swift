@@ -11,7 +11,9 @@ struct PhotoView: NSViewRepresentable {
     let targeted: TargetedAdjustment
     let clipping: ClippingModel
     let compare: CompareMode
+    let picker: WhiteBalancePicker
     let onTargetedChange: (String, Double) -> Void
+    let onPickWhiteBalance: (CGPoint) -> Void
 
     func makeNSView(context: Context) -> PhotoMetalView { PhotoMetalView() }
 
@@ -20,6 +22,7 @@ struct PhotoView: NSViewRepresentable {
         view.onHistogram = { [clipping] in clipping.histogram = $0 }
         view.setClipping(highlights: clipping.showHighlights, shadows: clipping.showShadows, threshold: clipping.threshold)
         view.setCompare(compare)
+        view.setPicker(picker, onPick: onPickWhiteBalance)
         view.show(url: url, settings: settings)
     }
 }
@@ -54,8 +57,11 @@ final class PhotoMetalView: MTKView {
     private var rerender = false
     private let signposter = OSSignposter(subsystem: "gg.mld.emptyroom", category: "editor")
     private var targeted: TargetedAdjustment?
+    private var picker: WhiteBalancePicker?
+    private var onPickWhiteBalance: (CGPoint) -> Void = { _ in }
     /// The rendered bitmap read as raw 8-bit values (no color conversion), for the clipping views.
     private var mask: CIImage?
+    private var maskHeadroom = 1.0
     private var showHighlights = false, showShadows = false
     private var threshold: ClippingModel.Threshold?
     var onHistogram: (Histogram?) -> Void = { _ in }
@@ -237,6 +243,11 @@ final class PhotoMetalView: MTKView {
         needsDisplay = true
     }
 
+    /// Multiples of SDR white the photo is drawn with: the bitmap's headroom, capped by what the screen shows (1 on SDR).
+    private var displayHeadroom: Double {
+        min(imageHeadroom, Double(window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1))
+    }
+
     private var pixelSize: CGSize { convertToBacking(bounds).size }
 
     // MARK: Drawing
@@ -247,8 +258,7 @@ final class PhotoMetalView: MTKView {
         defer { DragProfile.record(.draw, CACurrentMediaTime() - began) }
         #endif
         // An extended bitmap on a screen with headroom draws as EDR; otherwise it is tone-mapped to what the screen can show.
-        let screenHeadroom = Double(window?.screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1)
-        let edr = imageHeadroom > 1 && screenHeadroom > 1
+        let edr = displayHeadroom > 1
         let space = edr ? PhotoRenderer.workingColorSpace : PhotoRenderer.displayColorSpace
         let format: MTLPixelFormat = edr ? .rgba16Float : .bgr10a2Unorm
         if colorPixelFormat != format { colorPixelFormat = format }
@@ -267,9 +277,8 @@ final class PhotoMetalView: MTKView {
                     .concatenating(CGAffineTransform(translationX: size.width / 2, y: size.height / 2))
                 return ci.transformed(by: t)
             }
-            let target = min(imageHeadroom, edr ? screenHeadroom : 1)
             let after = shownImage.map { shown in
-                placed(target < imageHeadroom ? PhotoRenderer.toneMapped(shown, from: imageHeadroom, to: target) : shown, imageToPhoto)
+                placed(PhotoRenderer.toneMapped(shown, from: imageHeadroom, to: displayHeadroom), imageToPhoto)
             }
             let before = beforeImage.map { placed($0, beforeToPhoto) }
             var shown = after
@@ -305,9 +314,11 @@ final class PhotoMetalView: MTKView {
     /// The photo, or its threshold view, with the clipping overlays on top.
     private var shownImage: CIImage? {
         guard let image else { return nil }
-        if mask == nil, imageHeadroom > 1, showHighlights || showShadows || threshold != nil {
-            // An extended bitmap has no 8-bit values: clipping is read from its SDR clamp.
-            mask = ciContext.createCGImage(image, from: image.extent, format: .RGBA8, colorSpace: PhotoRenderer.displayColorSpace)
+        if imageHeadroom > 1, showHighlights || showShadows || threshold != nil, mask == nil || maskHeadroom != displayHeadroom {
+            // An extended bitmap has no 8-bit values: clipping is read from what is shown (tone-mapped, then clamped).
+            let shown = PhotoRenderer.toneMapped(image, from: imageHeadroom, to: displayHeadroom)
+            maskHeadroom = displayHeadroom
+            mask = ciContext.createCGImage(shown, from: image.extent, format: .RGBA8, colorSpace: PhotoRenderer.displayColorSpace)
                 .map { CIImage(cgImage: $0, options: [.colorSpace: NSNull()]) }
         }
         guard let mask else { return image }
@@ -376,8 +387,16 @@ final class PhotoMetalView: MTKView {
         if wasActive != targeted.active { window?.invalidateCursorRects(for: self) }
     }
 
+    func setPicker(_ picker: WhiteBalancePicker, onPick: @escaping (CGPoint) -> Void) {
+        let wasActive = self.picker?.active ?? false
+        self.picker = picker
+        onPickWhiteBalance = onPick
+        guard wasActive != picker.active else { return }
+        window?.invalidateCursorRects(for: self)
+    }
+
     override func resetCursorRects() {
-        if targeted?.active == true { addCursorRect(bounds, cursor: .crosshair) }
+        if targeted?.active == true || picker?.active == true { addCursorRect(bounds, cursor: .crosshair) }
     }
 
     /// Display P3 color of the rendered photo under `p` (view pixels), 0…1.
@@ -396,6 +415,11 @@ final class PhotoMetalView: MTKView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        if let picker, picker.active {
+            picker.active = false
+            if let viewport { onPickWhiteBalance(viewport.photoPoint(at: pixelPoint(event))) }
+            return
+        }
         if let targeted, targeted.active {
             targetDrag = nil
             if let c = color(at: pixelPoint(event)), let band = ColorMixerGroup.band(red: c.0, green: c.1, blue: c.2) {

@@ -226,3 +226,78 @@ namespace coreimage {
     }
 }
 }
+
+extern "C" {
+namespace coreimage {
+    /// OkLab of linear Display P3 (Ottosson's M1 composed with the P3 to XYZ matrix) and back.
+    /// Keep in step with `GamutMapping` in Swift.
+    constant float3x3 kP3ToLMS = float3x3(
+        float3(0.4813272912, 0.2288381014, 0.0839860178),
+        float3(0.4620679117, 0.6532343999, 0.2242727893),
+        float3(0.0564956028, 0.1179544132, 0.6922208389));
+    constant float3x3 kLMSToP3 = float3x3(
+        float3(3.1281105296, -1.0911281613, -0.0260136496),
+        float3(-2.2570750190, 2.4132667622, -0.5080276491),
+        float3(0.1293047886, -0.3221681710, 1.5333166822));
+    static float3 erP3ToOkLab(float3 c) {
+        float3 l = kP3ToLMS * c;
+        l = sign(l) * pow(abs(l), float3(1.0 / 3.0));
+        return float3(
+            0.2104542553 * l.x + 0.7936177850 * l.y - 0.0040720468 * l.z,
+            1.9779984951 * l.x - 2.4285922050 * l.y + 0.4505937099 * l.z,
+            0.0259040371 * l.x + 0.7827717662 * l.y - 0.8086757660 * l.z);
+    }
+    static float3 erOkLabToP3(float3 o) {
+        float3 l = float3(
+            o.x + 0.3963377774 * o.y + 0.2158037573 * o.z,
+            o.x - 0.1055613458 * o.y - 0.0638541728 * o.z,
+            o.x - 0.0894841775 * o.y - 1.2914855480 * o.z);
+        return kLMSToP3 * (l * l * l);
+    }
+    static bool erInGamut(float3 t) {
+        return all(t >= float3(-0.0001)) && all(t <= float3(1.0001));
+    }
+
+    /// Gamut mapping, CSS Color 4: a colour outside the output gamut keeps its OkLab lightness and
+    /// hue and loses chroma, by bisection, until it fits (or the clipped colour is within a
+    /// tenth of the CSS just noticeable difference of it). Working space in and out; `to0…2` are the rows of the
+    /// matrix from working space to the output gamut's linear RGB, `from0…2` its inverse.
+    float4 erGamutMap(sample_t s, float3 to0, float3 to1, float3 to2, float3 from0, float3 from1, float3 from2) {
+        float3x3 to = float3x3(to0, to1, to2);
+        float3x3 from = float3x3(from0, from1, from2);
+        // The vectors are rows; Metal's constructor takes columns.
+        to = transpose(to);
+        from = transpose(from);
+        float4 u = unpremultiply(s);
+        float3 t = to * u.rgb;
+        if (erInGamut(t)) return s;
+        float3 o = erP3ToOkLab(u.rgb);
+        if (o.x >= 1.0) return premultiply(float4(from * float3(1.0), u.a));
+        if (o.x <= 0.0) return premultiply(float4(0.0, 0.0, 0.0, u.a));
+        const float jnd = 0.002, eps = 0.0002;
+        float3 clipped = clamp(t, 0.0, 1.0);
+        float3 clippedLab = erP3ToOkLab(from * clipped);
+        if (distance(clippedLab, o) < jnd) return premultiply(float4(from * clipped, u.a));
+        float c = length(o.yz);
+        float2 dir = o.yz / c;
+        float lo = 0.0, hi = c;
+        bool loInGamut = true;
+        for (int i = 0; i < 20; i++) {
+            float mid = 0.5 * (lo + hi);
+            float3 cand = float3(o.x, dir * mid);
+            float3 ct = to * erOkLabToP3(cand);
+            if (loInGamut && erInGamut(ct)) { lo = mid; continue; }
+            clipped = clamp(ct, 0.0, 1.0);
+            float e = distance(erP3ToOkLab(from * clipped), cand);
+            if (e < jnd) {
+                if (jnd - e < eps) break;
+                loInGamut = false;
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        return premultiply(float4(from * clipped, u.a));
+    }
+}
+}

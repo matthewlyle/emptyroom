@@ -13,10 +13,20 @@ public struct ExportOptions: Codable, Equatable, Sendable {
     /// JPEG quality, 1...100.
     public var quality: Int
     public var longEdge: LongEdge
+    /// The color space the JPEG is mapped into and tagged with.
+    public var colorSpace: OutputGamut
 
-    public init(quality: Int = 90, longEdge: LongEdge = .pixels(4096)) {
+    public init(quality: Int = 90, longEdge: LongEdge = .pixels(4096), colorSpace: OutputGamut = .sRGB) {
         self.quality = quality
         self.longEdge = longEdge
+        self.colorSpace = colorSpace
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        quality = try c.decode(Int.self, forKey: .quality)
+        longEdge = try c.decode(LongEdge.self, forKey: .longEdge)
+        colorSpace = try c.decodeIfPresent(OutputGamut.self, forKey: .colorSpace) ?? .sRGB
     }
 }
 

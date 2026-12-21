@@ -89,10 +89,12 @@ public final class PhotoRenderer: @unchecked Sendable {
         1 + (contentHeadroom - 1) * (settings.number("hdr") ?? 0) / 100
     }
 
-    /// Renders the raw at `scale` (1 = full resolution) with `settings`, as an SDR Display P3 bitmap.
+    /// Renders the raw at `scale` (1 = full resolution) with `settings`, as an SDR bitmap in `output`.
     /// With HDR above 0 the range above white is tone-mapped into SDR, not clipped.
-    public func render(at url: URL, settings: DevelopSettings, scale: Double) -> CGImage? {
-        render(at: url, settings: settings, scale: scale, draft: false)?.image
+    public func render(
+        at url: URL, settings: DevelopSettings, scale: Double, output: OutputGamut = .displayP3
+    ) -> CGImage? {
+        render(at: url, settings: settings, scale: scale, draft: false, output: output)?.image
     }
 
     /// Like `render`, but when white balance changed and the raw would have to be decoded again,
@@ -100,7 +102,7 @@ public final class PhotoRenderer: @unchecked Sendable {
     /// frame. `isDraft` says the result is that approximation: the caller refines it once the
     /// drag settles. Falls back to the real decode while the approximation is still being built.
     public func render(
-        at url: URL, settings: DevelopSettings, scale: Double, draft: Bool
+        at url: URL, settings: DevelopSettings, scale: Double, draft: Bool, output: OutputGamut = .displayP3
     ) -> (image: CGImage, isDraft: Bool)? {
         lock.lock()
         defer { lock.unlock() }
@@ -109,7 +111,7 @@ public final class PhotoRenderer: @unchecked Sendable {
         let headroom = Self.headroom(of: settings)
         if headroom > 1 { image = Self.toneMapped(image, from: headroom, to: 1) }
         return context.createCGImage(
-            image, from: image.extent, format: .RGBA8, colorSpace: Self.displayColorSpace)
+            output.mapped(image), from: image.extent, format: .RGBA8, colorSpace: output.colorSpace)
             .map { ($0, isDraft) }
     }
 
@@ -121,14 +123,25 @@ public final class PhotoRenderer: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard let (image, isDraft) = stage(at: url, settings: settings, scale: scale, draft: draft) else { return nil }
+        // The gamut map reads 1.0 as the gamut's edge: map relative to the headroom, then scale back.
+        let h = CGFloat(Self.headroom(of: settings))
+        let scaled = image.applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: 1 / h, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 1 / h, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: 1 / h, w: 0),
+        ])
+        let mapped = OutputGamut.displayP3.mapped(scaled).applyingFilter("CIColorMatrix", parameters: [
+            "inputRVector": CIVector(x: h, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: h, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: h, w: 0),
+        ])
         return context.createCGImage(
-            image, from: image.extent, format: .RGBAh, colorSpace: Self.workingColorSpace)
+            mapped, from: image.extent, format: .RGBAh, colorSpace: Self.workingColorSpace)
             .map { ($0, isDraft) }
     }
 
     /// Compresses `image`, whose brightest light is `source` times SDR white, to `target` times.
     public static func toneMapped(_ image: CIImage, from source: Double, to target: Double) -> CIImage {
-        image.applyingFilter("CIToneMapHeadroom", parameters: [
+        guard target < source else { return image }
+        return image.applyingFilter("CIToneMapHeadroom", parameters: [
             "inputSourceHeadroom": source, "inputTargetHeadroom": target,
         ])
     }

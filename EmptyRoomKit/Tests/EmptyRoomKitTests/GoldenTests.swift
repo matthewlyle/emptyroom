@@ -47,10 +47,11 @@ struct GoldenTests {
     @Test(arguments: pairs)
     func matchesGolden(fixture: URL, golden: Case) throws {
         let name = fixture.deletingPathExtension().lastPathComponent
-        LUTLibrary.shared.folder = Self.goldenDir.appending(path: "LUTs", directoryHint: .isDirectory)
         let settings = golden.settings ?? DevelopSettings()
         let png = Self.goldenDir.appending(path: "\(name)-\(golden.name).png")
-        var image = try #require(PhotoRenderer.shared.render(at: fixture, settings: settings, scale: golden.scale))
+        var image = try #require(LUTFolderLock.with(Self.goldenDir.appending(path: "LUTs", directoryHint: .isDirectory)) {
+            PhotoRenderer.shared.render(at: fixture, settings: settings, scale: golden.scale)
+        })
         if let c = golden.crop, c.count == 4 {
             image = try #require(image.cropping(to: CGRect(x: c[0], y: c[1], width: c[2], height: c[3])))
         }

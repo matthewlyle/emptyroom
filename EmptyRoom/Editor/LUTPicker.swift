@@ -33,6 +33,26 @@ struct LUTPicker: View {
                     .accessibilityLabel("Add LUT")
                     .accessibilityIdentifier("lut-add")
             }
+            if let chosen {
+                HStack {
+                    Text("Input").font(.caption).secondaryText()
+                    Spacer()
+                    Picker("Input", selection: Binding(
+                        get: { LUTInput(settings: settings) },
+                        set: { input in
+                            var next = settings
+                            next.values[LUTInput.settingsKey] = .string(input.rawValue)
+                            settings = next
+                            LUTLibrary.shared.remember(input, for: chosen)
+                        })) {
+                        ForEach(LUTInput.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .help("The color space this LUT was made for")
+                    .accessibilityIdentifier("lut-input")
+                }
+            }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) { ForEach(names, id: \.self, content: row) }
             }
@@ -59,6 +79,7 @@ struct LUTPicker: View {
         return Button {
             var next = settings
             next.values[LUTGroup.file] = selected ? nil : .string(name)
+            next.values[LUTInput.settingsKey] = selected ? nil : .string(LUTLibrary.shared.input(for: name).rawValue)
             settings = next
             clearPreview()
         } label: {
@@ -79,6 +100,7 @@ struct LUTPicker: View {
                 hovered = name
                 var shown = settings
                 shown.values[LUTGroup.file] = .string(name)
+                shown.values[LUTInput.settingsKey] = .string(LUTLibrary.shared.input(for: name).rawValue)
                 preview = shown
             } else if hovered == name {
                 clearPreview()

@@ -7,14 +7,14 @@ public final class LUTLibrary: @unchecked Sendable {
 
     private let lock = NSLock()
     private var _folder: URL?
-    private var parsed: (key: String, lut: CubeLUT)?
-    private var built: (key: String, value: (dimension: Int, data: Data))?
+    private var built: (key: String, lut: CubeLUT, value: (dimension: Int, data: Data, outMin: Float, outScale: Float))?
+    private var memoryFile: URL?
 
     public init(folder: URL? = nil) { _folder = folder }
 
     public var folder: URL? {
         get { lock.withLock { _folder } }
-        set { lock.withLock { _folder = newValue; parsed = nil; built = nil } }
+        set { lock.withLock { _folder = newValue; built = nil } }
     }
 
     /// File names of the folder's `.cube` files, sorted the way Finder does.
@@ -32,25 +32,39 @@ public final class LUTLibrary: @unchecked Sendable {
         try CubeLUT.parse(String(contentsOf: url, encoding: .utf8))
     }
 
-    /// The lattice for `name` at `opacity` (0...1), or nil when the file is missing or unusable.
+    /// The parsed file and its lattice for `name`, or nil when the file is missing or unusable.
     /// The last one is kept, so a render that repeats it costs nothing.
-    func cube(named name: String, opacity: Double) -> (dimension: Int, data: Data)? {
+    func cube(named name: String) -> (lut: CubeLUT, dimension: Int, data: Data, outMin: Float, outScale: Float)? {
         guard let folder else { return nil }
         let url = folder.appending(path: name, directoryHint: .notDirectory)
         let stamp = (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate)?.timeIntervalSince1970 ?? 0
-        let fileKey = "\(url.path)|\(stamp)"
-        let key = "\(fileKey)|\(opacity)"
-        lock.lock()
-        if let built, built.key == key { defer { lock.unlock() }; return built.value }
-        let cached = parsed?.key == fileKey ? parsed?.lut : nil
-        lock.unlock()
-        guard let lut = cached ?? (try? Self.read(url)) else { return nil }
-        let value = lut.cubeData(opacity: opacity)
-        lock.withLock {
-            parsed = (fileKey, lut)
-            built = (key, value)
-        }
-        return value
+        let key = "\(url.path)|\(stamp)"
+        if let hit = lock.withLock({ built?.key == key ? built : nil }) { return (hit.lut, hit.value.dimension, hit.value.data, hit.value.outMin, hit.value.outScale) }
+        guard let lut = try? Self.read(url) else { return nil }
+        let value = lut.cubeData()
+        lock.withLock { built = (key, lut, value) }
+        return (lut, value.dimension, value.data, value.outMin, value.outScale)
+    }
+
+    /// Where the input space chosen for each LUT file is remembered (a small JSON file).
+    public var inputMemoryFile: URL? {
+        get { lock.withLock { memoryFile } }
+        set { lock.withLock { memoryFile = newValue } }
+    }
+
+    /// The input space last chosen for `name`, or the default.
+    public func input(for name: String) -> LUTInput {
+        guard let file = inputMemoryFile, let data = try? Data(contentsOf: file),
+              let map = try? JSONDecoder().decode([String: String].self, from: data)
+        else { return .default }
+        return map[name].flatMap(LUTInput.init(rawValue:)) ?? .default
+    }
+
+    public func remember(_ input: LUTInput, for name: String) {
+        guard let file = inputMemoryFile else { return }
+        var map = (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([String: String].self, from: $0) } ?? [:]
+        map[name] = input.rawValue
+        try? JSONEncoder().encode(map).write(to: file, options: .atomic)
     }
 
     public struct AddResult: Equatable, Sendable {

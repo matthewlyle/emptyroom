@@ -2,7 +2,7 @@ import AppKit
 import EmptyRoomKit
 import SwiftUI
 
-/// The Export sheet (⌘E): folder, album, quality, long edge. Writes sRGB JPEGs named like the raws.
+/// The Export sheet (⌘E): folder, album, quality, long edge, color space. Writes JPEGs named like the raws.
 struct ExportSheet: View {
     let photos: [URL]
     let model: ExportModel
@@ -108,12 +108,19 @@ struct ExportSheet: View {
                         .accessibilityIdentifier("export-long-edge")
                     }
                 }
-                LabeledContent("Format") { Text("JPEG, sRGB").secondaryText() }
+                LabeledContent("Color space") {
+                    Picker("Color space", selection: $prefs.options.colorSpace) {
+                        ForEach(OutputGamut.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden().fixedSize()
+                    .accessibilityIdentifier("export-color-space")
+                }
+                LabeledContent("Format") { Text("JPEG").secondaryText() }
             }
             .formStyle(.grouped)
             .scrollDisabled(true)
             .scrollContentBackground(.hidden)
-            .frame(height: 270)
+            .frame(height: 306)
         }
         .onAppear { albumFocused = true; refreshAlbums() }
         .onChange(of: prefs.customFolder) { refreshAlbums() }

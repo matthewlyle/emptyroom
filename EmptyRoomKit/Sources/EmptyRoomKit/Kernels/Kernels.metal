@@ -261,6 +261,12 @@ namespace coreimage {
         float3 mixed = base + (lut - base) * k;
         float3 lin = float3(erSRGBDecode(mixed.r), erSRGBDecode(mixed.g), erSRGBDecode(mixed.b));
         return float4(erMul(f0, f1, f2, lin), original.a);
+    }
+}
+}
+
+extern "C" {
+namespace coreimage {
     /// OkLab of linear Display P3 (Ottosson's M1 composed with the P3 to XYZ matrix) and back.
     /// Keep in step with `GamutMapping` in Swift.
     constant float3x3 kP3ToLMS = float3x3(

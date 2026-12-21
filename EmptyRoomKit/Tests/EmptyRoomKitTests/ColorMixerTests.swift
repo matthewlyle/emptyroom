@@ -35,12 +35,19 @@ struct ColorMixerTests {
     }
 
     @Test func untouchedBandsStayPut() {
-        let before = Self.render(Self.hueRamp())
+        let ramp = Self.hueRamp()
+        let before = Self.render(ramp)
         let after = Self.apply(["saturationOrange": -100, "hueRed": 100])
-        // Hues 120°…315° (pixels 240…629) are outside Red and Orange's reach: unchanged.
-        for i in 240..<630 { #expect(zip(before[i], after[i]).allSatisfy { abs($0 - $1) < 1e-4 }, "pixel \(i)") }
+        func hue(_ c: [Float]) -> Double {
+            WorkingSpace.oklchHue(WorkingSpace.oklab(SIMD3(Double(c[0]), Double(c[1]), Double(c[2]))))
+        }
+        // Hues 115°…325° (OkLCh) are outside Red and Orange's reach: unchanged.
+        for i in 0..<Self.width where (115...325).contains(hue(before[i])) {
+            #expect(zip(before[i], after[i]).allSatisfy { abs($0 - $1) < 1e-4 }, "pixel \(i)")
+        }
         // The orange center loses all saturation.
-        #expect(abs(after[60][0] - after[60][2]) < 0.01)
+        let orange = (0..<Self.width).min { abs(hue(before[$0]) - 65) < abs(hue(before[$1]) - 65) }!
+        #expect(abs(after[orange][0] - after[orange][2]) < 0.01)
     }
 
     @Test func noBandingAtBandEdges() {
@@ -73,6 +80,7 @@ struct ColorMixerTests {
 
     @Test func bandUnderColor() {
         #expect(ColorMixerGroup.band(red: 0.9, green: 0.5, blue: 0.1) == "Orange")
+        #expect(ColorMixerGroup.band(red: 0.9, green: 0.8, blue: 0.1) == "Yellow")
         #expect(ColorMixerGroup.band(red: 0.2, green: 0.3, blue: 0.9) == "Blue")
         #expect(ColorMixerGroup.band(red: 0.9, green: 0.1, blue: 0.2) == "Red")
         #expect(ColorMixerGroup.band(red: 0.5, green: 0.5, blue: 0.5) == nil)

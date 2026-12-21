@@ -1,5 +1,6 @@
 import CoreImage
 import Foundation
+import simd
 import Testing
 @testable import EmptyRoomKit
 
@@ -164,6 +165,77 @@ struct RenderPropertyTests {
         let out = Self.render(Self.gray(Self.sortedRamp), DevelopSettings(values))
         for (n, pair) in zip(out, out.dropFirst()).enumerated() {
             #expect(pair.1.y >= pair.0.y - 1e-5, "\(name) at \(Self.sortedRamp[n]): \(pair.0.y) -> \(pair.1.y)")
+        }
+    }
+
+    // MARK: Oklab color tools
+
+    static func oklab(_ c: SIMD3<Float>) -> SIMD3<Double> { WorkingSpace.oklab(SIMD3(Double(c.x), Double(c.y), Double(c.z))) }
+
+    /// In-gamut colors across the hue wheel at several lightness and chroma levels (OkLCh, linear P3).
+    static let wheel: [SIMD3<Float>] = {
+        var out = [SIMD3<Float>]()
+        for l in [0.4, 0.6, 0.8] { for c in [0.03, 0.08, 0.14] { for h in stride(from: 0.0, to: 360, by: 7.5) {
+            let rgb = WorkingSpace.fromOklab(SIMD3(l, c * cos(h * .pi / 180), c * sin(h * .pi / 180)))
+            if rgb.min() >= 0, rgb.max() <= 1 { out.append(SIMD3(Float(rgb.x), Float(rgb.y), Float(rgb.z))) }
+        } } }
+        return out
+    }()
+
+    @Test(arguments: ColorMixerGroup.bands, [-100.0, 100])
+    func mixerHueShiftKeepsOklabLightness(band: String, amount: Double) {
+        let out = Self.render(Self.wheel, DevelopSettings([ColorMixerGroup.Channel.hue.key(band): .number(amount)]))
+        var moved = 0
+        for (x, y) in zip(Self.wheel, out) {
+            #expect(abs(Self.oklab(x).x - Self.oklab(y).x) < 0.005, "\(band) \(amount): \(x)")
+            if simd_length(x - y) > 0.02 { moved += 1 }
+        }
+        #expect(moved > 0, "\(band) hue shift did nothing")
+    }
+
+    @Test(arguments: [("saturationBlue", true), ("saturationYellow", true), ("saturation", false)])
+    func fullDesaturationGivesGrayOfTheSameOklabLightness(key: String, isBand: Bool) {
+        // The mixer's amount at −100 on every band; the presence slider at −100.
+        let settings: [String: JSONValue] = isBand
+            ? Dictionary(uniqueKeysWithValues: ColorMixerGroup.bands.map { (ColorMixerGroup.Channel.saturation.key($0), .number(-100)) })
+            : ["saturation": .number(-100)]
+        let out = Self.render(Self.wheel, DevelopSettings(settings))
+        for (x, y) in zip(Self.wheel, out) {
+            let (a, b) = (Self.oklab(x), Self.oklab(y))
+            #expect(abs(a.x - b.x) < 0.002, "\(key) L \(a.x) -> \(b.x)")
+            #expect(hypot(b.y, b.z) < 0.002, "\(key) chroma \(hypot(b.y, b.z))")
+        }
+    }
+
+    @Test func vibranceRaisesLowChromaMoreThanHigh() {
+        func chroma(_ c: Double) -> SIMD3<Float> {
+            let rgb = WorkingSpace.fromOklab(SIMD3(0.6, c * cos(0.5), c * sin(0.5)))
+            return SIMD3(Float(rgb.x), Float(rgb.y), Float(rgb.z))
+        }
+        let colors = [chroma(0.03), chroma(0.15)]
+        let out = Self.render(colors, DevelopSettings(["vibrance": .number(100)]))
+        let before = colors.map { hypot(Self.oklab($0).y, Self.oklab($0).z) }
+        let after = out.map { hypot(Self.oklab($0).y, Self.oklab($0).z) }
+        #expect(after[0] > before[0] * 1.3, "low chroma \(before[0]) -> \(after[0])")
+        #expect(after[0] / before[0] > after[1] / before[1] * 1.3, "low \(after[0] / before[0])x, high \(after[1] / before[1])x")
+        #expect(after[0] - before[0] > after[1] - before[1], "low +\(after[0] - before[0]), high +\(after[1] - before[1])")
+    }
+
+    @Test func gradingWeightsSumToOne() {
+        // The same tint on shadows, midtones and highlights is the tint applied everywhere.
+        let ramp = Self.gray([0.005, 0.02, 0.08, 0.18, 0.4, 0.8, 2])
+        for (hue, sat, lum) in [(220.0, 60.0, 100.0), (40.0, 100.0, -100)] {
+            var split = [String: JSONValue](), global = [String: JSONValue]()
+            for r in ColorGradingGroup.Region.allCases {
+                let vals: [String: JSONValue] = [r.hueKey: .number(hue), r.saturationKey: .number(sat), r.luminanceKey: .number(lum)]
+                if r == .global { global = vals } else { split.merge(vals) { $1 } }
+            }
+            for balance in [-100.0, 0, 100] {
+                split["gradeBalance"] = .number(balance)
+                let a = Self.render(ramp, DevelopSettings(split), groups: [ColorGradingGroup()])
+                let b = Self.render(ramp, DevelopSettings(global), groups: [ColorGradingGroup()])
+                for (x, y) in zip(a, b) { #expect(simd_length(x - y) < 1e-4, "balance \(balance): \(x) vs \(y)") }
+            }
         }
     }
 

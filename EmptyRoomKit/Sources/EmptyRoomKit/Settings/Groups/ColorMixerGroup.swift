@@ -5,8 +5,8 @@ import Foundation
 /// a gray mixer. One kernel pass (`erColorMixer`) does all of it.
 public struct ColorMixerGroup: AdjustmentGroup {
     public static let bands = ["Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta"]
-    /// Hue in degrees at the center of each band; `erColorMixer` uses the same.
-    static let centers: [Double] = [0, 30, 60, 120, 180, 240, 275, 315]
+    /// OkLCh hue in degrees at the center of each band; `erBandWeights` uses the same.
+    static let centers: [Double] = [29, 65, 110, 146, 193, 264, 298, 331]
     public static let grayscale = "grayscale"
 
     public enum Channel: String, CaseIterable, Identifiable, Sendable {
@@ -29,15 +29,13 @@ public struct ColorMixerGroup: AdjustmentGroup {
         bands.map { AdjustmentParameter(channel.key($0), $0, range: -100...100) }
     }
 
-    /// The band whose center is nearest the hue of this color (display-encoded RGB, 0…1); nil for
-    /// colors too close to gray to have one.
+    /// The band whose center is nearest the OkLCh hue of this color (display-encoded Display P3 RGB,
+    /// 0…1); nil for colors too close to gray to have one.
     public static func band(red r: Double, green g: Double, blue b: Double) -> String? {
-        let mx = max(r, g, b), mn = min(r, g, b), d = mx - mn
-        guard mx > 0, d / mx > 0.08 else { return nil }
-        var h: Double
-        if mx == r { h = (g - b) / d } else if mx == g { h = 2 + (b - r) / d } else { h = 4 + (r - g) / d }
-        h *= 60
-        if h < 0 { h += 360 }
+        let lab = WorkingSpace.oklab(SIMD3(
+            WorkingSpace.displayDecode(r), WorkingSpace.displayDecode(g), WorkingSpace.displayDecode(b)))
+        guard (lab.y * lab.y + lab.z * lab.z).squareRoot() > 0.02 else { return nil }
+        let h = WorkingSpace.oklchHue(lab)
         let nearest = centers.indices.min { a, c in
             let da = abs(h - centers[a]), dc = abs(h - centers[c])
             return min(da, 360 - da) < min(dc, 360 - dc)

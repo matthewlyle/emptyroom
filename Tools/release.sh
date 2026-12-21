@@ -41,10 +41,10 @@ changelog_entry() {
 
 # --- preconditions --------------------------------------------------------------------------
 check_changelog() {
-  [ -f CHANGELOG.md ] || { fail "CHANGELOG.md is missing"; return; }
+  [ -f CHANGELOG.md ] || { fail "CHANGELOG.md is missing (Tools/changelog.sh $version drafts it)"; return; }
   local top; top="$(grep -m1 '^## ' CHANGELOG.md || true)"
   if [[ "$top" =~ ^##\ ${version//./\\.}([:\ ]|$) ]]; then ok "top CHANGELOG.md entry is $version"
-  else fail "top CHANGELOG.md entry is '${top:-none}', not $version"; fi
+  else fail "top CHANGELOG.md entry is '${top:-none}', not $version (Tools/changelog.sh $version drafts it)"; fi
 }
 
 check_tree() {

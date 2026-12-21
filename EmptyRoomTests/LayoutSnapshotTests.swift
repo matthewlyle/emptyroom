@@ -11,6 +11,7 @@ struct LayoutSnapshotTests {
             preview: .constant(nil), lutFolder: URL(filePath: "/nonexistent"))
             .environment(ClippingModel())
             .environment(TargetedAdjustment())
+            .environment(WhiteBalancePicker())
             .environment(\.editorLayout, layout)
             .padding(16)
             .background(Color.black)
@@ -37,6 +38,7 @@ struct LayoutSnapshotTests {
             settings: .constant(DevelopSettings(["sharpening": .number(120), "noiseLuminance": .number(30)])),
             photo: nil, off: .constant([]), preview: .constant(nil), lutFolder: URL(filePath: "/nonexistent"))
             .environment(ClippingModel())
+            .environment(WhiteBalancePicker())
             .environment(TargetedAdjustment())
             .environment(\.editorLayout, .canvas)
             .padding(16)

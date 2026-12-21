@@ -25,6 +25,8 @@ struct ContentView: View {
     @AppStorage("showHistogram") private var showHistogram = true
     @State private var leftFlyout: LeftRail?
     @State private var rightFlyout: RightRail?
+    @State private var jump = JumpModel()
+    @State private var sliderFocus = SliderFocus()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if DEBUG
     @Environment(\.openWindow) private var openWindow
@@ -147,6 +149,15 @@ struct ContentView: View {
                 .padding(.horizontal, Spacing.window)
                 .padding(.top, Spacing.window + 44 + Spacing.m)
                 .padding(.bottom, browser.photos.isEmpty ? Spacing.window : 96 + Spacing.window + Spacing.window)
+                if jump.showing {
+                    Color.black.opacity(0.25).onTapGesture { jump.showing = false }
+                        .accessibilityHidden(true)
+                    VStack {
+                        JumpToTool(model: jump) { jumpTo($0) }
+                        Spacer()
+                    }
+                    .padding(.top, 120)
+                }
                 VStack {
                     ToolbarCapsule {
                         ToolbarButton(
@@ -200,12 +211,14 @@ struct ContentView: View {
         .environment(picker)
         .environment(clipping)
         .environment(transfer)
+        .environment(\.sliderFocus, sliderFocus)
         .frame(minWidth: 1100, minHeight: 700)
         .focusedSceneValue(\.editSession, session)
         .focusedSceneValue(\.panelsHidden, hiddenBinding)
         .focusedSceneValue(\.showExport, exportPhotos.isEmpty ? nil : $showingExport)
         .focusedSceneValue(\.cropModel, crop)
         .focusedSceneValue(\.compareModel, compare)
+        .focusedSceneValue(\.jumpModel, jump)
         .focusedSceneValue(\.settingsTransfer, transfer)
         .sheet(isPresented: $transfer.showingCopySheet) {
             if let session {
@@ -266,6 +279,15 @@ struct ContentView: View {
         }
     }
 
+    /// Opens the entry's flyout and, for a slider, hands it the keyboard.
+    private func jumpTo(_ entry: JumpEntry) {
+        jump.showing = false
+        if panelsHidden { hiddenBinding.wrappedValue = false }
+        leftFlyout = nil
+        rightFlyout = entry.rail
+        if let parameter = entry.parameter { sliderFocus.request(parameter.key) }
+    }
+
     private func closeFlyouts() {
         withAnimation(reduceMotion ? Motion.reduced : Motion.panelOut) { leftFlyout = nil; rightFlyout = nil }
     }
@@ -297,6 +319,8 @@ struct ContentView: View {
             case 36 where crop.isActive:  // Return
                 guard let session else { return event }
                 crop.commit(session)
+            case 53 where jump.showing:  // Esc
+                jump.showing = false
             case 53 where picker.active:  // Esc
                 picker.active = false
             case 53 where crop.isActive:  // Esc

@@ -22,8 +22,6 @@ Read for this spec (linked, not copied):
 | [WWDC25 356 Get to know the new design system](https://developer.apple.com/videos/play/wwdc2025/356) | Hierarchy, concentricity, tinting sparingly |
 | [WWDC25 323 Build a SwiftUI app with the new design](https://developer.apple.com/videos/play/wwdc2025/323) | `glassEffect(_:in:)`, containers, `glassEffectID` morphs, toolbar and scroll-edge behaviour |
 | [Photomator user guide](https://support.pixelmator.com/photomator-user-guide/get-started/interface-overview) | Floating-tool editor layout, slider rows |
-| [Lightroom Classic Develop module](https://helpx.adobe.com/lightroom-classic/desktop/process-and-develop-photos/develop-module-tools.html) | Panel order, history/snapshots, reset behaviour |
-| [Lightroom Classic shortcuts](https://helpx.adobe.com/lightroom-classic/desktop/introduction-to-lightroom-classic/keyboard-shortcuts.html) | Shortcut vocabulary |
 | [Capture One features](https://www.captureone.com/en/features) | Tool-tab density, slider value fields |
 | [WWDC26 269 What's new in SwiftUI](https://developer.apple.com/videos/play/wwdc2026/269) | macOS 27's refreshed glass, interactive glass tuned for the pointer, inactive-window dimming (`appearsActive`) |
 | [WWDC26 250 Principles of great design](https://developer.apple.com/videos/play/wwdc2026/250) | Hierarchy and restraint |
@@ -500,27 +498,27 @@ A flyout shows its sections one under the other. They do not collapse.
 
 ### 6.1 Keyboard shortcuts
 
-Lightroom's where one exists. A shortcut here is a contract; changing one is a Human PR.
+Keys follow macOS conventions where one exists. A shortcut here is a contract; changing one is a Human PR.
 
 | Action | Key | Source |
 |---|---|---|
-| Hide / show all panels | Tab | PLAN (Lightroom uses ⇧Tab for all, Tab for side panels; EmptyRoom has one set) |
-| Before / after | `\` hold or tap | Lightroom |
-| Crop | R | Lightroom |
-| Clipping | J | Lightroom |
-| Undo / redo | ⌘Z / ⇧⌘Z | Lightroom, system |
-| Copy / paste settings | ⌘⇧C / ⌘⇧V | Lightroom |
-| Next / previous photo | → / ← | Lightroom |
-| Export | ⌘E | Lightroom (⇧⌘E; here ⌘E) |
+| Hide / show all panels | Tab | PLAN (one set of panels, one key) |
+| Before / after | `\` hold or tap | PLAN |
+| Crop | R | PLAN |
+| Clipping | J | PLAN |
+| Undo / redo | ⌘Z / ⇧⌘Z | system |
+| Copy / paste settings | ⌘⇧C / ⌘⇧V | PLAN |
+| Next / previous photo | → / ← | PLAN |
+| Export | ⌘E | PLAN |
 | Select all / toggle select | ⌘A / ⌘-click | system |
-| Reset slider | double-click the row, ⌫ when focused | Lightroom |
-| Reset section | ⌥-click its reset | Lightroom (⌥-click on header) |
+| Reset slider | double-click the row, ⌫ when focused | PLAN |
+| Reset section | ⌥-click its reset | PLAN |
 | Zoom fit / 100% | ⌘0 / ⌘1 | system |
-| New snapshot | ⌘N | Lightroom (⌘N) |
+| New snapshot | ⌘N | system (new item) |
 | Search presets | ⌘F | system |
 | Back to folder | ⌘[ | system |
 | Settings | ⌘, | system |
-| Jump to a slider | ⌘K | Design Lab pick (#82) |
+| Jump to a slider | ⌘K | PLAN (Design Lab pick, #82) |
 
 - **KEY-1** Every shortcut in the table works from a fresh launch with focus anywhere in the
   window except while a text field is editing; each is in the menu bar with its key. (T)

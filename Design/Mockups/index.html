@@ -60,8 +60,8 @@ body.ic { --track: rgba(255,255,255,.35); --sep: rgba(255,255,255,.3); --text2: 
 /* Panels and their show/hide motion (LAY-6, MOT) */
 .chrome { transition: transform var(--t-panel-in) var(--ease-out), opacity var(--t-panel-in) var(--ease-out); }
 body.hidden .chrome { opacity: 0; pointer-events: none; transition-duration: var(--t-panel-out); }
-body.hidden #left { transform: translateX(-12px); }
-body.hidden #right { transform: translateX(12px); }
+body.hidden #lcl { transform: translateX(-12px); }
+body.hidden #rcl { transform: translateX(12px); }
 body.hidden #toolbar { transform: translate(-50%, -8px); }
 body.hidden #strip { transform: translateY(8px); }
 body.rm .chrome { transform: none !important; }
@@ -77,18 +77,28 @@ body.rm .chrome { transform: none !important; }
 .tip { position: absolute; top: 40px; left: 50%; transform: translateX(-50%) translateY(-2px); white-space: nowrap; background: rgba(40,40,42,.95); padding: 4px 8px; border-radius: 6px; font-size: 11px; opacity: 0; pointer-events: none; transition: opacity 120ms ease, transform 120ms var(--ease-out); }
 .tb:hover .tip { opacity: 1; transform: translateX(-50%); transition-delay: 1s; }
 
-.panel { position: absolute; top: 76px; bottom: 128px; border-radius: var(--r-panel); padding: var(--m); display: flex; flex-direction: column; z-index: 10; }
-#left { left: 16px; width: 280px; }
-#right { right: 16px; width: 300px; }
-.scroll { overflow-y: auto; margin: 0 calc(-1 * var(--m)); padding: 0 var(--m); flex: 1; scrollbar-width: none;
+/* Rails and flyouts (LAY-1, CMP-PN) */
+.cluster { position: absolute; top: 72px; width: 0; height: 0; z-index: 10; }
+#lcl { left: 16px; } #rcl { right: 16px; }
+.rail { position: absolute; top: 0; width: 44px; padding: 4px; border-radius: var(--r-panel); display: flex; flex-direction: column; gap: 4px; }
+#lcl .rail { left: 0; } #rcl .rail { right: 0; }
+.ri { width: 36px; height: 36px; border-radius: var(--r-control); display: grid; place-items: center; position: relative; color: var(--text); cursor: default; transition: background 100ms ease; }
+.ri:hover { background: var(--hover); }
+.ri.open { background: var(--pressed); }
+.ri svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.ri .chg { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: none; }
+.ri.changed .chg { display: block; }
+.fly { position: absolute; top: 0; border-radius: var(--r-panel); padding: var(--m); display: flex; flex-direction: column; max-height: 700px;
+  opacity: 0; pointer-events: none; transition: opacity var(--t-panel-out) ease-out, transform var(--t-panel-out) ease-out; }
+.fly.open { opacity: 1; pointer-events: auto; transform: none; transition-duration: var(--t-panel-in); transition-timing-function: var(--ease-out); }
+#lcl .fly { left: 48px; width: 280px; transform: translateX(-10px); }
+#rcl .fly { right: 48px; width: 240px; transform: translateX(10px); top: 0; }
+body.hist #rcl .fly { top: 84px; max-height: 616px; }
+body.rm .fly { transform: none !important; transition-duration: 150ms; }
+.fly .ttl { font-weight: 600; font-size: 10px; color: var(--text2); margin-bottom: 4px; }
+.scroll { overflow-y: auto; margin: 0 calc(-1 * var(--m)); padding: 0 var(--m); flex: 1; min-height: 0; scrollbar-width: none;
   mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 12px), transparent); }
 .scroll::-webkit-scrollbar { display: none; }
-
-/* Segmented tabs (CMP-PN-3) */
-.seg { display: flex; height: 28px; border-radius: 14px; background: rgba(255,255,255,.06); padding: 2px; margin-bottom: var(--m); position: relative; }
-.seg button { flex: 1; border: 0; background: none; color: var(--text2); font: 500 12px/1 inherit; font-family: inherit; border-radius: 12px; position: relative; z-index: 1; }
-.seg button.on { color: var(--text); }
-.seg .knob { position: absolute; top: 2px; bottom: 2px; border-radius: 12px; background: rgba(255,255,255,.12); transition: left 220ms var(--ease-out), width 220ms var(--ease-out); }
 
 .search { height: 28px; border-radius: 14px; background: rgba(255,255,255,.06); display: flex; align-items: center; gap: 6px; padding: 0 10px; color: var(--text2); margin-bottom: var(--s); }
 .search svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 1.8; }
@@ -101,51 +111,45 @@ body.rm .chrome { transform: none !important; }
 .row.applied .check { visibility: visible; }
 .sw { width: 22px; height: 16px; border-radius: 4px; background-size: cover; background-position: center; flex: none; }
 
-.hist { height: 80px; margin-bottom: var(--m); position: relative; }
-.hist canvas { width: 100%; height: 100%; display: block; }
+#histWrap { position: absolute; right: 48px; top: 0; width: 240px; height: 80px; border-radius: var(--r-panel); overflow: hidden; display: none; }
+body.hist #histWrap { display: block; }
+#histWrap canvas { width: 100%; height: 100%; display: block; }
 .clip { position: absolute; top: 2px; width: 0; height: 0; border: 5px solid transparent; }
 .clip.l { left: 2px; border-top-color: var(--text3); border-left-color: var(--text3); }
 .clip.r { right: 2px; border-top-color: var(--text3); border-right-color: var(--text3); }
 .clip.lit.l { border-top-color: #0a84ff; border-left-color: #0a84ff; }
 .clip.lit.r { border-top-color: #ff3b30; border-right-color: #ff3b30; }
 
-/* Sections (CMP-SH) */
-.sec { border-top: 1px solid var(--sep); }
-.sec:first-child { border-top: 0; }
-.sh { height: 32px; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 11px; letter-spacing: .01em; cursor: default; }
-.sh .chev { width: 12px; transition: transform var(--t-section) var(--ease-out); color: var(--text2); }
-.sec.open .chev { transform: rotate(90deg); }
+/* Sections (CMP-SH): headers do not collapse */
+.sec { margin-bottom: var(--l); }
+.sec:last-child { margin-bottom: 0; }
+.sh { height: 24px; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 11px; color: var(--text2); }
 .sh .grow { flex: 1; }
 .sh .rs { color: var(--text3); font-size: 13px; }
 .toggle { width: 26px; height: 15px; border-radius: 8px; background: var(--accent); position: relative; flex: none; }
 .toggle::after { content: ""; position: absolute; width: 13px; height: 13px; top: 1px; right: 1px; border-radius: 50%; background: white; }
 .toggle.off { background: rgba(255,255,255,.2); } .toggle.off::after { right: auto; left: 1px; }
-/* Section switch and reset show on header hover, and stay visible while the section is off or changed */
+/* Section switch and reset show on header hover, and stay visible while the section is off */
 .sh .toggle, .sh .rs { opacity: 0; transition: opacity 120ms ease; }
 .sh:hover .toggle, .sh:hover .rs, .sh .toggle.off { opacity: 1; }
-.body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t-section) var(--ease-out), opacity var(--t-section) ease; opacity: 0; }
-.sec.open .body { grid-template-rows: 1fr; opacity: 1; }
-.body > div { overflow: hidden; }
-body.rm .body, body.rm .chev { transition-duration: 0ms, 150ms; }
+.empty { color: var(--text3); padding: 4px 0 2px; }
 
-/* Slider row (CMP-SL) */
-.sl { height: 44px; padding-top: 4px; }
-.sl .top { display: flex; align-items: center; height: 18px; gap: 6px; }
-.sl .dot { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); visibility: hidden; margin-left: -10px; margin-right: 0; }
-.sl.changed .dot { visibility: visible; }
-.sl .lab { flex: 1; }
-.sl .val { font-variant-numeric: tabular-nums; min-width: 48px; text-align: right; color: var(--text2); }
-.sl.changed .val { color: var(--text); }
-.sl .reset { width: 16px; text-align: center; color: var(--text2); visibility: hidden; font-size: 13px; }
-.sl.changed .reset, .sl:hover .reset { visibility: visible; }
-.trk { position: relative; height: 18px; margin-top: 2px; cursor: default; }
-.trk .line { position: absolute; left: 0; right: 0; top: 7px; height: 4px; border-radius: 2px; background: var(--track); }
-.trk .fill { position: absolute; top: 7px; height: 4px; border-radius: 2px; background: var(--accent); }
-.trk .thumb { position: absolute; top: 1px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: white;
+/* Slider row (CMP-SL): the Design Lab's S1 "Line" */
+.sl { position: relative; height: 24px; margin-bottom: 4px; border-radius: 6px; cursor: default; }
+.sl:hover { background: var(--hover); }
+.sl .dot { position: absolute; left: 2px; top: 10px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); display: none; }
+.sl.changed .dot { display: block; }
+.sl .lab { position: absolute; left: 10px; width: 62px; top: 0; line-height: 24px; font-size: 11px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sl .val { position: absolute; right: 0; width: 40px; top: 0; line-height: 24px; text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text2); }
+.sl.changed .lab, .sl.changed .val { color: var(--text); }
+.trk { position: absolute; left: 76px; right: 44px; top: 0; height: 24px; }
+.trk .line { position: absolute; left: 0; right: 0; top: 10px; height: 4px; border-radius: 2px; background: var(--track); }
+.trk .fill { position: absolute; top: 10px; height: 4px; border-radius: 2px; background: var(--accent); }
+.trk .thumb { position: absolute; top: 5px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: white;
   box-shadow: 0 1px 3px rgba(0,0,0,.5), 0 0 0 .5px rgba(0,0,0,.2); }
 body.ic .trk .thumb { box-shadow: 0 0 0 1px black; }
-.temp .line { background: linear-gradient(90deg, rgba(64,140,255,.6), rgba(255,214,64,.6)); }
-.tint .line { background: linear-gradient(90deg, rgba(60,200,90,.6), rgba(230,70,200,.6)); }
+.temp .line { background: linear-gradient(90deg, #4080f2, #e6e6e6, #fab333); }
+.tint .line { background: linear-gradient(90deg, #4dcc59, #999, #e640cc); }
 .temp .fill, .tint .fill { display: none; }
 
 /* History (CMP-HI) */
@@ -233,22 +237,22 @@ body.rm #sheet { transform: translate(-50%, 0) !important; }
   </div>
   <div id="aspect" class="glass"><span>Free</span><span class="on">Original</span><span>1:1</span><span>4:5</span><span>3:2</span><span>16:9</span></div>
 
-  <div id="left" class="panel glass chrome">
-    <div class="seg"><div class="knob"></div><button class="on" data-tab="presets">Presets</button><button data-tab="history">History</button><button data-tab="snaps">Snapshots</button></div>
-    <div id="tab-presets" class="tab" style="display:flex;flex-direction:column;flex:1;min-height:0">
+  <div id="lcl" class="cluster chrome">
+    <div class="rail glass" id="lrail"></div>
+    <div class="fly glass" id="fly-presets">
       <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Search presets</div>
       <div class="scroll" id="presetList"></div>
     </div>
-    <div id="tab-history" class="tab scroll" style="display:none"></div>
-    <div id="tab-snaps" class="tab scroll" style="display:none">
+    <div class="fly glass" id="fly-history"><div class="ttl">History</div><div class="scroll" id="histList"></div></div>
+    <div class="fly glass" id="fly-snaps"><div class="ttl">Snapshots</div><div class="scroll">
       <div class="hrow"><span class="hd"></span>Moody blue<span class="t">Dec 19</span></div>
       <div class="hrow"><span class="hd"></span>Warm print<span class="t">Dec 18</span></div>
-    </div>
+    </div></div>
   </div>
 
-  <div id="right" class="panel glass chrome">
-    <div class="hist" id="histWrap"><canvas id="hist" width="552" height="160"></canvas><i class="clip l" id="clipL"></i><i class="clip r" id="clipR"></i></div>
-    <div class="scroll" id="adjust"></div>
+  <div id="rcl" class="cluster chrome">
+    <div class="rail glass" id="rrail"></div>
+    <div id="histWrap" class="glass"><canvas id="hist" width="480" height="160"></canvas><i class="clip l" id="clipL"></i><i class="clip r" id="clipR"></i></div>
   </div>
 
   <div id="strip" class="glass chrome"></div>
@@ -277,12 +281,26 @@ let cur = 0;
 // Settings → a CSS approximation of the render. The real app renders raws; this only shows layout and motion.
 const defs = { Temperature: 5200, Tint: 0, Exposure: 0, Contrast: 0, Highlights: 0, Shadows: 0, Whites: 0, Blacks: 0, Clarity: 0, Texture: 0, Dehaze: 0, Vibrance: 0, Saturation: 0 };
 let s = { ...defs }, preview = null;
-const sections = [
-  ["White Balance", true, [["Temperature", 2000, 12000, 50, "temp"], ["Tint", -150, 150, 1, "tint"]]],
-  ["Light", true, [["Exposure", -5, 5, .05], ["Contrast", -100, 100, 1], ["Highlights", -100, 100, 1], ["Shadows", -100, 100, 1], ["Whites", -100, 100, 1], ["Blacks", -100, 100, 1]]],
-  ["Presence", false, [["Clarity", -100, 100, 1], ["Texture", -100, 100, 1], ["Dehaze", -100, 100, 1], ["Vibrance", -100, 100, 1], ["Saturation", -100, 100, 1]]],
-  ["Tone Curve", false, []], ["Color Mixer", false, []], ["Color Grading", false, []], ["Detail", false, []], ["Effects", false, []], ["LUT", false, []],
-];
+const sections = {
+  light: [["Light", [["Exposure", -5, 5, .05], ["Contrast", -100, 100, 1], ["Highlights", -100, 100, 1], ["Shadows", -100, 100, 1], ["Whites", -100, 100, 1], ["Blacks", -100, 100, 1]]], ["Tone Curve", []]],
+  color: [["White Balance", [["Temperature", 2000, 12000, 50, "temp"], ["Tint", -150, 150, 1, "tint"]]], ["Saturation", [["Vibrance", -100, 100, 1], ["Saturation", -100, 100, 1]]], ["Color Mixer", []], ["Color Grading", []]],
+  effects: [["Presence", [["Texture", -100, 100, 1], ["Clarity", -100, 100, 1], ["Dehaze", -100, 100, 1]]], ["Vignette", []], ["Grain", []]],
+  detail: [["Detail", []]],
+  lut: [["LUT", []]],
+};
+const icons = {
+  light: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
+  color: '<path d="M12 3a9 9 0 100 18c1.5 0 2-1 1.5-2s0-2 1.5-2h2a3 3 0 003-3c0-5-4-11-8-11z"/><circle cx="8" cy="11" r=".8"/><circle cx="12" cy="7.5" r=".8"/><circle cx="16" cy="10" r=".8"/>',
+  effects: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/>',
+  detail: '<path d="M12 4l9 16H3z"/>',
+  lut: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  presets: '<path d="M4 20L16 8M14 6l1-3 1 3 3 1-3 1-1 3-1-3-3-1z"/>',
+  history: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7M4 4v4h4M12 8v4l3 2"/>',
+  snaps: '<rect x="3" y="7" width="18" height="12" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M9 7l1.5-2h3L15 7"/>',
+};
+const rails = { r: ["light", "color", "effects", "detail", "lut"], l: ["presets", "history", "snaps"] };
+const names = { light: "Light", color: "Color", effects: "Effects", detail: "Detail", lut: "LUT", presets: "Presets", history: "History", snaps: "Snapshots" };
+const open = { l: null, r: null };
 const presets = {
   "VSCO Film 01": [["Kodak Portra 160", { Temperature: 5600, Exposure: .15, Contrast: -12, Highlights: -30, Shadows: 20, Saturation: -12, Vibrance: 8 }],
                    ["Kodak Portra 400 +1", { Temperature: 5900, Exposure: .35, Contrast: -18, Shadows: 25, Saturation: -8 }],
@@ -348,37 +366,62 @@ function fmt(k, v) {
   if (k === "Exposure") return (v > 0 ? "+" : "") + v.toFixed(2);
   return v === 0 ? "0" : (v > 0 ? "+" : "") + Math.round(v);
 }
+// Rails: one icon per section; a dot says it holds a changed value (CMP-PN-2, CMP-PN-3)
+function buildRails() {
+  for (const side of ["l", "r"]) {
+    $(side === "l" ? "#lrail" : "#rrail").innerHTML = rails[side].map(id =>
+      `<div class="ri" data-id="${id}" data-side="${side}" title="${names[id]}"><svg viewBox="0 0 24 24">${icons[id]}</svg><i class="chg"></i></div>`).join("");
+  }
+  $$(".ri").forEach(r => r.onclick = () => openFly(r.dataset.side, open[r.dataset.side] === r.dataset.id ? null : r.dataset.id));
+}
+// One flyout per rail; a second click, ⎋ or a click on the photo closes it (CMP-PN-4)
+function openFly(side, id) {
+  open[side] = id;
+  $$(`.ri[data-side=${side}]`).forEach(r => r.classList.toggle("open", r.dataset.id === id));
+  $$(`#${side}cl .fly`).forEach(f => f.classList.toggle("open", f.id === `fly-${id}`));
+}
 function buildAdjust() {
-  $("#adjust").innerHTML = sections.map(([name, open, rows], i) => `
-    <div class="sec ${open ? "open" : ""}" data-i="${i}">
-      <div class="sh"><span class="chev">›</span>${name}<span class="grow"></span><span class="rs">⟲</span><span class="toggle"></span></div>
-      <div class="body"><div>${rows.map(([k, mn, mx, st, cls]) => `
+  for (const [id, secs] of Object.entries(sections)) {
+    const el = document.createElement("div");
+    el.className = "fly glass"; el.id = `fly-${id}`;
+    el.innerHTML = `<div class="scroll">${secs.map(([name, rows]) => `
+      <div class="sec">
+        <div class="sh">${name}<span class="grow"></span><span class="rs">⟲</span><span class="toggle"></span></div>
+        ${rows.map(([k, mn, mx, st, cls]) => `
         <div class="sl" data-k="${k}" data-min="${mn}" data-max="${mx}" data-step="${st}">
-          <div class="top"><span class="dot"></span><span class="lab">${k}</span><span class="val"></span><span class="reset">⟲</span></div>
+          <span class="dot"></span><span class="lab">${k}</span>
           <div class="trk ${cls || ""}"><div class="line"></div><div class="fill"></div><div class="thumb"></div></div>
-        </div>`).join("") || `<div style="color:var(--text3);padding:4px 0 10px">Built in milestone 2</div>`}</div></div>
-    </div>`).join("");
-  $$(".sh").forEach(h => h.onclick = e => { if (e.target.classList.contains("toggle")) return e.target.classList.toggle("off"); h.parentElement.classList.toggle("open"); });
+          <span class="val"></span>
+        </div>`).join("") || `<div class="empty">Built in milestone 2</div>`}
+      </div>`).join("")}</div>`;
+    $("#rcl").appendChild(el);
+  }
+  $$(".sh .toggle").forEach(t => t.onclick = () => t.classList.toggle("off"));
   $$(".sl").forEach(row => {
     const trk = row.querySelector(".trk"), k = row.dataset.k, mn = +row.dataset.min, mx = +row.dataset.max, st = +row.dataset.step;
-    let start = null;
-    const set = x => { const r = trk.getBoundingClientRect(); let v = mn + Math.min(1, Math.max(0, (x - r.left) / r.width)) * (mx - mn); s[k] = Math.round(v / st) * st; applied = null; sync(); };
-    trk.onpointerdown = e => { start = s[k]; trk.setPointerCapture(e.pointerId); set(e.clientX); };
-    trk.onpointermove = e => { if (start !== null) set(e.clientX); };
-    trk.onpointerup = () => { if (start !== null && s[k] !== start) step(`${k} ${fmt(k, s[k])}`); start = null; };
+    let x0 = null, v0 = 0, moved = false;
+    // Relative drag: press anywhere on the row; the value moves from where it was (CMP-SL-7), ⇧ is one tenth (CMP-SL-11)
+    row.onpointerdown = e => { x0 = e.clientX; v0 = s[k]; moved = false; row.setPointerCapture(e.pointerId); };
+    row.onpointermove = e => {
+      if (x0 === null) return;
+      moved = true;
+      const w = trk.getBoundingClientRect().width - 14, v = v0 + (e.clientX - x0) / w * (mx - mn) * (e.shiftKey ? .1 : 1);
+      s[k] = Math.round(Math.min(mx, Math.max(mn, v)) / st) * st; applied = null; sync();
+    };
+    row.onpointerup = () => { if (x0 !== null && moved && s[k] !== v0) step(`${k} ${fmt(k, s[k])}`); x0 = null; };
     row.ondblclick = () => { if (s[k] !== defs[k]) { s[k] = defs[k]; sync(); step(`${k} reset`); } };
-    row.querySelector(".reset").onclick = row.ondblclick;
   });
 }
 function sync() {
   const v = preview || s;
   $$(".sl").forEach(row => {
     const k = row.dataset.k, mn = +row.dataset.min, mx = +row.dataset.max, p = (v[k] - mn) / (mx - mn), z = (defs[k] - mn) / (mx - mn);
-    row.querySelector(".thumb").style.left = p * 100 + "%";
+    row.querySelector(".thumb").style.left = `calc(7px + (100% - 14px) * ${p})`;
     const f = row.querySelector(".fill"); f.style.left = Math.min(p, z) * 100 + "%"; f.style.width = Math.abs(p - z) * 100 + "%";
     row.querySelector(".val").textContent = fmt(k, v[k]);
     row.classList.toggle("changed", v[k] !== defs[k]);
   });
+  for (const id of rails.r) $(`.ri[data-id=${id}]`).classList.toggle("changed", sections[id].some(([, rows]) => rows.some(([k]) => v[k] !== defs[k])));
   $$(".row[data-p]").forEach(r => r.classList.toggle("applied", r.dataset.p === applied));
   render();
 }
@@ -386,7 +429,7 @@ function step(label) {
   history.splice(hcur + 1); history.push([label, new Date().toTimeString().slice(0, 5), { ...s }]); hcur = history.length - 1; buildHistory();
 }
 function buildHistory() {
-  $("#tab-history").innerHTML = history.map(([l, t], i) => `<div class="hrow ${i === hcur ? "cur" : i > hcur ? "future" : ""}" data-i="${i}"><span class="hd"></span>${l}<span class="t">${t}</span></div>`).reverse().join("");
+  $("#histList").innerHTML = history.map(([l, t], i) => `<div class="hrow ${i === hcur ? "cur" : i > hcur ? "future" : ""}" data-i="${i}"><span class="hd"></span>${l}<span class="t">${t}</span></div>`).reverse().join("");
   $$(".hrow[data-i]").forEach(r => r.onclick = () => { hcur = +r.dataset.i; s = { ...(history[hcur][2] || defs) }; sync(); buildHistory(); });
 }
 
@@ -417,16 +460,6 @@ function show(i) {
 }
 $("#photo").onload = render;
 
-// Tabs with a sliding knob
-function tab(name) {
-  $$(".seg button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
-  const b = $(`.seg button[data-tab=${name}]`), k = $(".seg .knob");
-  k.style.left = b.offsetLeft + "px"; k.style.width = b.offsetWidth + "px";
-  $$(".tab").forEach(t => t.style.display = "none");
-  const el = $("#tab-" + name); el.style.display = name === "presets" ? "flex" : "block";
-}
-$$(".seg button").forEach(b => b.onclick = () => tab(b.dataset.tab));
-
 // Before/after: hold \ (instant), tap shows a pill
 let bsDown = 0;
 function pill(text) { const p = $("#pill"); p.textContent = text; p.classList.add("show"); clearTimeout(p.t); p.t = setTimeout(() => p.classList.remove("show"), 1000); }
@@ -441,7 +474,8 @@ function sheet(on) { document.body.classList.toggle("sheet", on); }
 $("#tbCrop").onclick = () => crop(!document.body.classList.contains("cropping"));
 $("#tbExport").onclick = () => sheet(true);
 $("#cancel").onclick = $("#scrim").onclick = () => sheet(false);
-$("#tbHist").onclick = () => { const on = $("#tbHist").classList.toggle("on"); $("#histWrap").style.display = on ? "" : "none"; };
+$("#tbHist").onclick = () => document.body.classList.toggle("hist", $("#tbHist").classList.toggle("on"));
+$("#stage").onclick = () => { openFly("l", null); openFly("r", null); };
 $("#tbBA").onmousedown = () => before(true); $("#tbBA").onmouseup = $("#tbBA").onmouseleave = () => before(false);
 
 addEventListener("keydown", e => {
@@ -450,7 +484,7 @@ addEventListener("keydown", e => {
   else if (e.key === "ArrowRight") show(cur + 1);
   else if (e.key === "ArrowLeft") show(cur - 1);
   else if (e.key === "r" || e.key === "R") crop(!document.body.classList.contains("cropping"));
-  else if (e.key === "Escape" || e.key === "Enter") { crop(false); sheet(false); }
+  else if (e.key === "Escape" || e.key === "Enter") { crop(false); sheet(false); if (e.key === "Escape") { openFly("l", null); openFly("r", null); } }
   else if (e.key === "e" && e.metaKey) { e.preventDefault(); sheet(true); }
   else if (e.key === "z" && e.metaKey) { e.preventDefault(); const n = e.shiftKey ? hcur + 1 : hcur - 1; if (n >= 0 && n < history.length) { hcur = n; s = { ...(history[n][2] || defs) }; sync(); buildHistory(); } }
 });
@@ -459,22 +493,23 @@ addEventListener("keyup", e => { if (e.key === "\\") { before(false); if (perfor
 // Reviewer controls
 const states = {
   edit: () => {},
-  presets: () => { const r = $$(".row[data-p]")[5]; r.dispatchEvent(new Event("pointerenter")); r.style.background = "var(--hover)"; },
+  presets: () => { openFly("l", "presets"); const r = $$(".row[data-p]")[5]; r.dispatchEvent(new Event("pointerenter")); r.style.background = "var(--hover)"; },
   history: () => { ["Kodak Portra 160", ""].forEach(() => {}); s = { ...defs, ...presets["VSCO Film 01"][0][1] }; applied = "Kodak Portra 160"; step("Preset: Kodak Portra 160");
-    s.Exposure = .5; step("Exposure +0.50"); s.Highlights = -45; step("Highlights −45"); s.Temperature = 6100; step("Temperature 6100"); hcur = 3; s = { ...history[3][2] }; buildHistory(); sync(); tab("history"); },
+    s.Exposure = .5; step("Exposure +0.50"); s.Highlights = -45; step("Highlights −45"); s.Temperature = 6100; step("Temperature 6100"); hcur = 3; s = { ...history[3][2] }; buildHistory(); sync(); openFly("l", "history"); },
   crop: () => crop(true),
   export: () => sheet(true),
   hidden: () => document.body.classList.add("hidden"),
 };
 $$("#demo [data-s]").forEach(b => b.onclick = () => {
   $$("#demo [data-s]").forEach(x => x.classList.toggle("on", x === b));
-  document.body.classList.remove("hidden"); crop(false); sheet(false); preview = null; tab("presets"); $$(".row").forEach(r => r.style.background = "");
+  document.body.classList.remove("hidden"); crop(false); sheet(false); preview = null; openFly("l", null); openFly("r", "light"); $$(".row").forEach(r => r.style.background = "");
   s = { ...defs, Exposure: .3, Contrast: 12, Highlights: -38, Shadows: 22, Temperature: 5600 }; history.splice(1); hcur = 0; applied = null; buildHistory();
   states[b.dataset.s](); sync();
 });
 ["rm", "rt", "ic"].forEach(id => $("#" + id).onclick = () => { $("#" + id).classList.toggle("on"); document.body.classList.toggle(id); });
 
-buildAdjust(); buildPresets(); buildStrip(); buildHistory(); show(0); tab("presets");
+document.body.classList.add("hist");
+buildRails(); buildAdjust(); buildPresets(); buildStrip(); buildHistory(); show(0); openFly("r", "light");
 s = { ...defs, Exposure: .3, Contrast: 12, Highlights: -38, Shadows: 22, Temperature: 5600 }; sync();
 const q = new URLSearchParams(location.search);
 if (q.get("s")) setTimeout(() => $(`#demo [data-s=${q.get("s")}]`).click(), 50);

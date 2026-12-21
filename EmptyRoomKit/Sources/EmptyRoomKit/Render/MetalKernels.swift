@@ -31,6 +31,9 @@ enum MetalKernels {
     /// `erColorGrade(image, shadow, mid, high, global, pivot, k)`: three-way color grading.
     static let colorGrade = colorKernel("erColorGrade")
 
+    /// `erPresenceColor(image, vibrance, saturation)`: vibrance and saturation as chroma moves in Oklab.
+    static let presenceColor = colorKernel("erPresenceColor")
+
     /// `erLutIn` and `erLutOut`: the working space to a LUT's input encoding and lattice coordinates, and
     /// the cube's result back, blended by opacity.
     static let lutIn = colorKernel("erLutIn")

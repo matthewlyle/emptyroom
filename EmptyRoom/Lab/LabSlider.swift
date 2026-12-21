@@ -45,7 +45,10 @@ enum LabTracks {
             let n = ColorMixerGroup.bands.count
             return [ColorMixerGroup.bands[(i + n - 1) % n], band!, ColorMixerGroup.bands[(i + 1) % n]].compactMap { bandColors[$0] }
         }
-        return stride(from: 0.0, through: 1.0, by: 1.0 / 6).map { NSColor(hue: $0, saturation: 0.8, brightness: 0.95, alpha: 1) }
+        return stride(from: 0.0, through: 360.0, by: 60).map {
+            let c = ColorGradingGroup.hueSwatch($0)
+            return NSColor(displayP3Red: c.r, green: c.g, blue: c.b, alpha: 1)
+        }
     }
 }
 

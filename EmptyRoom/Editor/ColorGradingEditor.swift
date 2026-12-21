@@ -42,7 +42,7 @@ struct ColorGradingEditor: View {
     }
 }
 
-/// A hue/saturation wheel: the angle of the puck from the center is the hue (0° at 3 o'clock,
+/// A hue/saturation wheel: the angle of the puck from the center is the OkLCh hue (0° at 3 o'clock,
 /// clockwise), its distance from the center the saturation. Double-click resets both.
 struct ColorWheel: View {
     let hue: Double
@@ -56,7 +56,10 @@ struct ColorWheel: View {
             let d = r * saturation / 100
             ZStack {
                 Circle().fill(AngularGradient(
-                    colors: (0...12).map { Color(hue: Double($0) / 12, saturation: 1, brightness: 1) }, center: .center))
+                    colors: (0...12).map {
+                        let c = ColorGradingGroup.hueSwatch(Double($0) * 30)
+                        return Color(.displayP3, red: c.r, green: c.g, blue: c.b)
+                    }, center: .center))
                 Circle().fill(RadialGradient(colors: [.white, .white.opacity(0)], center: .center, startRadius: 0, endRadius: r))
                 Circle().strokeBorder(.black.opacity(0.25), lineWidth: 1)
                 Circle().fill(.white).frame(width: 12, height: 12)
